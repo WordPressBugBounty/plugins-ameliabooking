@@ -11,6 +11,7 @@ use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Resource;
 use AmeliaBooking\Domain\Factory\Bookable\Service\ResourceFactory;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Connection;
 use AmeliaBooking\Infrastructure\DB\WPDB\Statement;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
@@ -129,7 +130,7 @@ class ResourceRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getByCriteria($criteria)
+    public function getByCriteria($criteria): Collection
     {
         $params = [];
         $where = [];
@@ -151,7 +152,7 @@ class ResourceRepository extends AbstractRepository
         }
 
         if (!empty($criteria['search'])) {
-            $params[':search1'] = $params[':search2'] = "%{$criteria['search']}%";
+            $params[':search1'] = $params[':search2'] = LikeSearchHelper::contains($criteria['search']);
 
             $where[] = '(r.name LIKE :search1 OR r.id LIKE :search2)';
         }
@@ -340,13 +341,13 @@ class ResourceRepository extends AbstractRepository
         }
     }
 
-    public function getCount($criteria)
+    public function getCount($criteria): int
     {
         $params = [];
         $where = [];
 
         if (!empty($criteria['search'])) {
-            $params[':search1'] = $params[':search2'] = "%{$criteria['search']}%";
+            $params[':search1'] = $params[':search2'] = LikeSearchHelper::contains($criteria['search']);
             $where[] = '(r.name LIKE :search1 OR r.id LIKE :search2)';
         }
 

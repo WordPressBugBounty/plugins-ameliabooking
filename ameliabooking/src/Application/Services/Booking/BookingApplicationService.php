@@ -38,6 +38,7 @@ use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingE
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
 use AmeliaBooking\Infrastructure\Repository\Location\LocationRepository;
 use AmeliaBooking\Infrastructure\Repository\Payment\PaymentRepository;
+use AmeliaBooking\Infrastructure\Repository\Review\ReviewRepository;
 use AmeliaBooking\Infrastructure\Repository\User\ProviderRepository;
 use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
 use Slim\Exception\ContainerValueNotFoundException;
@@ -71,7 +72,7 @@ class BookingApplicationService
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function delete($booking)
+    public function delete($booking): bool
     {
         // a booking that was never persisted has nothing to delete - rollbacks hand this method whatever
         // a failed save left behind, so an id-less booking has to be a no-op rather than a dereference
@@ -99,6 +100,16 @@ class BookingApplicationService
             if (!$paymentAS->delete($payment)) {
                 return false;
             }
+        }
+
+        /** @var ReviewRepository $reviewRepository */
+        $reviewRepository = $this->container->get('domain.review.repository');
+
+        // the reviews table has no foreign key on customerBookingId, so a review - or an unused review
+        // token that was already emailed to the customer - would outlive the booking and leave the
+        // public review form pointing at nothing
+        if (!$reviewRepository->deleteByCustomerBookingId($booking->getId()->getValue())) {
+            return false;
         }
 
         if (
@@ -797,11 +808,21 @@ class BookingApplicationService
 
         /** @var Appointment $filledAppointment */
         foreach ($filledAppointments->getItems() as $filledAppointment) {
-            if ($appointment->getProviderId() && !$appointment->getProvider() && $filledAppointment->getProvider()) {
+            if (
+                $appointment->getProviderId() &&
+                !$appointment->getProvider() &&
+                $filledAppointment->getProvider() &&
+                $filledAppointment->getProvider()->getId()->getValue() === $appointment->getProviderId()->getValue()
+            ) {
                 $appointment->setProvider($filledAppointment->getProvider());
             }
 
-            if ($appointment->getLocationId() && !$appointment->getLocation() && $filledAppointment->getLocation()) {
+            if (
+                $appointment->getLocationId() &&
+                !$appointment->getLocation() &&
+                $filledAppointment->getLocation() &&
+                $filledAppointment->getLocation()->getId()->getValue() === $appointment->getLocationId()->getValue()
+            ) {
                 $appointment->setLocation($filledAppointment->getLocation());
             }
 

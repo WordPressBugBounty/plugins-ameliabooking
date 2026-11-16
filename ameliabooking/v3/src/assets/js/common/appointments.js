@@ -3,13 +3,6 @@ import { useCart, useCartItem } from '../public/cart'
 import { useSortedDateStrings } from './helper'
 import { settings } from '../../../plugins/settings'
 import { checkLimitPerEmployee, sortForEmployeeSelection } from './employee'
-import {
-  useEntityTax,
-  usePercentageAmount,
-  useRoundAmount,
-  useTaxAmount,
-  useTaxedAmount,
-} from './pricing'
 import { getServicePrices } from '../public/catalog'
 import { useFormattedPrice } from './formatting'
 
@@ -122,424 +115,6 @@ function useAppointmentServiceAmount(employeeService, persons, duration, price) 
   )
 }
 
-function useAppointmentAmountData(store, item, coupon, couponLimit) {
-  let instantTotalAmount = 0
-
-  let instantTotalServiceAmount = 0
-
-  let instantTotalExtrasAmount = 0
-
-  let instantDiscountAmount = 0
-
-  let instantTaxAmount = 0
-
-  let instantDepositAmount = 0
-
-  let totalAmount = 0
-
-  let totalServiceAmount = 0
-
-  let totalExtrasAmount = 0
-
-  let discountAmount = 0
-
-  let taxAmount = 0
-
-  let depositAmount = 0
-
-  let useFullAmount = store.getters['booking/getPaymentDeposit']
-
-  let service = store.getters['entities/getService'](item.serviceId)
-
-  let applyCoupon = couponLimit > 0 && coupon.servicesIds.indexOf(service.id) !== -1
-
-  let instantPaymentCount = 1
-
-  if (service.recurringPayment) {
-    instantPaymentCount =
-      service.recurringPayment > item.services[item.serviceId].list.length
-        ? item.services[item.serviceId].list.length
-        : service.recurringPayment
-  }
-
-  let appliedCoupon = false
-
-  let servicesPrices = {}
-
-  let prepaidCount = 0
-
-  let totalCount = 0
-
-  item.services[item.serviceId].list.forEach((appointment, index) => {
-    let employeeService = useEmployeeService(store, item.serviceId, appointment.providerId)
-
-    let amountData = useAppointmentBookingAmountData(
-      store,
-      {
-        price: useAppointmentServicePrice(
-          employeeService,
-          appointment.persons,
-          appointment.duration,
-          appointment.price,
-        ),
-        persons: appointment.persons,
-        aggregatedPrice: service.aggregatedPrice,
-        extras: appointment.extras,
-        serviceId: item.serviceId,
-        coupon: applyCoupon && couponLimit > 0 ? coupon : null,
-      },
-      true,
-    )
-
-    if (applyCoupon && couponLimit > 0) {
-      appliedCoupon = true
-
-      couponLimit--
-    }
-
-    let appointmentTotalAmount = amountData.total
-
-    let appointmentDiscountAmount = amountData.discount
-
-    let appointmentTaxAmount = amountData.tax
-
-    totalExtrasAmount += amountData.total - amountData.bookable
-
-    totalServiceAmount += amountData.bookable
-
-    let appointmentDepositAmount = 0
-
-    let servicePrice = useAppointmentServicePrice(
-      employeeService,
-      appointment.persons,
-      appointment.duration,
-      appointment.price,
-    )
-
-    servicesPrices[servicePrice] = !(servicePrice in servicesPrices)
-      ? 1
-      : servicesPrices[servicePrice] + 1
-
-    if (service.depositPayment !== 'disabled' && (useFullAmount ? !service.fullPayment : true)) {
-      switch (service.depositPayment) {
-        case 'fixed':
-          appointmentDepositAmount =
-            (service.depositPerPerson && service.aggregatedPrice ? appointment.persons : 1) *
-            service.deposit
-
-          break
-
-        case 'percentage':
-          appointmentDepositAmount = useRoundAmount(
-            usePercentageAmount(
-              appointmentTotalAmount - appointmentDiscountAmount + appointmentTaxAmount,
-              service.deposit,
-            ),
-          )
-
-          break
-      }
-    }
-
-    totalAmount += appointmentTotalAmount
-
-    discountAmount += appointmentDiscountAmount
-
-    taxAmount += appointmentTaxAmount
-
-    depositAmount += appointmentDepositAmount
-
-    totalCount++
-
-    if (index < instantPaymentCount) {
-      instantTotalAmount = totalAmount
-
-      instantTotalServiceAmount = totalServiceAmount
-
-      instantTotalExtrasAmount = totalExtrasAmount
-
-      instantDiscountAmount = discountAmount
-
-      instantTaxAmount = taxAmount
-
-      instantDepositAmount = depositAmount
-
-      prepaidCount++
-    }
-  })
-
-  return {
-    serviceId: service.id,
-    postpaid: {
-      totalAmount: totalAmount - instantTotalAmount,
-      totalServiceAmount: totalServiceAmount - instantTotalServiceAmount,
-      totalExtrasAmount: totalExtrasAmount - instantTotalExtrasAmount,
-      discountAmount: discountAmount - instantDiscountAmount,
-      taxAmount: taxAmount - instantTaxAmount,
-      depositAmount: 0,
-      count: totalCount - prepaidCount,
-    },
-    prepaid: {
-      totalAmount: instantTotalAmount,
-      totalServiceAmount: instantTotalServiceAmount,
-      totalExtrasAmount: instantTotalExtrasAmount,
-      discountAmount: instantDiscountAmount,
-      taxAmount: instantTaxAmount,
-      depositAmount: instantDepositAmount,
-      count: prepaidCount,
-    },
-    appliedCoupon: appliedCoupon,
-    couponLimit: couponLimit,
-    servicesPrices: servicesPrices,
-  }
-}
-
-function useAppointmentBookingAmountData(store, appointment, includedTaxInTotal) {
-  let serviceTax = null
-
-  let excludedServiceTax = settings.payments.taxes.excluded
-
-  let enabledServiceTax = settings.payments.taxes.enabled
-
-  if ('tax' in appointment) {
-    serviceTax = appointment.tax && appointment.tax.length ? appointment.tax[0] : null
-
-    excludedServiceTax = serviceTax ? serviceTax.excluded : excludedServiceTax
-
-    enabledServiceTax = serviceTax !== null
-  } else if (enabledServiceTax) {
-    serviceTax = useEntityTax(store, appointment.serviceId, 'service')
-  }
-
-  let serviceAmount = (appointment.aggregatedPrice ? appointment.persons : 1) * appointment.price
-
-  let appointmentServiceAmount = 0
-
-  let appointmentTotalAmount = 0
-
-  let appointmentDiscountAmount = 0
-
-  let appointmentTaxAmount = 0
-
-  if (appointment.coupon) {
-    appointmentTotalAmount = serviceAmount
-
-    appointmentServiceAmount = serviceAmount
-
-    if (enabledServiceTax && serviceTax && !excludedServiceTax) {
-      serviceAmount = useTaxedAmount(serviceAmount, serviceTax)
-    }
-
-    let serviceDiscountAmount = appointment.coupon.discount
-      ? usePercentageAmount(serviceAmount, appointment.coupon.discount)
-      : 0
-
-    let serviceDiscountedAmount = serviceAmount - serviceDiscountAmount
-
-    serviceAmount = serviceDiscountedAmount
-
-    let deduction = appointment.coupon.deduction
-
-    let serviceDeductionAmount = 0
-
-    if (serviceDiscountedAmount > 0 && deduction > 0) {
-      serviceDeductionAmount =
-        serviceDiscountedAmount >= deduction ? deduction : serviceDiscountedAmount
-
-      serviceAmount = serviceDiscountedAmount - serviceDeductionAmount
-
-      deduction = serviceDiscountedAmount >= deduction ? 0 : deduction - serviceDiscountedAmount
-    }
-
-    if (enabledServiceTax && serviceTax && excludedServiceTax) {
-      appointmentTaxAmount = useTaxAmount(serviceTax, serviceAmount)
-    } else if (enabledServiceTax && serviceTax && !excludedServiceTax) {
-      serviceAmount = useTaxedAmount(
-        (appointment.aggregatedPrice ? appointment.persons : 1) * appointment.price,
-        serviceTax,
-      )
-
-      let serviceTaxAmount = useTaxAmount(
-        serviceTax,
-        serviceAmount - serviceDiscountAmount - serviceDeductionAmount,
-      )
-
-      if (includedTaxInTotal) {
-        appointmentTotalAmount = serviceAmount + serviceTaxAmount
-
-        appointmentServiceAmount = serviceAmount + serviceTaxAmount
-      } else {
-        appointmentTotalAmount = serviceAmount
-
-        appointmentServiceAmount = serviceAmount
-
-        appointmentTaxAmount = serviceTaxAmount
-      }
-    }
-
-    appointmentDiscountAmount = serviceDiscountAmount + serviceDeductionAmount
-
-    appointment.extras.forEach((selectedExtra) => {
-      let extraTax = null
-
-      let excludedExtraTax = settings.payments.taxes.excluded
-
-      let enabledExtraTax = settings.payments.taxes.enabled
-
-      if ('tax' in selectedExtra) {
-        extraTax = selectedExtra.tax && selectedExtra.tax.length ? selectedExtra.tax[0] : null
-
-        excludedExtraTax = extraTax ? extraTax.excluded : excludedExtraTax
-
-        enabledExtraTax = extraTax !== null
-      } else if (enabledExtraTax) {
-        extraTax = useEntityTax(store, selectedExtra.extraId, 'extra')
-      }
-
-      let extraAggregatedPrice =
-        selectedExtra.aggregatedPrice === null
-          ? appointment.aggregatedPrice
-          : selectedExtra.aggregatedPrice
-
-      let extraAmount = useExtraAmount(selectedExtra, extraAggregatedPrice, appointment.persons)
-
-      let extraTotalAmount = extraAmount
-
-      if (enabledExtraTax && extraTax && !excludedExtraTax) {
-        extraAmount = useTaxedAmount(extraAmount, extraTax)
-      }
-
-      let extraDiscountAmount = appointment.coupon.discount
-        ? usePercentageAmount(extraAmount, appointment.coupon.discount)
-        : 0
-
-      let extraDiscountedAmount = extraAmount - extraDiscountAmount
-
-      extraAmount = extraDiscountedAmount
-
-      let extraDeductionAmount = 0
-
-      if (extraDiscountedAmount > 0 && deduction > 0) {
-        extraDeductionAmount =
-          extraDiscountedAmount >= deduction ? deduction : extraDiscountedAmount
-
-        extraAmount = extraDiscountedAmount - extraDeductionAmount
-
-        deduction = extraDiscountedAmount >= deduction ? 0 : deduction - extraDiscountedAmount
-      }
-
-      if (enabledExtraTax && extraTax && excludedExtraTax) {
-        appointmentTaxAmount += useTaxAmount(extraTax, extraAmount)
-      } else if (enabledExtraTax && extraTax && !excludedExtraTax) {
-        extraAmount = useTaxedAmount(
-          useExtraAmount(selectedExtra, extraAggregatedPrice, appointment.persons),
-          extraTax,
-        )
-
-        let extraTaxAmount = useTaxAmount(
-          extraTax,
-          extraAmount - extraDiscountAmount - extraDeductionAmount,
-        )
-
-        if (includedTaxInTotal) {
-          extraTotalAmount = extraAmount + extraTaxAmount
-        } else {
-          extraTotalAmount = extraAmount
-
-          appointmentTaxAmount += extraTaxAmount
-        }
-      } else if (enabledExtraTax && !extraTax && !excludedExtraTax) {
-        extraTotalAmount = useExtraAmount(selectedExtra, extraAggregatedPrice, appointment.persons)
-      }
-
-      appointmentTotalAmount += extraTotalAmount
-
-      appointmentDiscountAmount += extraDiscountAmount + extraDeductionAmount
-    })
-  } else {
-    if (enabledServiceTax && serviceTax && excludedServiceTax) {
-      appointmentTaxAmount = useTaxAmount(serviceTax, serviceAmount)
-    } else if (enabledServiceTax && serviceTax && !excludedServiceTax && !includedTaxInTotal) {
-      serviceAmount = useTaxedAmount(
-        (appointment.aggregatedPrice ? appointment.persons : 1) * appointment.price,
-        serviceTax,
-      )
-
-      appointmentTaxAmount = useTaxAmount(serviceTax, serviceAmount)
-    }
-
-    appointmentTotalAmount = serviceAmount
-
-    appointmentServiceAmount = serviceAmount
-
-    appointment.extras.forEach((selectedExtra) => {
-      let extraAggregatedPrice =
-        selectedExtra.aggregatedPrice === null
-          ? appointment.aggregatedPrice
-          : selectedExtra.aggregatedPrice
-
-      let extraAmount = useExtraAmount(selectedExtra, extraAggregatedPrice, appointment.persons)
-
-      let extraTax = null
-
-      let excludedExtraTax = settings.payments.taxes.excluded
-
-      let enabledExtraTax = settings.payments.taxes.enabled
-
-      if ('tax' in selectedExtra) {
-        extraTax = selectedExtra.tax && selectedExtra.tax.length ? selectedExtra.tax[0] : null
-
-        excludedExtraTax = extraTax ? extraTax.excluded : excludedExtraTax
-
-        enabledExtraTax = extraTax !== null
-      } else if (enabledExtraTax) {
-        extraTax = useEntityTax(store, selectedExtra.extraId, 'extra')
-      }
-
-      if (enabledExtraTax && extraTax && excludedExtraTax) {
-        appointmentTaxAmount += useTaxAmount(extraTax, extraAmount)
-      } else if (enabledExtraTax && extraTax && !excludedExtraTax && !includedTaxInTotal) {
-        extraAmount = useTaxedAmount(
-          useExtraAmount(selectedExtra, extraAggregatedPrice, appointment.persons),
-          extraTax,
-        )
-
-        appointmentTaxAmount += useTaxAmount(extraTax, extraAmount)
-      }
-
-      appointmentTotalAmount += extraAmount
-    })
-  }
-
-  return {
-    total: appointmentTotalAmount,
-    bookable: appointmentServiceAmount,
-    discount: appointmentDiscountAmount,
-    tax: appointmentTaxAmount,
-    wcTax: appointment.wcTax,
-  }
-}
-
-function useAppointmentsAmountInfo(store) {
-  let amountsInfo = []
-
-  let coupon = store.getters['booking/getCoupon']
-
-  let couponLimit = coupon && coupon.limit ? coupon.limit : 0
-
-  useCart(store).forEach((item) => {
-    let amountData = useAppointmentAmountData(store, item, coupon, couponLimit)
-
-    couponLimit = amountData.couponLimit
-
-    delete amountData.couponLimit
-
-    amountsInfo.push(amountData)
-  })
-
-  return amountsInfo
-}
-
 function useCapacity(employeeServices) {
   let options = {
     availability: false,
@@ -614,12 +189,30 @@ function usePrepaidPrice(store) {
         if ((item.serviceId && item.serviceId in item.services) || item.packageId) {
           entity = store.getters['entities/getService'](item.serviceId)
 
-          appointmentPrice += useAppointmentsTotalAmount(
-            store,
+          let prepaidCount = 1
+
+          if (entity.recurringPayment) {
+            prepaidCount =
+              entity.recurringPayment > item.services[item.serviceId].list.length
+                ? item.services[item.serviceId].list.length
+                : entity.recurringPayment
+          }
+
+          appointmentPrice += useAppointmentExtrasAmount(
             entity,
-            useAppointmentsPayments(store, item.serviceId, item.services[item.serviceId].list)
-              .prepaid,
+            item.services[item.serviceId].list.slice(0, prepaidCount),
           )
+
+          item.services[item.serviceId].list
+            .slice(0, prepaidCount)
+            .forEach((appointment) => {
+              appointmentPrice += useAppointmentServiceAmount(
+                useEmployeeService(store, entity.id, appointment.providerId),
+                appointment.persons,
+                appointment.duration,
+                appointment.price,
+              )
+            })
         }
       })
 
@@ -1094,28 +687,6 @@ function setProviderServicePrice(store, employeeId, serviceId, persons) {
   service.price = useAppointmentServicePrice(service, persons, store.getters['booking/getDuration'])
 }
 
-function useAppointmentsAmount(store, service, appointments) {
-  let amount = 0
-
-  appointments.forEach((appointment) => {
-    amount += useAppointmentServiceAmount(
-      useEmployeeService(store, service.id, appointment.providerId),
-      appointment.persons,
-      appointment.duration,
-      appointment.price,
-    )
-  })
-
-  return amount
-}
-
-function useExtraAmount(extra, serviceAggregatedPrice, persons) {
-  let extraAggregatedPrice =
-    extra.aggregatedPrice === null ? serviceAggregatedPrice : extra.aggregatedPrice
-
-  return extra.price * extra.quantity * (extraAggregatedPrice ? persons : 1)
-}
-
 function useAppointmentExtraAmount(service, selectedExtra, persons) {
   let extra = service.extras.find((item) => item.id === parseInt(selectedExtra.extraId))
 
@@ -1141,31 +712,6 @@ function useAppointmentExtrasAmount(service, appointments) {
   })
 
   return amount
-}
-
-function useAppointmentsTotalAmount(store, service, appointments) {
-  return (
-    useAppointmentsAmount(store, service, appointments) +
-    useAppointmentExtrasAmount(service, appointments)
-  )
-}
-
-function useAppointmentsPayments(store, serviceId, appointments) {
-  let service = store.getters['entities/getService'](serviceId)
-
-  let prepaidCount = 1
-
-  if (service.recurringPayment) {
-    prepaidCount =
-      service.recurringPayment > appointments.length
-        ? appointments.length
-        : service.recurringPayment
-  }
-
-  return {
-    prepaid: appointments.slice(0, prepaidCount),
-    postpaid: appointments.slice(prepaidCount),
-  }
 }
 
 function setPreferredEntitiesData(bookings, store, serviceId, chosenEmployees) {
@@ -1569,19 +1115,14 @@ export {
   useBusySlots,
   useFillAppointments,
   useCalendarEvents,
-  useAppointmentsPayments,
-  useAppointmentsAmountInfo,
   useAppointmentServiceAmount,
   useAppointmentExtrasAmount,
   useAppointmentExtraAmount,
-  useAppointmentsAmount,
-  useAppointmentsTotalAmount,
   useDuration,
   usePrepaidPrice,
   usePaymentError,
   useServices,
   useEmployeeService,
-  useAppointmentBookingAmountData,
   useCheckingIfAllNotFree,
   useAppointmentServicePrice,
   useChangedBookingPrice,

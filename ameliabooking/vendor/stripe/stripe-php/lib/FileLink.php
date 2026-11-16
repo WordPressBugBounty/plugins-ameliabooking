@@ -14,8 +14,8 @@ namespace AmeliaVendor\Stripe;
  * @property bool $expired Returns if the link is already expired.
  * @property null|int $expires_at Time that the link expires.
  * @property File|string $file The file object this link points to.
- * @property bool $livemode Has the value <code>true</code> if the object exists in live mode or the value <code>false</code> if the object exists in test mode.
- * @property \StripeObject $metadata Set of <a href="https://stripe.com/docs/api/metadata">key-value pairs</a> that you can attach to an object. This can be useful for storing additional information about the object in a structured format.
+ * @property bool $livemode If the object exists in live mode, the value is <code>true</code>. If the object exists in test mode, the value is <code>false</code>.
+ * @property \StripeObject $metadata Set of <a href="https://docs.stripe.com/api/metadata">key-value pairs</a> that you can attach to an object. This can be useful for storing additional information about the object in a structured format.
  * @property null|string $url The publicly accessible URL to download the file.
  */
 class FileLink extends ApiResource
@@ -44,7 +44,7 @@ class FileLink extends ApiResource
     /**
      * Returns a list of file links.
      *
-     * @param null|array{created?: array|int, ending_before?: string, expand?: string[], expired?: bool, file?: string, limit?: int, starting_after?: string} $params
+     * @param null|array{created?: array{gt?: int, gte?: int, lt?: int, lte?: int}|int, ending_before?: string, expand?: string[], expired?: bool, file?: string, limit?: int, starting_after?: string} $params
      * @param null|array|string $opts
      *
      * @return Collection<FileLink> of ApiResources
@@ -77,7 +77,7 @@ class FileLink extends ApiResource
      * Updates an existing file link object. Expired links can no longer be updated.
      *
      * @param string $id the ID of the resource to update
-     * @param null|array{expand?: string[], expires_at?: null|array|int|string, metadata?: null|array<string, string>} $params
+     * @param null|array{expand?: string[], expires_at?: null|int|string, metadata?: null|array<string, string>} $params
      * @param null|array|string $opts
      *
      * @return FileLink the updated resource

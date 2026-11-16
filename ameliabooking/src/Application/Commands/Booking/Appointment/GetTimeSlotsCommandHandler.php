@@ -44,7 +44,7 @@ class GetTimeSlotsCommandHandler extends CommandHandler
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function handle(GetTimeSlotsCommand $command)
+    public function handle(GetTimeSlotsCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -65,6 +65,7 @@ class GetTimeSlotsCommandHandler extends CommandHandler
             'locationId'           => $command->getField('locationId'),
             'locationIds'          => $command->getField('locationIds'),
             'extras'               => $command->getField('extras'),
+            'prebooked'            => $command->getField('prebooked'),
             'excludeAppointmentId' => $command->getField('excludeAppointmentId'),
             'personsCount'         => $command->getField('group') ? $command->getField('persons') : null,
             'isFrontEndBooking'    => $command->getField('page') === 'booking' || $command->getField('page') === 'cabinet',
@@ -361,11 +362,7 @@ class GetTimeSlotsCommandHandler extends CommandHandler
             }
         }
 
-        $busyness = $applicationTimeSlotService->getBusynessFromSlots(
-            $freeSlots,
-            (int) $props['serviceId'],
-            !empty($props['structured'])
-        );
+        $busyness = $applicationTimeSlotService->getBusynessFromSlots($freeSlots);
 
         $converted = ['available' => [], 'occupied' => []];
 

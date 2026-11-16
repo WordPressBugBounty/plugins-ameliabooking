@@ -421,6 +421,7 @@ let infoFormConstruction = ref({
       clearable: true,
       readonly: false,
       class: computed(() => `am-capi__item am-capi__item-birthday ${responsiveClass.value}`),
+      calendarMaximumDate: moment().format('YYYY-MM-DD HH:mm'),
     },
   },
 })
@@ -707,6 +708,15 @@ function setCustomerCustomFieldsFormConstruction(field, id) {
       options: field.options,
       class: `am-capei-att-cf__item am-cf-width-${field.width}`,
     },
+  }
+
+  if (field.type === 'checkbox' || field.type === 'radio') {
+    cfFormConstruction[id].props.options = (field.options ?? []).map((option) => {
+      return {
+        ...option,
+        value: option.label,
+      }
+    })
   }
 
   if (field.type === 'text-area') {

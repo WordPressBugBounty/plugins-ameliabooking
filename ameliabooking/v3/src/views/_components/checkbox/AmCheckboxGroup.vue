@@ -5,11 +5,12 @@
       ref="AmCheckboxGroup"
       v-model="model"
       class="am-checkbox-group"
-      v-bind="$props"
+      v-bind="forwardedProps"
       :min="min"
       :max="max"
       :text-color="textColor"
       :fill="fill"
+      :props="propsData"
       @change="(eventLabel) => $emit('change', eventLabel)"
     >
       <slot />
@@ -51,12 +52,47 @@ const props = defineProps({
   fill: {
     type: String,
   },
+  ariaLabel: {
+    // * native aria-label attribute
+    type: String,
+  },
+  tag: {
+    // * element tag of the checkbox group
+    type: String,
+    default: 'div',
+  },
+  validateEvent: {
+    // * whether to trigger form validation
+    type: Boolean,
+    default: true,
+  },
+  options: {
+    // * data of the options; value/label/disabled keys can be customized via propsData
+    type: Array,
+  },
+  propsData: {
+    // * configuration for options keys (maps to Element Plus `props`)
+    type: Object,
+  },
+  type: {
+    // * component type to render options ('checkbox' | 'button')
+    type: String,
+    default: 'checkbox',
+  },
 })
 
 /**
  * Component Emits
  * */
 const emits = defineEmits(['change', 'update:modelValue'])
+
+/**
+ * Forward EP props without Amelia-only propsData alias
+ */
+const forwardedProps = computed(() => {
+  const { propsData: _propsData, ...rest } = props
+  return rest
+})
 
 /**
  * Component model

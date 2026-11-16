@@ -136,6 +136,7 @@ import {
   onBeforeMount,
   watch,
   nextTick,
+  h,
 } from 'vue'
 import VueAuthenticate from 'vue-authenticate'
 import { VueRecaptcha } from 'vue-recaptcha'
@@ -217,13 +218,11 @@ let amLabels = computed(() => {
 
 // * Icon components
 let emailIcon = {
-  components: { IconComponent },
-  template: `<IconComponent icon="email"></IconComponent>`,
+  render: () => h(IconComponent, { icon: 'email' }),
 }
 
 let passwordIcon = {
-  components: { IconComponent },
-  template: `<IconComponent icon="password"></IconComponent>`,
+  render: () => h(IconComponent, { icon: 'password' }),
 }
 
 let socialProvider = ref('')
@@ -457,7 +456,6 @@ let authErrorMessage = ref('')
 let signInContainerRef = ref(null)
 let authErrorAlertRef = ref(null)
 let profileDeletedAlertRef = ref(null)
-let hasInitialFocus = ref(false)
 
 function focusFirstInput() {
   if (!signInContainerRef.value) {
@@ -789,15 +787,6 @@ onMounted(() => {
       pageKey.value = 'sendAccessLink'
     }
     store.commit('setLoading', false)
-  }
-})
-
-watch(loading, (isLoading) => {
-  if (!isLoading && !hasInitialFocus.value) {
-    hasInitialFocus.value = true
-    nextTick(() => {
-      focusFirstInput()
-    })
   }
 })
 

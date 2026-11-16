@@ -7,6 +7,7 @@ export default {
     deposit: false,
     depositAmount: 0,
     depositType: '',
+    amountData: null,
     data: {},
     error: '',
     onSitePayment: false,
@@ -32,6 +33,9 @@ export default {
         data: state.data,
       }
     },
+    getPaymentAmountData(state) {
+      return state.amountData
+    },
     getOnSitePayment(state) {
       return state.onSitePayment
     },
@@ -53,12 +57,19 @@ export default {
     setPaymentDepositType(state, payload) {
       state.depositType = payload
     },
+    setPaymentAmount(state, payload) {
+      state.amount = payload
+    },
+    setPaymentAmountData(state, payload) {
+      state.amountData = payload
+    },
     setAllData(state, payload) {
       state.amount = payload.amount
       state.gateway = payload.gateway
       state.deposit = payload.deposit
       state.depositAmount = payload.depositAmount
       state.depositType = payload.depositType
+      state.amountData = payload.amountData
       state.data = payload.data
     },
     setOnSitePayment(state, payload) {
@@ -74,6 +85,7 @@ export default {
         deposit: false,
         depositAmount: 0,
         depositType: '',
+        amountData: null,
         data: {},
       })
     },

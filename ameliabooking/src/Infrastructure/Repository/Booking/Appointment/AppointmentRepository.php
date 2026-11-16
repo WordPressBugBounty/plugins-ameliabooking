@@ -11,6 +11,7 @@ use AmeliaBooking\Domain\Factory\Booking\Appointment\AppointmentFactory;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Repository\Booking\Appointment\AppointmentRepositoryInterface;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Connection;
 use AmeliaBooking\Infrastructure\DB\WPDB\Statement;
@@ -106,14 +107,84 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
     }
 
     /**
-     * @param int $id
+     * @param int   $id
+     * @param array $criteria
      *
      * @return Appointment
      * @throws QueryExecutionException
      */
-    public function getById($id)
+    public function getById($id, $criteria = []): Appointment
     {
         $locationsTable = LocationsTable::getTableName();
+
+        $servicesFields = ',
+                    s.id AS service_id,
+                    s.name AS service_name,
+                    s.color AS service_color,
+                    s.price AS service_price,
+                    s.timeBefore AS service_timeBefore,
+                    s.timeAfter AS service_timeAfter,
+                    s.aggregatedPrice AS service_aggregatedPrice,
+                    s.pictureFullPath AS service_pictureFullPath,
+                    s.pictureThumbPath AS service_pictureThumbPath,
+                    s.categoryId AS service_categoryId';
+
+        $servicesJoin = "LEFT JOIN {$this->servicesTable} s ON s.id = a.serviceId";
+
+        if (!empty($criteria['skipServices'])) {
+            $servicesFields = '';
+
+            $servicesJoin = '';
+        }
+
+        $providersFields = ',
+                    pu.id AS provider_id,
+                    pu.firstname AS provider_firstName,
+                    pu.lastname AS provider_lastName,
+                    pu.email AS provider_email,
+                    pu.pictureFullPath AS provider_pictureFullPath,
+                    pu.pictureThumbPath AS provider_pictureThumbPath,
+                    pu.zoomUserId AS provider_zoomUserId';
+
+        $providersJoin = "LEFT JOIN {$this->usersTable} pu ON pu.id = a.providerId";
+
+        if (!empty($criteria['skipProviders'])) {
+            $providersFields = '';
+
+            $providersJoin = '';
+        }
+
+        $customersFields = ',
+                    cu.id AS customer_id,
+                    cu.firstname AS customer_firstName,
+                    cu.lastname AS customer_lastName,
+                    cu.email AS customer_email,
+                    cu.note AS customer_note,
+                    cu.phone AS customer_phone,
+                    cu.countryPhoneIso AS customer_countryPhoneIso,
+                    cu.gender AS customer_gender,
+                    cu.status AS customer_status,
+                    cu.birthday AS customer_birthday';
+
+        $customersJoin = "LEFT JOIN {$this->usersTable} cu ON cu.id = cb.customerId";
+
+        if (!empty($criteria['skipCustomers'])) {
+            $customersFields = '';
+
+            $customersJoin = '';
+        }
+
+        $locationsFields = ',
+                    l.id AS location_id,
+                    l.name AS location_name';
+
+        $locationsJoin = "LEFT JOIN {$locationsTable} l ON l.id = a.locationId";
+
+        if (!empty($criteria['skipLocations'])) {
+            $locationsFields = '';
+
+            $locationsJoin = '';
+        }
 
         try {
             $statement = $this->connection->prepare(
@@ -189,40 +260,11 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     pc.packageId AS package_customer_packageId,
                     pc.tax AS package_customer_tax,
                     pc.price AS package_customer_price,
-                    pc.couponId AS package_customer_couponId,
-                    
-                    s.id AS service_id,
-                    s.name AS service_name,
-                    s.color AS service_color,
-                    s.price AS service_price,
-                    s.timeBefore AS service_timeBefore,
-                    s.timeAfter AS service_timeAfter,
-                    s.aggregatedPrice AS service_aggregatedPrice,
-                    s.pictureFullPath AS service_pictureFullPath,
-                    s.pictureThumbPath AS service_pictureThumbPath,
-                    s.categoryId AS service_categoryId,
-                    
-                    pu.id AS provider_id,
-                    pu.firstname AS provider_firstName,
-                    pu.lastname AS provider_lastName,
-                    pu.email AS provider_email,
-                    pu.pictureFullPath AS provider_pictureFullPath,
-                    pu.pictureThumbPath AS provider_pictureThumbPath,
-                    pu.zoomUserId AS provider_zoomUserId,
-                    
-                    cu.id AS customer_id,
-                    cu.firstname AS customer_firstName,
-                    cu.lastname AS customer_lastName,
-                    cu.email AS customer_email,
-                    cu.note AS customer_note,
-                    cu.phone AS customer_phone,
-                    cu.countryPhoneIso AS customer_countryPhoneIso,
-                    cu.gender AS customer_gender,
-                    cu.status AS customer_status,
-                    cu.birthday AS customer_birthday,
-                    
-                    l.id AS location_id,
-                    l.name AS location_name
+                    pc.couponId AS package_customer_couponId
+                    {$servicesFields}
+                    {$providersFields}
+                    {$customersFields}
+                    {$locationsFields}
 
                 FROM {$this->table} a
                 INNER JOIN {$this->bookingsTable} cb ON cb.appointmentId = a.id
@@ -234,10 +276,10 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     )
                 LEFT JOIN {$this->customerBookingsExtrasTable} cbe ON cbe.customerBookingId = cb.id
                 LEFT JOIN {$this->couponsTable} c ON (pc.couponId IS NOT NULL AND c.id = pc.couponId) OR (c.id = cb.couponId)
-                LEFT JOIN {$this->servicesTable} s ON s.id = a.serviceId
-                LEFT JOIN {$this->usersTable} pu ON pu.id = a.providerId
-                LEFT JOIN {$this->usersTable} cu ON cu.id = cb.customerId
-                LEFT JOIN {$locationsTable} l ON l.id = a.locationId
+                {$servicesJoin}
+                {$providersJoin}
+                {$customersJoin}
+                {$locationsJoin}
                 WHERE a.id = :appointmentId
                 ORDER BY cb.id, p.id"
             );
@@ -1678,7 +1720,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
      * @return Collection
      * @throws QueryExecutionException
      */
-    public function getPeriodAppointments($criteria, $itemsPerPage = null)
+    public function getPeriodAppointments($criteria, $itemsPerPage = null): Collection
     {
         $params = [];
 
@@ -1774,7 +1816,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
         }
 
         if (!empty($criteria['searchTerm'])) {
-            $params[':search'] = "%{$criteria['searchTerm']}%";
+            $params[':search'] = LikeSearchHelper::contains($criteria['searchTerm']);
 
             $whereOr[] = 'a.id LIKE :search';
         }
@@ -1948,7 +1990,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
      * @return int
      * @throws QueryExecutionException
      */
-    public function getPeriodAppointmentsCount($criteria)
+    public function getPeriodAppointmentsCount($criteria): int
     {
         $params = [];
 
@@ -2049,7 +2091,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
         }
 
         if (!empty($criteria['searchTerm'])) {
-            $params[':search'] = "%{$criteria['searchTerm']}%";
+            $params[':search'] = LikeSearchHelper::contains($criteria['searchTerm']);
 
             $whereOr[] = 'a.id LIKE :search';
         }

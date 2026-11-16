@@ -273,7 +273,7 @@ class CustomerBookingFactory
                 $data[$id]['payments'][$paymentId] = [
                     'id'                => $paymentId,
                     'customerBookingId' => $id,
-                    'amount'            => $row['payment_amount'],
+                    'amount'            => (float)$row['payment_amount'],
                     'dateTime'          => $row['payment_dateTime'],
                     'created'           => !empty($row['payment_created']) ? $row['payment_created'] : null,
                     'status'            => $row['payment_status'],

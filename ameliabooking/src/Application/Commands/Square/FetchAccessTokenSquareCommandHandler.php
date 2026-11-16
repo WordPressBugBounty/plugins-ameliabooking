@@ -5,9 +5,9 @@ namespace AmeliaBooking\Application\Commands\Square;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
-use AmeliaBooking\Application\Services\Validation\ValidationService;
-use AmeliaBooking\Domain\Entity\Entities;
+use AmeliaBooking\Infrastructure\Services\Middleware\MiddlewareConnectService;
 use AmeliaBooking\Infrastructure\Services\Payment\SquareService;
+use AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService;
 
 /**
  * Class FetchAccessTokenSquareCommandHandler
@@ -16,6 +16,15 @@ use AmeliaBooking\Infrastructure\Services\Payment\SquareService;
  */
 class FetchAccessTokenSquareCommandHandler extends CommandHandler
 {
+    private const TOKEN_FIELDS = [
+        'access_token',
+        'refresh_token',
+        'decrypted_access_token',
+        'decrypted_refresh_token',
+        'expires_at',
+        'merchant_id',
+    ];
+
     /**
      * @param FetchAccessTokenSquareCommand $command
      *
@@ -24,26 +33,43 @@ class FetchAccessTokenSquareCommandHandler extends CommandHandler
      * @throws \AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException
      * @throws AccessDeniedException
      */
-    public function handle(FetchAccessTokenSquareCommand $command)
+    public function handle(FetchAccessTokenSquareCommand $command): CommandResult
     {
-        if (!$this->getContainer()->getPermissionsService()->currentUserCanWrite(Entities::SETTINGS)) {
-            throw new AccessDeniedException('You are not allowed to write settings.');
-        }
-
-        $params = $command->getFields();
-
-        $apiPath = '/square/authorization/token&decrypted_access_token=' . $params['decrypted_access_token']
-            . '&expires_at=' . $params['expires_at'] . '&decrypted_refresh_token=' . $params['decrypted_refresh_token']
-            . '&merchant_id=' . $params['merchant_id']
-            . '&access_token=' . $params['access_token'] . '&refresh_token=' . $params['refresh_token'];
-
-        if (!ValidationService::verifySignature($apiPath, 'middleware', !empty($params['signature']) ? $params['signature'] : null)) {
-            throw new AccessDeniedException('Signature mismatch.');
-        }
-
         $result = new CommandResult();
 
+        /** @var MiddlewareConnectService $connectService */
+        $connectService = $this->container->get('infrastructure.middleware.connect.service');
+
+        if ($command->getField('signature') === null) {
+            $connectService->cancelHandoff('square', $command->getField('handoff'));
+
+            $result->setResult(CommandResult::RESULT_ERROR);
+            $result->setMessage('There has been an error retrieving the access token');
+            $result->setUrl(PageSlugService::url('wpamelia-settings', '/payment?square=1', ['square_error' => '1']));
+
+            return $result;
+        }
+
+        $handoff = $connectService->receiveToken(
+            'square',
+            $command->getField('access_token'),
+            $command->getField('handoff'),
+            $command->getField('signature')
+        );
+
         $this->checkMandatoryFields($command);
+
+        $accessToken = json_decode($handoff['accessToken'], true);
+
+        foreach (self::TOKEN_FIELDS as $field) {
+            if (!is_array($accessToken) || empty($accessToken[$field]) || !is_string($accessToken[$field])) {
+                $result->setResult(CommandResult::RESULT_ERROR);
+                $result->setMessage('There has been an error retrieving the access token');
+                $result->setUrl(PageSlugService::url('wpamelia-settings', '/payment?square=1', ['square_error' => '1']));
+
+                return $result;
+            }
+        }
 
         /** @var SquareService $squareService */
         $squareService = $this->container->get('infrastructure.payment.square.service');
@@ -51,22 +77,7 @@ class FetchAccessTokenSquareCommandHandler extends CommandHandler
         /** @var \AmeliaBooking\Domain\Services\Settings\SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
 
-
-        $accessToken = $command->getFields();
-
         $squareSettings = $settingsService->getCategorySettings('payments')['square'];
-
-        if (empty($accessToken) || empty($accessToken['access_token'])) {
-            $squareSettings['enabled']     = false;
-            $squareSettings['accessToken'] = null;
-            $settingsService->setSetting('payments', 'square', $squareSettings);
-
-            $result->setResult(CommandResult::RESULT_ERROR);
-            $result->setMessage('There has been an error retrieving the access token');
-            $result->setUrl(AMELIA_SITE_URL . '/wp-admin/admin.php?page=wpamelia-settings/payment?square=1&square_error=1');
-
-            return $result;
-        }
 
         set_transient(
             'amelia_square_access_token',
@@ -79,10 +90,12 @@ class FetchAccessTokenSquareCommandHandler extends CommandHandler
 
         $squareService->registerDomainForApplePay();
 
-        unset($accessToken['decrypted_access_token']);
-        unset($accessToken['decrypted_refresh_token']);
-
-        $squareSettings['accessToken'] = $accessToken;
+        $squareSettings['accessToken'] = [
+            'access_token'  => $accessToken['access_token'],
+            'refresh_token' => $accessToken['refresh_token'],
+            'expires_at'    => $accessToken['expires_at'],
+            'merchant_id'   => $accessToken['merchant_id'],
+        ];
 
         $squareSettings['enabled'] = true;
 
@@ -105,7 +118,7 @@ class FetchAccessTokenSquareCommandHandler extends CommandHandler
             ]
         );
 
-        $result->setUrl(AMELIA_SITE_URL . '/wp-admin/admin.php?page=wpamelia-settings#/payment?square=1');
+        $result->setUrl(PageSlugService::url('wpamelia-settings', '/payment?square=1'));
 
         return $result;
     }

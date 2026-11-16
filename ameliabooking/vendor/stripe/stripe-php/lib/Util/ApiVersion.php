@@ -6,5 +6,6 @@ namespace AmeliaVendor\Stripe\Util;
 
 class ApiVersion
 {
-    const CURRENT = '2025-04-30.basil';
+    const CURRENT = '2026-09-30.endive';
+    const CURRENT_MAJOR = 'endive';
 }

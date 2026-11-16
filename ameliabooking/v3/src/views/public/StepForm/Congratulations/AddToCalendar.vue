@@ -108,12 +108,16 @@ function executeIfMultipleLinks(calendar) {
   return true
 }
 
+// * Each recurring booking needs its own token (AMR-2838); bookings without one are left out
 function getRecurringIdsParams(booked) {
   let recurringIdsParams = ''
 
   booked.data.forEach((item, index) => {
-    if (index > 0) {
-      recurringIdsParams += '&recurring[]=' + item.bookingId
+    let token = item.bookings && item.bookings[0] ? item.bookings[0].token : null
+
+    if (index > 0 && token) {
+      recurringIdsParams +=
+        '&recurring[]=' + item.bookingId + '&recurringTokens[' + item.bookingId + ']=' + encodeURIComponent(token)
     }
   })
 

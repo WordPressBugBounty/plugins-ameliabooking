@@ -28,7 +28,7 @@ interface PlaceholderServiceInterface
      *
      * @throws ContainerException
      */
-    public function getEntityPlaceholdersDummyData($type);
+    public function getEntityPlaceholdersDummyData($type): array;
 
     /** @noinspection MoreThanThreeArgumentsInspection */
     /**
@@ -39,6 +39,7 @@ interface PlaceholderServiceInterface
      * @param array        $allBookings
      * @param bool         $invoice
      * @param string       $notificationType
+     * @param string|null  $notificationContent
      *
      * @return array
      *
@@ -56,8 +57,9 @@ interface PlaceholderServiceInterface
         $customer = null,
         $allBookings = null,
         $invoice = false,
-        $notificationType = null
-    );
+        $notificationType = null,
+        $notificationContent = null
+    ): array;
 
     /**
      * @param array $bookingArray

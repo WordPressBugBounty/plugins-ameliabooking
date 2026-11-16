@@ -21,7 +21,7 @@ use AmeliaBooking\Domain\ValueObjects\String\Name;
 use AmeliaBooking\Domain\ValueObjects\String\PaymentData;
 use AmeliaBooking\Domain\ValueObjects\String\Url;
 use AmeliaBooking\Infrastructure\WP\HelperService\HelperService;
-use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\StarterWooCommerceService;
+use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService;
 
 /**
  * Class PaymentFactory
@@ -92,7 +92,7 @@ class PaymentFactory
 
         if (
             !empty($data['wcOrderId']) &&
-            StarterWooCommerceService::isEnabled()
+            AbstractWooCommerceService::isEnabled()
         ) {
             $payment->setWcOrderId(new Id($data['wcOrderId']));
 
@@ -100,22 +100,30 @@ class PaymentFactory
                 $payment->setWcOrderItemId(new Id($data['wcOrderItemId']));
             }
 
-            if ($wcOrderUrl = HelperService::getWooCommerceOrderUrl($data['wcOrderId'])) {
-                $payment->setWcOrderUrl(new Url($wcOrderUrl));
-            }
+            // The ids above are what the payment recorded. Whether they still point at the order
+            // this payment was made for is another question: a WooCommerce order id only means
+            // something next to the WooCommerce that issued it, and an order that knows its own
+            // Amelia payments can say that this is not one of them.
+            $paymentId = $payment->getId() ? $payment->getId()->getValue() : null;
 
-            if ($wcOrderItemValues = HelperService::getWooCommerceOrderItemAmountValues($data['wcOrderId'])) {
-                $key = !empty($data['wcOrderItemId']) && !empty($wcOrderItemValues[$data['wcOrderItemId']]) ?
-                    $data['wcOrderItemId'] : array_keys($wcOrderItemValues)[0];
-
-                if (!empty($wcOrderItemValues[$key]['coupon'])) {
-                    $payment->setWcItemCouponValue(
-                        new Price($wcOrderItemValues[$key]['coupon'] < 0 ? 0 : $wcOrderItemValues[$key]['coupon'])
-                    );
+            if (AbstractWooCommerceService::isPaymentLinkedToOrder($data['wcOrderId'], $paymentId)) {
+                if ($wcOrderUrl = HelperService::getWooCommerceOrderUrl($data['wcOrderId'])) {
+                    $payment->setWcOrderUrl(new Url($wcOrderUrl));
                 }
 
-                if (!empty($wcOrderItemValues[$key]['tax'])) {
-                    $payment->setWcItemTaxValue(new Price($wcOrderItemValues[$key]['tax']));
+                if ($wcOrderItemValues = HelperService::getWooCommerceOrderItemAmountValues($data['wcOrderId'])) {
+                    $key = !empty($data['wcOrderItemId']) && !empty($wcOrderItemValues[$data['wcOrderItemId']]) ?
+                        $data['wcOrderItemId'] : array_keys($wcOrderItemValues)[0];
+
+                    if (!empty($wcOrderItemValues[$key]['coupon'])) {
+                        $payment->setWcItemCouponValue(
+                            new Price($wcOrderItemValues[$key]['coupon'] < 0 ? 0 : $wcOrderItemValues[$key]['coupon'])
+                        );
+                    }
+
+                    if (!empty($wcOrderItemValues[$key]['tax'])) {
+                        $payment->setWcItemTaxValue(new Price($wcOrderItemValues[$key]['tax']));
+                    }
                 }
             }
         }

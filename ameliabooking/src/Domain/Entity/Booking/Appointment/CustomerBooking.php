@@ -77,6 +77,9 @@ class CustomerBooking extends AbstractCustomerBooking
     /** @var  BooleanValueObject */
     private $isUpdated;
 
+    /** @var  BooleanValueObject */
+    private $skipNotification;
+
     /** @var Json */
     protected $customFields;
 
@@ -363,6 +366,22 @@ class CustomerBooking extends AbstractCustomerBooking
     }
 
     /**
+     * @return BooleanValueObject
+     */
+    public function getSkipNotification()
+    {
+        return $this->skipNotification;
+    }
+
+    /**
+     * @param BooleanValueObject $skipNotification
+     */
+    public function setSkipNotification(BooleanValueObject $skipNotification)
+    {
+        $this->skipNotification = $skipNotification;
+    }
+
+    /**
      * @return Json
      */
     public function getCustomFields()
@@ -452,6 +471,7 @@ class CustomerBooking extends AbstractCustomerBooking
                 'actionsCompleted' => $this->getActionsCompleted() ? $this->getActionsCompleted()->getValue() : null,
                 'isNew'           => $this->isNew() ? $this->isNew()->getValue() : null,
                 'isUpdated'       => $this->isUpdated() ? $this->isUpdated()->getValue() : null,
+                'skipNotification' => $this->getSkipNotification() ? $this->getSkipNotification()->getValue() : null,
                 'customFields'    => null !== $this->getCustomFields() ? $this->getCustomFields()->getValue() : null,
                 'info'            => null !== $this->getInfo() ? $this->getInfo()->getValue() : null,
                 'qrCodes'         => null !== $this->getQrCodes() ? $this->getQrCodes()->getValue() : null,

@@ -67,6 +67,10 @@ class GetCalendarEventsCommandHandler extends CommandHandler
 
         if ($currentUserType === Entities::PROVIDER) {
             if (!$this->container->getPermissionsService()->currentUserCanReadOthers(Entities::APPOINTMENTS)) {
+                if (!$currentUser->getId()) {
+                    throw new AccessDeniedException('You are not allowed to read calendar events.');
+                }
+
                 $queryParams['providers'] = [$currentUser->getId()->getValue()];
             }
             /** @var ProviderApplicationService $providerAS */

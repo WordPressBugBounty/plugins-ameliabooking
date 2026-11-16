@@ -9,23 +9,21 @@ namespace AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment;
 
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
-use AmeliaBooking\Application\Services\Booking\IcsApplicationService;
 use AmeliaBooking\Application\Services\Integration\ApplicationIntegrationService;
-use AmeliaBooking\Application\Services\Mobile\PushNotificationService;
-use AmeliaBooking\Application\Services\Notification\EmailNotificationService;
-use AmeliaBooking\Application\Services\Notification\SMSNotificationService;
-use AmeliaBooking\Application\Services\Notification\AbstractWhatsAppNotificationService;
+use AmeliaBooking\Application\Services\Notification\ApplicationNotificationService;
 use AmeliaBooking\Application\Services\WebHook\AbstractWebHookApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\AppointmentFactory;
-use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
+use AmeliaBooking\Domain\Collection\Collection;
+use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
+use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
+use AmeliaBooking\Domain\ValueObjects\BooleanValueObject;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use Exception;
-use Interop\Container\Exception\ContainerException;
-use Slim\Exception\ContainerValueNotFoundException;
 
 /**
  * Class BookingApprovedEventHandler
@@ -47,102 +45,91 @@ class BookingApprovedEventHandler
      *
      * @throws NotFoundException
      * @throws InvalidArgumentException
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
-     * @throws ContainerException
      * @throws Exception
      */
     public static function handle($commandResult, $container): void
     {
+        /** @var ApplicationNotificationService $applicationNotificationService */
+        $applicationNotificationService = $container->get('application.notification.service');
         /** @var ApplicationIntegrationService $applicationIntegrationService */
         $applicationIntegrationService = $container->get('application.integration.service');
-        /** @var EmailNotificationService $emailNotificationService */
-        $emailNotificationService = $container->get('application.emailNotification.service');
-        /** @var SMSNotificationService $smsNotificationService */
-        $smsNotificationService = $container->get('application.smsNotification.service');
-        /** @var AbstractWhatsAppNotificationService $whatsAppNotificationService */
-        $whatsAppNotificationService = $container->get('application.whatsAppNotification.service');
-        /** @var SettingsService $settingsService */
-        $settingsService = $container->get('domain.settings.service');
         /** @var AbstractWebHookApplicationService $webHookService */
         $webHookService = $container->get('application.webHook.service');
         /** @var BookingApplicationService $bookingApplicationService */
         $bookingApplicationService = $container->get('application.booking.booking.service');
 
-        $data = $commandResult->getData();
+        $appointment = $commandResult->getData()[Entities::APPOINTMENT];
 
-        if (empty($data)) {
-            return;
-        }
+        $reservationObject = AppointmentFactory::create($appointment);
 
-        $appointment = $data[$data['type']];
+        $bookingApplicationService->setReservationEntities($reservationObject);
 
-        if ($commandResult->getData()['type'] === Entities::APPOINTMENT) {
-            $reservationObject = AppointmentFactory::create($appointment);
-
-            $bookingApplicationService->setReservationEntities($reservationObject);
-
-            $applicationIntegrationService->handleAppointment(
-                $reservationObject,
-                $appointment,
-                ApplicationIntegrationService::BOOKING_APPROVED,
-                [
-                    ApplicationIntegrationService::SKIP_LESSON_SPACE => true,
-                ]
-            );
-        }
+        $applicationIntegrationService->handleAppointment(
+            $reservationObject,
+            $appointment,
+            ApplicationIntegrationService::BOOKING_APPROVED,
+            [
+                ApplicationIntegrationService::SKIP_LESSON_SPACE => true,
+            ]
+        );
 
         $booking = $commandResult->getData()[Entities::BOOKING];
 
-        $bookingKey = array_search($booking['id'], array_column($appointment['bookings'], 'id'), true);
+        foreach ($appointment['bookings'] as $appointmentBooking) {
+            if ($appointmentBooking['id'] === $booking['id'] && !empty($appointmentBooking['payments'])) {
+                $booking['payments'] = $appointmentBooking['payments'];
 
-        if ($bookingKey !== false) {
-            /** @var IcsApplicationService $icsService */
-            $icsService = $container->get('application.ics.service');
+                break;
+            }
+        }
 
-            $appointment['bookings'][$bookingKey]['icsFiles'] = $icsService->getIcsData(
-                Entities::APPOINTMENT,
-                $booking['id'],
-                [],
-                true
+
+        /** @var Collection $waitingBookings */
+        $waitingBookings = new Collection();
+
+        /** @var CustomerBooking $bookingObject */
+        $bookingObject = CustomerBookingFactory::create($booking);
+
+        $bookingObject->setChangedStatus(new BooleanValueObject(true));
+
+        $waitingBookings->addItem($bookingObject);
+
+        $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
+            $reservationObject,
+            $waitingBookings,
+            [
+                'sendIcs' => true,
+            ]
+        );
+
+        if ($commandResult->getData()['appointmentStatusChanged'] === true) {
+            /** @var Collection $approvedBookings */
+            $approvedBookings = new Collection();
+
+            /** @var CustomerBooking $customerBooking */
+            foreach ($reservationObject->getBookings()->getItems() as $customerBooking) {
+                if (
+                    $customerBooking->getStatus()->getValue() === BookingStatus::APPROVED &&
+                    $customerBooking->getId()->getValue() !== $bookingObject->getId()->getValue()
+                ) {
+                    $customerBooking->setChangedStatus(new BooleanValueObject(true));
+                    $approvedBookings->addItem($customerBooking);
+                }
+            }
+
+            $applicationNotificationService->sendAppointmentProviderStatusNotifications(
+                $reservationObject,
+                $bookingObject
             );
-        }
 
-        $payments = $appointment['bookings'][0]['payments'];
-        if ($payments && count($payments)) {
-            $booking['payments'] = $payments;
-        }
-
-        $emailNotificationService->sendCustomerBookingNotification($appointment, $booking);
-
-        if ($settingsService->getSetting('notifications', 'smsSignedIn') === true) {
-            $smsNotificationService->sendCustomerBookingNotification($appointment, $booking);
-        }
-
-        if ($whatsAppNotificationService->checkRequiredFields()) {
-            $whatsAppNotificationService->sendCustomerBookingNotification($appointment, $booking);
-        }
-
-        $appStatusChanged = $commandResult->getData()['appointmentStatusChanged'];
-
-        if ($appStatusChanged === true && $bookingKey !== false) {
-            $appointment['bookings'][$bookingKey]['isChangedStatus'] = true;
-
-            $appointment['notifyParticipants'] = false;
-
-            $emailNotificationService->sendAppointmentStatusNotifications($appointment, true, true);
-
-            if ($settingsService->getSetting('notifications', 'smsSignedIn') === true) {
-                $smsNotificationService->sendAppointmentStatusNotifications($appointment, true, true);
-            }
-
-            if ($whatsAppNotificationService->checkRequiredFields()) {
-                $whatsAppNotificationService->sendAppointmentStatusNotifications($appointment, true, true);
-            }
-
-            /** @var PushNotificationService $pushNotificationService */
-            $pushNotificationService = $container->get('application.mobile.pushNotification.service');
-            $pushNotificationService->sendStatusChange($appointment, $booking);
+            $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
+                $reservationObject,
+                $approvedBookings,
+                [
+                    'sendIcs' => true,
+                ]
+            );
         }
 
         $webHookService->process(self::BOOKING_STATUS_UPDATED, $appointment, [$booking]);

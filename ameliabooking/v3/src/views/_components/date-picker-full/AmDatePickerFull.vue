@@ -61,7 +61,7 @@ import allLocales from '@fullcalendar/core/locales-all'
 import moment from 'moment'
 
 // * Import from Vue
-import { onBeforeMount, onMounted, computed, inject, ref, nextTick, watch } from 'vue'
+import { onBeforeMount, onMounted, computed, inject, ref, nextTick, watch, h } from 'vue'
 
 // * Sttings
 import { shortLocale } from '../../../plugins/settings'
@@ -156,8 +156,7 @@ let maximumDate = ref(null)
 
 // * Icons
 let calendarIcon = {
-  components: { IconComponent },
-  template: `<IconComponent icon='calendar'/>`,
+  render: () => h(IconComponent, { icon: 'calendar' }),
 }
 
 function selectCalendar() {
@@ -497,7 +496,11 @@ function onClickOutside() {
 
 function reRenderCalendar() {
   nextTick(() => {
-    popCalendarRef.value.getApi().render()
+    const popCalendar = popCalendarRef.value.getApi()
+    popCalendar.render()
+    if (nonFormattedSelectedDate.value) {
+      popCalendar.gotoDate(nonFormattedSelectedDate.value)
+    }
     // Initialise roving tabindex and ARIA grid structure, then move focus to
     // the first nav button so keyboard users can Tab forward into the grid.
     nextTick(() => {
@@ -515,8 +518,22 @@ function reRenderCalendar() {
 function selectDate(date) {
   if (date) {
     selectedDate.value = getFrontedFormattedDate(moment(date).format('YYYY-MM-DD'))
+    nonFormattedSelectedDate.value = date
+    const popCalendar = popCalendarRef.value?.getApi()
+    if (popCalendar) {
+      popCalendar.gotoDate(date)
+    }
   }
 }
+
+watch(
+  () => props.existingDate,
+  (date) => {
+    if (date) {
+      selectDate(date)
+    }
+  },
+)
 
 function clearCalendar() {
   emits('clearDate')

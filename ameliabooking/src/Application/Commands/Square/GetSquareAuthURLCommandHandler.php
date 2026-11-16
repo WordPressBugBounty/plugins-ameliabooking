@@ -4,6 +4,8 @@ namespace AmeliaBooking\Application\Commands\Square;
 
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
+use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Infrastructure\Services\Payment\SquareService;
 use Interop\Container\Exception\ContainerException;
 
@@ -19,9 +21,14 @@ class GetSquareAuthURLCommandHandler extends CommandHandler
      *
      * @return CommandResult
      * @throws ContainerException
+     * @throws AccessDeniedException
      */
-    public function handle(GetSquareAuthURLCommand $command)
+    public function handle(GetSquareAuthURLCommand $command): CommandResult
     {
+        if (!$this->getContainer()->getPermissionsService()->currentUserCanWrite(Entities::SETTINGS)) {
+            throw new AccessDeniedException('You are not allowed to write settings.');
+        }
+
         $result = new CommandResult();
 
         /** @var SquareService $squareService */

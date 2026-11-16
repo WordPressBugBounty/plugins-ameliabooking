@@ -11,7 +11,7 @@ class StarterOutlookCalendarMiddlewareService extends AbstractOutlookCalendarMid
         $this->container = $container;
     }
 
-    public function getAuthUrl(?int $providerId, ?string $returnUrl, bool $isBackend): ?string
+    public function getAuthUrl(?int $providerId, ?string $returnUrl): ?string
     {
         return '';
     }

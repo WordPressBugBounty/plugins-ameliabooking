@@ -167,46 +167,43 @@ class AmeliaStepBookingElementorWidget extends ElementorSharedShortcodeWidget
     protected function render(): void
     {
         if (Plugin::$instance->editor->is_edit_mode()) {
-            $alt = esc_attr(BackendStrings::get('step_booking_gutenberg_block')['title']);
-            printf(
-                '<picture>' .
-                '<source media="(max-width: 360px)" srcset="%s" />' .
-                '<img class="amelia-elementor-preview" src="%s" alt="%s" style="max-width:100%%;height:auto;display:block;margin:0 auto;" />' .
-                '</picture>',
-                esc_url(AMELIA_URL . 'public/img/shortcode/sbs-mobile-preview.svg'),
-                esc_url(AMELIA_URL . 'public/img/shortcode/sbs-preview.svg'),
-                $alt
+            echo AmeliaElementorPreviewHelper::render(
+                'sbs-preview.svg',
+                'sbs-mobile-preview.svg',
+                BackendStrings::get('step_booking_gutenberg_block')['title']
             );
             return;
         }
 
         $settings = $this->get_settings_for_display();
 
-        $category = empty($settings['select_category']) ? '' : ' category=' . (is_array($settings['select_category']) ?
-                implode(',', $settings['select_category']) : $settings['select_category']);
-        $service  = empty($settings['select_service']) ? '' : ' service=' . (is_array($settings['select_service']) ?
-                implode(',', $settings['select_service']) : $settings['select_service']);
+        // Shortcode is passed to do_shortcode, so every value must be sanitized to prevent breaking out of it
+        $toCsvIds = static function ($value): string {
+            $vals = is_array($value) ? $value : explode(',', (string) $value);
+            $vals = array_filter(array_map('absint', $vals));
+            return implode(',', $vals);
+        };
+
+        $category = empty($settings['select_category']) ? '' : ' category=' . $toCsvIds($settings['select_category']);
+        $service  = empty($settings['select_service']) ? '' : ' service=' . $toCsvIds($settings['select_service']);
 
         $category_service = empty($settings['select_service']) ? $category : $service;
 
-        $employee = empty($settings['select_employee']) ? '' : ' employee=' . (is_array($settings['select_employee']) ?
-                implode(',', $settings['select_employee']) : $settings['select_employee']);
-        $location = empty($settings['select_location']) ? '' : ' location=' . (is_array($settings['select_location']) ?
-                implode(',', $settings['select_location']) : $settings['select_location']);
-        $package  = empty($settings['select_package'])  ? '' : ' package=' .  (is_array($settings['select_package']) ?
-                implode(',', $settings['select_package']) : $settings['select_package']);
+        $employee = empty($settings['select_employee']) ? '' : ' employee=' . $toCsvIds($settings['select_employee']);
+        $location = empty($settings['select_location']) ? '' : ' location=' . $toCsvIds($settings['select_location']);
+        $package  = empty($settings['select_package']) ? '' : ' package=' . $toCsvIds($settings['select_package']);
 
-        $show = empty($settings['select_show']) ? '' : ' show=' . $settings['select_show'];
+        $show = empty($settings['select_show']) ? '' : ' show=' . sanitize_key((string) $settings['select_show']);
 
-        $layout = $settings['layout'] && $settings['layout'] !== '' ? ' layout=' . $settings['layout'] : '';
+        $layout = empty($settings['layout']) ? '' : ' layout=' . absint($settings['layout']);
 
         $sharedSortcode = $this->getSharedShortcodeString($settings);
 
         $shortcode = '[' . AmeliaElementorWhiteLabelHelper::shortcodeTag('stepbooking', 'ameliastepbooking') . $layout . $sharedSortcode;
         if ($settings['preselect']) {
-            echo esc_html($shortcode . $show . $category_service . $employee . $location . $package . ']');
+            echo do_shortcode($shortcode . $show . $category_service . $employee . $location . $package . ']');
         } else {
-            echo esc_html($shortcode . ']');
+            echo do_shortcode($shortcode . ']');
         }
     }
 

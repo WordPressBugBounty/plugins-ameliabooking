@@ -15,7 +15,10 @@
         { 'am-rtl': isRtl },
         props.customClass,
       ]"
+      :options="props.options"
+      :props="props.propsData"
       :popper-class="`am-select-popper${popperClass ? ' ' + popperClass : popperClass}`"
+      :popper-style="props.popperStyle"
       :popper-options="props.popperOptions"
       :multiple="props.multiple"
       :disabled="props.disabled"
@@ -30,12 +33,14 @@
       :allow-create="props.allowCreate"
       :filter-method="props.filterMethod"
       :remote="props.remote"
+      :debounce="props.debounce"
       :remote-method="props.remoteMethod"
       :loading="props.loading"
       :loading-text="props.loadingText"
       :no-match-text="props.noMatchText"
       :no-data-text="props.noDataText"
       :collapse-tags-tooltip="props.collapseTagsTooltip"
+      :tag-tooltip="props.tagTooltip"
       :reserve-keyword="props.reserveKeyword"
       :default-first-option="props.defaultFirstOption"
       :teleported="props.teleported"
@@ -56,7 +61,7 @@
       :tabindex="props.tabindex"
       :empty-values="props.emptyValues"
       :value-on-clear="props.valueOnClear"
-      :effect="props.tagEffect"
+      :effect="props.effect"
       :max-collapse-tags="props.maxCollapseTags"
       :remote-show-suffix="props.remoteShowSuffix"
       :tag-effect="props.tagEffect"
@@ -67,6 +72,8 @@
       @clear="handleClear"
       @blur="handleBlur"
       @focus="(e) => $emit('focus', e)"
+      @popup-scroll="(e) => $emit('popup-scroll', e)"
+      @end-reached="(direction) => $emit('end-reached', direction)"
       @click="(e) => $emit('click', e)"
       @keydown="handleKeydown"
     >
@@ -78,9 +85,24 @@
           :style="`color: ${prefixIconColor}`"
         />
       </template>
+      <template v-if="$slots.header" #header>
+        <slot name="header" />
+      </template>
       <slot />
       <template v-if="$slots.footer" #footer>
         <slot name="footer" />
+      </template>
+      <template v-if="$slots.empty" #empty>
+        <slot name="empty" />
+      </template>
+      <template v-if="$slots.tag" #tag="slotProps">
+        <slot name="tag" v-bind="slotProps" />
+      </template>
+      <template v-if="$slots.loading" #loading>
+        <slot name="loading" />
+      </template>
+      <template v-if="$slots.label" #label="slotProps">
+        <slot name="label" v-bind="slotProps" />
       </template>
     </el-select>
   </div>
@@ -89,7 +111,7 @@
 
 <script setup>
 // * Import form Vue
-import { ref, toRefs, computed, inject, onMounted, onBeforeUnmount } from 'vue'
+import { ref, toRefs, computed, inject, onMounted, onBeforeUnmount, h } from 'vue'
 
 // * Components
 import IconComponent from '../icons/IconComponent.vue'
@@ -108,7 +130,15 @@ const props = defineProps({
     type: String,
   },
   modelValue: {
-    type: [String, Array, Object, Number, null],
+    type: [String, Array, Object, Number, Boolean, null],
+  },
+  options: {
+    // * data of the options; value/label/disabled keys can be customized via propsData (Element Plus 2.10.5+)
+    type: Array,
+  },
+  propsData: {
+    // * configuration for options keys (maps to Element Plus `props`)
+    type: Object,
   },
   multiple: {
     // * whether multiple-select is activated
@@ -147,6 +177,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  tagTooltip: {
+    // * configuration object for the collapse-tags tooltip (Element Plus 2.13.3+)
+    type: Object,
+    default: () => ({}),
+  },
   multipleLimit: {
     // * maximum number of options user can select when multiple is true. No limit when set to 0
     type: Number,
@@ -155,6 +190,14 @@ const props = defineProps({
   name: {
     // * the name attribute of select input
     type: String,
+  },
+  effect: {
+    // * tooltip theme for dropdown, built-in theme: dark / light
+    type: String,
+    default: 'light',
+    validator(value) {
+      return ['light', 'dark'].includes(value)
+    },
   },
   autocomplete: {
     // * the autocomplete attribute of select input
@@ -184,6 +227,11 @@ const props = defineProps({
     // * whether options are loaded from server
     type: Boolean,
     default: false,
+  },
+  debounce: {
+    // * debounce delay during remote search, in milliseconds (Element Plus 2.11.7+)
+    type: Number,
+    default: 300,
   },
   remoteMethod: {
     // * custom remote search method
@@ -219,6 +267,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  popperStyle: {
+    // * custom style for Select's dropdown and tags' tooltip (Element Plus 2.11.0+)
+    type: [String, Object],
+  },
   reserveKeyword: {
     // * when multiple and filterable is true, whether to reserve current keyword after selecting an option
     type: Boolean,
@@ -236,7 +288,7 @@ const props = defineProps({
   },
   appendTo: {
     // * which element the select dropdown appends to, default is body
-    type: String,
+    type: [String, Object],
     default: 'body',
   },
   persistent: {
@@ -253,8 +305,7 @@ const props = defineProps({
     type: [String, Object],
     default: () => {
       return {
-        components: { IconComponent },
-        template: `<IconComponent icon="close"></IconComponent>`,
+        render: () => h(IconComponent, { icon: 'close' }),
       }
     },
   },
@@ -267,8 +318,7 @@ const props = defineProps({
     type: [String, Object],
     default: () => {
       return {
-        components: { IconComponent },
-        template: `<IconComponent icon="arrow-down"></IconComponent>`,
+        render: () => h(IconComponent, { icon: 'arrow-down' }),
       }
     },
   },
@@ -277,7 +327,7 @@ const props = defineProps({
     type: String,
     default: 'info',
     validator(value) {
-      return ['info', 'success', 'warning', 'danger', ''].includes(value)
+      return ['primary', 'info', 'success', 'warning', 'danger', ''].includes(value)
     },
   },
   tagEffect: {
@@ -366,10 +416,12 @@ const props = defineProps({
   emptyValues: {
     // * empty values for select input
     type: Array,
+    default: () => ['', null, undefined],
   },
   valueOnClear: {
     // * value when select input is cleared
-    type: [String, Number, Object, Function],
+    type: [String, Number, Boolean, Function],
+    default: null,
   },
   tabindex: {
     // * tabindex for select input
@@ -406,6 +458,8 @@ const emits = defineEmits([
   'clear',
   'blur',
   'focus',
+  'popup-scroll',
+  'end-reached',
   'update:modelValue',
   'click',
 ])

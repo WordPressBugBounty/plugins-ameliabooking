@@ -68,24 +68,6 @@ const { nextStep, footerButtonReset, footerButtonClicked } = inject('changingSte
   },
 })
 
-defineExpose({
-  continueWithBooking,
-})
-
-watchEffect(
-  () => {
-    if (footerButtonClicked.value && !props.instantBooking) {
-      if (!store.getters['coupon/getCouponValidated']) {
-        footerButtonReset()
-        emits('payment-error', amLabels.coupon_mandatory)
-      } else {
-        continueWithBooking()
-      }
-    }
-  },
-  { flush: 'post' },
-)
-
 /*************
  * Recaptcha *
  ************/
@@ -176,6 +158,24 @@ function continueWithBooking() {
     onSiteBooking(bookingData)
   }
 }
+
+defineExpose({
+  continueWithBooking,
+})
+
+watchEffect(
+  () => {
+    if (footerButtonClicked.value && !props.instantBooking) {
+      if (!store.getters['coupon/getCouponValidated']) {
+        footerButtonReset()
+        emits('payment-error', amLabels.coupon_mandatory)
+      } else {
+        continueWithBooking()
+      }
+    }
+  },
+  { flush: 'post' },
+)
 </script>
 
 <script>

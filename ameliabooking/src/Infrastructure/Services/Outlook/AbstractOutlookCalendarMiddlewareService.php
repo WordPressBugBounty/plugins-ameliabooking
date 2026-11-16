@@ -14,10 +14,9 @@ abstract class AbstractOutlookCalendarMiddlewareService
      *
      * @param int|null $providerId
      * @param string|null $returnUrl
-     * @param bool $isBackend
      * @return string|null
      */
-    abstract public function getAuthUrl(?int $providerId, ?string $returnUrl, bool $isBackend): ?string;
+    abstract public function getAuthUrl(?int $providerId, ?string $returnUrl): ?string;
 
     /**
      * Get list of Outlook Calendars

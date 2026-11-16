@@ -1,6 +1,7 @@
 <template>
   <div ref="advSelectWrapperRef" class="am-adv-select__wrapper">
     <el-cascader
+      :id="props.id"
       ref="advSelect"
       v-model="model"
       class="am-adv-select"
@@ -14,16 +15,20 @@
       :placeholder="props.placeholder"
       :disabled="props.disabled"
       :clearable="props.clearable"
+      :clear-icon="props.clearIcon"
       :show-all-levels="props.showAllLevels"
       :collapse-tags="props.collapseTags"
       :collapse-tags-tooltip="props.collapseTagsTooltip"
+      :max-collapse-tags-tooltip-height="props.maxCollapseTagsTooltipHeight"
       :separator="props.separator"
       :filterable="props.filterable"
       :filter-method="props.filterMethod"
       :debounce="props.debounce"
       :before-filter="props.beforeFilter"
       :popper-class="popperClasses"
+      :popper-style="props.popperStyle"
       :teleported="props.teleported"
+      :effect="props.effect"
       :tag-type="props.tagType"
       :tag-effect="props.tagEffect"
       :validate-event="props.validateEvent"
@@ -31,12 +36,22 @@
       :persistent="props.persistent"
       :fallback-placements="props.fallbackPlacements"
       :placement="props.placement"
+      :empty-values="props.emptyValues"
+      :value-on-clear="props.valueOnClear"
+      :show-checked-strategy="props.showCheckedStrategy"
+      :check-on-click-node="props.checkOnClickNode"
+      :show-prefix="props.showPrefix"
+      :fit-input-width="props.fitInputWidth"
+      :virtual-scroll="props.virtualScroll"
+      :item-size="props.itemSize"
+      :height="props.height"
       :style="cssVars"
       :aria-label="props.ariaLabel"
       @change="handleChange"
       @expand-change="handleExpandChange"
       @blur="(e) => emits('blur', e)"
       @focus="(e) => emits('focus', e)"
+      @clear="() => emits('clear')"
       @visible-change="handleVisibleChange"
       @remove-tag="(val) => emits('remove-tag', val)"
     >
@@ -44,10 +59,18 @@
         <component :is="props.prefixIcon" v-if="typeof props.prefixIcon === 'object'" />
         <span v-if="typeof props.prefixIcon === 'string'" :class="`am-icon-${props.prefixIcon}`" />
       </template>
+      <template v-if="$slots.header" #header>
+        <slot name="header" />
+      </template>
+      <template v-if="$slots.tag" #tag="slotProps">
+        <slot name="tag" v-bind="slotProps" />
+      </template>
       <template #empty>
-        <span>
-          {{ emptyStateString }}
-        </span>
+        <slot name="empty">
+          <span>
+            {{ emptyStateString }}
+          </span>
+        </slot>
       </template>
       <template #default="{ node, data }">
         <div v-if="!node.isLeaf" class="am-adv-select__item" :style="cssDropdownVars">
@@ -91,6 +114,12 @@
             </span>
           </span>
         </div>
+      </template>
+      <template v-if="$slots.footer" #footer>
+        <slot name="footer" />
+      </template>
+      <template v-if="$slots['suggestion-item']" #suggestion-item="slotProps">
+        <slot name="suggestion-item" v-bind="slotProps" />
       </template>
     </el-cascader>
 
@@ -163,6 +192,10 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  clearIcon: {
+    // * custom clear icon component
+    type: [String, Object, Function],
+  },
   showAllLevels: {
     // * whether to display all levels of the selected value in the input
     type: Boolean,
@@ -177,6 +210,10 @@ const props = defineProps({
     // * whether show all selected tags when mouse hover text of collapse-tags. To use this, collapse-tags must be true
     type: Boolean,
     default: false,
+  },
+  maxCollapseTagsTooltipHeight: {
+    // * max height of collapse tags tooltip
+    type: [String, Number],
   },
   separator: {
     // * option label separator
@@ -212,17 +249,29 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  popperStyle: {
+    // * custom style for Cascader's dropdown
+    type: [String, Object, Array],
+  },
   teleported: {
     // * whether cascader popup is teleported
     type: Boolean,
     default: true,
+  },
+  effect: {
+    // * tooltip theme for dropdown, built-in theme: dark / light
+    type: String,
+    default: 'light',
+    validator(value) {
+      return ['light', 'dark'].includes(value)
+    },
   },
   tagType: {
     // * tag type
     type: String,
     default: 'info',
     validator(value) {
-      return ['info', 'success', 'warning', 'danger'].includes(value)
+      return ['primary', 'info', 'success', 'warning', 'danger'].includes(value)
     },
   },
   tagEffect: {
@@ -273,6 +322,45 @@ const props = defineProps({
         'right-end',
       ].includes(value)
     },
+  },
+  emptyValues: {
+    type: Array,
+    default: () => ['', null, undefined],
+  },
+  valueOnClear: {
+    type: [String, Number, Boolean, Function],
+    default: null,
+  },
+  showCheckedStrategy: {
+    type: String,
+    default: 'child',
+    validator(value) {
+      return ['parent', 'child'].includes(value)
+    },
+  },
+  checkOnClickNode: {
+    type: Boolean,
+    default: false,
+  },
+  showPrefix: {
+    type: Boolean,
+    default: true,
+  },
+  fitInputWidth: {
+    type: [Boolean, Number],
+    default: false,
+  },
+  virtualScroll: {
+    type: Boolean,
+    default: false,
+  },
+  itemSize: {
+    type: Number,
+    default: 34,
+  },
+  height: {
+    type: Number,
+    default: 204,
   },
   prefixIcon: {
     type: [String, Object],
@@ -337,6 +425,7 @@ const emits = defineEmits([
   'expand-change',
   'blur',
   'focus',
+  'clear',
   'visible-change',
   'remove-tag',
   'update:modelValue',

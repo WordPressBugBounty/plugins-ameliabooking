@@ -40,9 +40,9 @@ interface SettingsStorageInterface
     public function getFrontendSettings();
 
     /**
-     * @return mixed
+     * @return array
      */
-    public function getBackendSettings();
+    public function getBackendSettings(): array;
 
     /**
      * @param $settingCategoryKey
@@ -64,7 +64,7 @@ interface SettingsStorageInterface
     /**
      * @param $settings
      *
-     * @return mixed
+     * @return bool
      */
-    public function setAllSettings($settings);
+    public function setAllSettings($settings): bool;
 }

@@ -14,7 +14,7 @@ class VerificationReportService extends \AmeliaVendor\Stripe\Service\AbstractSer
     /**
      * List all verification reports.
      *
-     * @param null|array{client_reference_id?: string, created?: array|int, ending_before?: string, expand?: string[], limit?: int, starting_after?: string, type?: string, verification_session?: string} $params
+     * @param null|array{client_reference_id?: string, created?: array{gt?: int, gte?: int, lt?: int, lte?: int}|int, ending_before?: string, expand?: string[], limit?: int, starting_after?: string, type?: string, verification_session?: string} $params
      * @param null|RequestOptionsArray|\AmeliaVendor\Stripe\Util\RequestOptions $opts
      *
      * @return \AmeliaVendor\Stripe\Collection<\AmeliaVendor\Stripe\Identity\VerificationReport>

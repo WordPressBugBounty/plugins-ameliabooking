@@ -1,5 +1,6 @@
 import httpClient from '../../plugins/axios'
 import { settings } from '../../plugins/settings'
+import { normalizeCustomerBirthday } from '../../assets/js/common/date'
 
 export default {
   namespaced: true,
@@ -87,6 +88,7 @@ export default {
         email: state.email,
         phone: state.phone,
         countryPhoneIso: state.countryPhoneIso,
+        birthday: state.birthday,
         loggedUser: state.loggedUser,
         customFields: state.customFields,
       }
@@ -187,6 +189,7 @@ export default {
       state.email = payload.email
       state.phone = payload.phone || ''
       state.countryPhoneIso = payload.countryPhoneIso || ''
+      state.birthday = normalizeCustomerBirthday(payload.birthday)
       state.customFields = payload.customFields || ''
     },
 
@@ -198,6 +201,10 @@ export default {
       state.email = payload.email
       state.phone = payload.phone
       state.countryPhoneIso = payload.countryPhoneIso
+      state.birthday =
+        payload.birthday === undefined
+          ? state.birthday
+          : normalizeCustomerBirthday(payload.birthday)
       state.loggedUser = payload.loggedUser
       state.customFields = payload.customFields
     },
@@ -212,7 +219,7 @@ export default {
       state.countryPhoneIso = payload.countryPhoneIso
       state.translations = payload.translations
       state.gender = payload.gender
-      state.birthday = payload.birthday
+      state.birthday = normalizeCustomerBirthday(payload.birthday)
       state.note = payload.note
       state.customFields = payload.customFields
     },

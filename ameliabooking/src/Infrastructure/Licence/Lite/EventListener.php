@@ -4,28 +4,29 @@ namespace AmeliaBooking\Infrastructure\Licence\Lite;
 
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
+use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Events\DomainEventBus;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
-use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\AppointmentAddedEventHandler;
+use AmeliaBooking\Infrastructure\WP\ActionSubscribers\Booking\Appointment\AppointmentAddedActionSubscriber;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\AppointmentDeletedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\AppointmentEditedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\AppointmentEventsListener;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\AppointmentStatusUpdatedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\BookingAddedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\BookingApprovedEventHandler;
-use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\BookingCanceledEventHandler;
+use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\BookingCanceledEventHandler as AppointmentBookingCanceledEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\BookingEditedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\BookingRejectedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment\BookingStatusUpdatedEventHandler;
+use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Event\BookingCanceledEventHandler as EventBookingCanceledEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Event\EventEventsListener;
 use AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Event\EventStatusUpdatedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\User\Provider\ProviderAddedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\User\Provider\ProviderUpdatedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\User\UserAddedEventHandler;
 use AmeliaBooking\Infrastructure\WP\EventListeners\User\UserEventsListener;
-use Interop\Container\Exception\ContainerException;
 use League\Event\EventInterface;
 
 /**
@@ -105,14 +106,12 @@ class EventListener
      * @throws InvalidArgumentException
      * @throws NotFoundException
      * @throws QueryExecutionException
-     * @throws ContainerException
      */
-    public static function handleAppointmentListeners(Container $container, EventInterface $event, $param = null)
+    public static function handleAppointmentListeners(Container $container, EventInterface $event, $param = null): void
     {
         switch ($event->getName()) {
             case 'AppointmentAdded':
-                do_action('AmeliaAppointmentAddedBeforeNotify', $param->getData(), $container);
-                AppointmentAddedEventHandler::handle($param, $container);
+                AppointmentAddedActionSubscriber::enqueue($param);
                 break;
             case 'AppointmentDeleted':
                 AppointmentDeletedEventHandler::handle($param, $container);
@@ -128,7 +127,19 @@ class EventListener
                 BookingStatusUpdatedEventHandler::handle($param, $container);
                 break;
             case 'BookingCanceled':
-                BookingCanceledEventHandler::handle($param, $container);
+                if (empty($param->getData())) {
+                    return;
+                }
+
+                switch ($param->getData()['type'] === Entities::EVENT) {
+                    case Entities::EVENT:
+                        EventBookingCanceledEventHandler::handle($param, $container);
+                        break;
+                    default:
+                        AppointmentBookingCanceledEventHandler::handle($param, $container);
+                        break;
+                }
+
                 break;
             case 'BookingApproved':
                 BookingApprovedEventHandler::handle($param, $container);
@@ -153,7 +164,6 @@ class EventListener
      * @throws InvalidArgumentException
      * @throws NotFoundException
      * @throws QueryExecutionException
-     * @throws ContainerException
      */
     public static function handleEventListeners(Container $container, EventInterface $event, $param = null)
     {
@@ -173,7 +183,6 @@ class EventListener
      * @param CommandResult|null $param
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
-     * @throws ContainerException
      */
     public static function handleUserListeners(Container $container, EventInterface $event, $param = null)
     {

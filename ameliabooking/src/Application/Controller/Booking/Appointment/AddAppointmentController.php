@@ -32,6 +32,7 @@ class AddAppointmentController extends Controller
         'locationId',
         'payment',
         'recurring',
+        'isCart',
         'utc',
         'timeZone',
         'packageCustomer',
@@ -52,7 +53,9 @@ class AddAppointmentController extends Controller
         $command = new AddAppointmentCommand($args);
 
         $requestBody = $request->getParsedBody();
+
         $this->setCommandFields($command, $requestBody);
+
         $command->setToken($request);
 
         $params = (array)$request->getQueryParams();

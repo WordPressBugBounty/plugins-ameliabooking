@@ -34,6 +34,15 @@ class AmeliaBookingShortcodeService
     protected static $container = null;
 
     /**
+     * Unpredictable per-render id the front-end app mounts on. The container's element id is
+     * built from the shortcode counter, which post content can duplicate, so it is not used for mounting.
+     */
+    public static function generateMountId(): string
+    {
+        return bin2hex(random_bytes(8));
+    }
+
+    /**
      * Prepare scripts and styles
      * @throws InvalidArgumentException
      */
@@ -126,12 +135,7 @@ class AmeliaBookingShortcodeService
 
             // Vite bundles all Vue/Element/Maz CSS into one file (cssCodeSplit: false).
             // Dynamic chunk imports do not inject this stylesheet in WordPress; enqueue explicitly.
-            wp_enqueue_style(
-                'amelia_booking_v3_style',
-                AMELIA_URL . 'v3/public/assets/style.css',
-                [],
-                AMELIA_VERSION
-            );
+            self::enqueueV3Style();
         }
 
         AmeliaFontsService::enqueueDefaultFonts($settingsService);
@@ -222,6 +226,50 @@ class AmeliaBookingShortcodeService
         }
 
         do_action('amelia_scripts_loaded');
+    }
+
+    /**
+     * Print the v3 stylesheet in head when a theme drops late styles.
+     *
+     * Shortcode render enqueues the stylesheet after wp_head, so it depends on
+     * print_late_styles. Default is false and that path is unchanged. A theme
+     * that never outputs those styles can opt in:
+     *
+     *     add_filter('amelia_booking_v3_style_in_head_filter', '__return_true');
+     */
+    public static function maybeEnqueueV3StyleInHead(): void
+    {
+        if (!apply_filters('amelia_booking_v3_style_in_head_filter', false)) {
+            return;
+        }
+
+        self::enqueueV3Style();
+    }
+
+    /**
+     * Enqueue the built v3 booking stylesheet.
+     *
+     * Dev mode injects CSS through the Vite server instead.
+     */
+    public static function enqueueV3Style(): void
+    {
+        if (!defined('AMELIA_TEST')) {
+            define('AMELIA_TEST', file_exists(AMELIA_PATH . '/test_mode.flag'));
+        }
+
+        $isTestEnv = defined('AMELIA_TEST') && AMELIA_TEST;
+        $isDev     = defined('AMELIA_DEV') && AMELIA_DEV && !$isTestEnv;
+
+        if ($isDev) {
+            return;
+        }
+
+        wp_enqueue_style(
+            'amelia_booking_v3_style',
+            AMELIA_URL . 'v3/public/assets/style.css',
+            [],
+            AMELIA_VERSION
+        );
     }
 
     /**

@@ -18,7 +18,12 @@
       :aria-controls="props.ariaControls"
       :class="[`am-checkbox__${size}`]"
       class="am-checkbox"
-      :aria-label="props.label"
+      :aria-label="
+        props.ariaLabel ??
+        (typeof props.label === 'string' || typeof props.label === 'number'
+          ? props.label
+          : undefined)
+      "
       @change="(e) => $emit('change', e)"
     >
       <template v-if="label && !$slots.default">{{ label }}</template>
@@ -98,6 +103,10 @@ const props = defineProps({
   },
   ariaControls: {
     // ** same as aria-controls, takes effect when indeterminate is true
+    type: String,
+  },
+  ariaLabel: {
+    // ** native aria-label attribute
     type: String,
   },
 })
@@ -220,7 +229,6 @@ let cssVars = computed(() => {
           border-radius: var(--am-rad-checkbox);
 
           &:after {
-            left: 5px;
             border-color: var(--am-c-checkbox-inp-text);
             border-width: 2px;
           }

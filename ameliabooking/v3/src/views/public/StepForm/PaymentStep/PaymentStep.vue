@@ -3,7 +3,7 @@
     <div v-if="paymentError" class="am-fs__payments-error">
       <AmAlert type="error" :title="paymentError" :show-icon="true" :closable="false"> </AmAlert>
     </div>
-    <div v-show="ready && !loading" class="am-fs__payments">
+    <div v-if="ready && paymentReady" v-show="!loading" class="am-fs__payments">
       <div class="am-fs__payments-heading">
         <span class="am-fs__payments-heading-main">
           {{ amLabels.summary }}
@@ -11,10 +11,15 @@
       </div>
 
       <div class="am-fs__payments-price">
-        <component
-          :is="componentTypes[formType]"
+        <AppointmentInfo
+          v-if="formType === 'appointment'"
           @set-on-site-payment="setOnSitePayment"
-        ></component>
+        ></AppointmentInfo>
+        <PackageInfo
+          v-if="formType === 'package'"
+          @set-on-site-payment="setOnSitePayment"
+        ></PackageInfo>
+        <CartInfo v-if="formType === 'cart'" @set-on-site-payment="setOnSitePayment"></CartInfo>
       </div>
 
       <AmCheckbox
@@ -22,8 +27,9 @@
         v-model="paymentDeposit"
         class="am-fs__payments-full"
         :label="amLabels.full_amount_consent"
+        :disabled="fullAmountDisabled"
         :class="{ 'am-fs__payments-full-checked': paymentDeposit }"
-        @keydown.enter="paymentDeposit = !paymentDeposit"
+        @keydown.enter="toggleFullAmount"
       >
       </AmCheckbox>
 
@@ -79,7 +85,12 @@
         :show-recaptcha="false"
         @payment-error="callPaymentError"
       />
-      <div v-if="paymentGateway" class="am-fs__payments-pm">
+      <div
+        v-if="paymentGateway"
+        class="am-fs__payments-pm"
+        :class="{ 'am-fs__payments-pm-blocked': checkoutBlocked }"
+        :inert="checkoutBlocked"
+      >
         <component
           :is="paymentTypes[paymentGateway]"
           @payment-error="callPaymentError"
@@ -89,6 +100,14 @@
     </div>
 
     <BookingSkeleton />
+
+    <PaymentSkeleton
+      v-if="!paymentReady && !paymentAmountFailed"
+      :multiple-payments="
+        Object.keys(availablePayments).filter((item) => availablePayments[item]).length > 1
+      "
+      :button-width-full="false"
+    />
   </div>
 </template>
 
@@ -106,10 +125,12 @@ import PaymentWc from '../../Parts/Payment/PaymentWc.vue'
 import PaymentCommon from '../../Parts/Payment/PaymentCommon.vue'
 import PaymentSquare from '../../Parts/Payment/PaymentSquare.vue'
 import BookingSkeleton from '../../Parts/BookingSkeleton.vue'
+import PaymentSkeleton from '../../Parts/PaymentSkeleton.vue'
 import PackageInfo from './parts/PackageInfo'
 import { settings } from '../../../../plugins/settings'
 import { useColorTransparency } from '../../../../assets/js/common/colorManipulation'
-import { usePrepaidPrice, usePaymentError } from '../../../../assets/js/common/appointments'
+import { usePaymentError, usePrepaidPrice } from '../../../../assets/js/common/appointments'
+import { usePaymentAmountData } from '../../../../assets/js/public/booking'
 import useAction from '../../../../assets/js/public/actions'
 import { useBookingData } from '../../../../assets/js/public/booking.js'
 import {
@@ -162,26 +183,29 @@ let amLabels = computed(() => {
 
 provide('amLabels', amLabels)
 
-// * Payment Part
-const componentTypes = {
-  appointment: markRaw(AppointmentInfo),
-  package: markRaw(PackageInfo),
-  cart: markRaw(CartInfo),
-}
-
 let paymentError = computed(() => store.getters['booking/getError'])
 
 // * Step Functions
-const { footerBtnDisabledUpdater, headerButtonPreviousClicked, footerButtonClick } = inject(
-  'changingStepsFunctions',
-  {
-    footerBtnDisabledUpdater: () => {},
-    headerButtonPreviousClicked: {
-      value: false,
-    },
-    footerButtonClick: () => {},
+const {
+  footerBtnDisabledUpdater: setFooterBtnDisabled,
+  headerButtonPreviousClicked,
+  footerButtonClick,
+  previousStep,
+} = inject('changingStepsFunctions', {
+  footerBtnDisabledUpdater: () => {},
+  headerButtonPreviousClicked: {
+    value: false,
   },
-)
+  footerButtonClick: () => {},
+  previousStep: () => {},
+})
+
+// Checkout stays unavailable while an amount refresh is pending or has failed
+let checkoutBlocked = ref(false)
+
+function footerBtnDisabledUpdater(disabled) {
+  setFooterBtnDisabled(disabled || checkoutBlocked.value)
+}
 
 watch(headerButtonPreviousClicked, () => {
   store.commit('booking/setPaymentGateway', '')
@@ -210,37 +234,77 @@ let formType = computed(() =>
 
 let paymentGateway = computed(() => store.getters['booking/getPaymentGateway'])
 
-let hasDeposit = computed(() => {
-  switch (store.getters['booking/getBookableType']) {
-    case 'appointment': {
-      let depositPayment = false
+// Held true from the moment Stripe is selected until its payment element has mounted.
+// Toggling the amount while that first intent is still in flight has no hold name to
+// send, so the replacement books the same slot and the customer's own reservation
+// answers 409.
+let stripeFormLoading = ref(false)
+provide('stripeFormLoading', stripeFormLoading)
 
-      useCart(store)
-        .filter((i) => 'services' in i && Object.keys(i.services).length)
-        .forEach((item) => {
-          let service = store.getters['entities/getCategories']
-            .find((i) => i.serviceList.filter((j) => j.id === item.serviceId).length)
-            .serviceList.find((i) => i.id === item.serviceId)
+let fullAmountDisabled = computed(
+  () => paymentGateway.value === 'stripe' && stripeFormLoading.value,
+)
 
-          if (service.depositPayment !== 'disabled') {
-            depositPayment = true
-          }
-        })
-
-      return ready.value ? depositPayment : false
-    }
-
-    case 'package': {
-      let item = useCartItem(store)
-
-      let pack = store.getters['entities/getPackage'](item.packageId)
-
-      return ready.value ? pack.depositPayment !== 'disabled' : false
-    }
+function toggleFullAmount() {
+  if (fullAmountDisabled.value) {
+    return
   }
 
-  return false
+  paymentDeposit.value = !paymentDeposit.value
+}
+
+watch(
+  paymentGateway,
+  (gateway) => {
+    stripeFormLoading.value = gateway === 'stripe'
+  },
+  { immediate: true },
+)
+
+// A missing deposit type counts as disabled, the same way the backend treats it
+function hasDepositType(entity) {
+  return !!entity && !!entity.depositPayment && entity.depositPayment !== 'disabled'
+}
+
+// A deposit type with a value of 0 means there is nothing to prepay
+function hasZeroDeposit(entity) {
+  return hasDepositType(entity) && !Number(entity.deposit)
+}
+
+function isDepositEffectivelyDisabled(entity) {
+  return !hasDepositType(entity) || hasZeroDeposit(entity)
+}
+
+let selectedEntities = computed(() => {
+  switch (store.getters['booking/getBookableType']) {
+    case 'appointment':
+      return useCart(store)
+        .filter((i) => 'services' in i && Object.keys(i.services).length)
+        .map((item) =>
+          store.getters['entities/getCategories']
+            .find((i) => i.serviceList.filter((j) => j.id === item.serviceId).length)
+            .serviceList.find((i) => i.id === item.serviceId),
+        )
+
+    case 'package':
+      return [store.getters['entities/getPackage'](useCartItem(store).packageId)]
+  }
+
+  return []
 })
+
+let hasDeposit = computed(() =>
+  ready.value
+    ? selectedEntities.value.some((entity) => !isDepositEffectivelyDisabled(entity))
+    : false,
+)
+
+let zeroDeposit = computed(
+  () =>
+    ready.value &&
+    selectedEntities.value.length > 0 &&
+    selectedEntities.value.every((entity) => hasZeroDeposit(entity)),
+)
 
 provide('hasDeposit', hasDeposit)
 
@@ -416,12 +480,29 @@ let availablePayments = computed(() => {
       }
     }
 
+    // Nothing to prepay with a deposit of 0, so only on-site payment is offered
+    if (zeroDeposit.value) {
+      payments = {
+        onSite: true,
+        stripe: false,
+        payPal: false,
+        wc: false,
+        mollie: false,
+        square: false,
+        razorpay: false,
+        barion: false,
+      }
+    }
+
     return payments
   }
 
   return {}
 })
 
+// Picks the gateway here rather than inside the computed above: a store commit in a computed
+// re-runs on every dependency change (checkoutBlocked included) and would override the
+// customer's selection with the default gateway.
 watch(
   availablePayments,
   async (payments) => {
@@ -533,7 +614,46 @@ function setOnSitePayment(isMandatory) {
   }
 }
 
-onMounted(() => {
+let paymentReady = ref(false)
+
+// Set when the amount lookup fails, so the skeleton stops rendering even if the
+// step never unmounts because navigation did not complete.
+let paymentAmountFailed = ref(false)
+
+// A failed amount lookup steps back on its own and its error has to stay visible on the
+// info step. When the user goes back themselves, an error from this step does not belong there.
+watch(headerButtonPreviousClicked, () => {
+  if (!paymentAmountFailed.value) {
+    usePaymentError(store, '')
+  }
+})
+
+// Cart items each carry depositApplied from the amount lookup, so the full amount consent
+// needs a fresh lookup to keep the per-item splits in sync. Appointment and package summaries
+// recompute the split locally from the data already fetched.
+watch(
+  () => store.getters['booking/getPaymentDeposit'],
+  async () => {
+    if (!paymentReady.value || formType.value !== 'cart') {
+      return
+    }
+
+    checkoutBlocked.value = true
+    footerBtnDisabledUpdater(true)
+
+    // Every call resolves with the outcome of the latest refresh
+    const success = await usePaymentAmountData(store, (msg) => {
+      usePaymentError(store, msg)
+    })
+
+    checkoutBlocked.value = !success
+    footerBtnDisabledUpdater(!success)
+  },
+)
+
+const paymentAmount = computed(() => store.getters['booking/getPaymentAmount'])
+
+onMounted(async () => {
   if (paymentStepRef.value) {
     paymentStepRef.value.focus()
   }
@@ -551,11 +671,37 @@ onMounted(() => {
       paymentError.value === globalLabels.payment_error ||
       paymentError.value === globalLabels.payment_error_default)
 
+  // If it's a payment status error (canceled/failed) delay clear for 3s
   if (!isPaymentStatusError) {
     usePaymentError(store, '')
+  } else {
+    const restoredError = paymentError.value
+
+    setTimeout(() => {
+      // Leave any error raised since then intact
+      if (paymentError.value !== restoredError) {
+        return
+      }
+
+      usePaymentError(store, '')
+    }, 3000)
   }
 
-  if (usePrepaidPrice(store) === 0) {
+  const success = await usePaymentAmountData(store, (msg) => {
+    usePaymentError(store, msg)
+  })
+
+  if (!success) {
+    paymentAmountFailed.value = true
+    previousStep()
+    return
+  }
+
+  paymentReady.value = true
+
+  // Amount due now can be 0 for a zero deposit even when the booking still has a price.
+  // Only skip the payment step and book immediately when the bookable price is also 0.
+  if (paymentAmount.value === 0 && usePrepaidPrice(store) === 0) {
     if (settings.payments.wc.enabled === true && !settings.payments.wc.onSiteIfFree) {
       store.commit('booking/setPaymentGateway', 'wc')
     } else {
@@ -804,6 +950,12 @@ export default {
     // pm - payment method
     &-pm {
       margin-top: 24px;
+
+      // Gateway buttons (e.g. PayPal) render outside the footer, so block them directly
+      &-blocked {
+        pointer-events: none;
+        opacity: 0.5;
+      }
     }
 
     .el-checkbox__label {

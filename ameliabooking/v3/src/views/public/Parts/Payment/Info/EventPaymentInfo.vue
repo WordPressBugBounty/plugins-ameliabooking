@@ -27,7 +27,7 @@
                   }}
                 </p>
                 <p class="am-amount">
-                  {{ useFormattedPrice(amountData.price) }}
+                  {{ useFormattedPrice(amountData.subtotal) }}
                 </p>
               </div>
             </Transition>
@@ -54,7 +54,7 @@
                   {{ selectedEvent.name }}
                 </p>
                 <p class="am-amount">
-                  {{ useFormattedPrice(amountData.price) }}
+                  {{ useFormattedPrice(amountData.subtotal) }}
                 </p>
               </div>
             </div>
@@ -79,7 +79,7 @@
                   {{ `x ${persons} ${personsLabel(persons)}` }}
                 </span>
               </p>
-              <p class="am-amount">{{ useFormattedPrice(amountData.price) }}</p>
+              <p class="am-amount">{{ useFormattedPrice(amountData.subtotal) }}</p>
             </div>
           </div>
         </div>
@@ -98,7 +98,7 @@
       <div v-if="!onlyTotal" class="am-pei__info-subtotal">
         <span>{{ amLabels.subtotal }}:</span>
         <span class="am-amount">
-          {{ useFormattedPrice(amountData.price) }}
+          {{ useFormattedPrice(amountData.subtotal) }}
         </span>
       </div>
 
@@ -137,7 +137,7 @@
       >
         <span>{{ amLabels.total_amount_colon }}</span>
         <span class="am-amount">
-          {{ useFormattedPrice(amountData.price - amountData.discount + amountData.tax) }}
+          {{ useFormattedPrice(amountData.subtotal - amountData.discount + amountData.tax) }}
           <template v-if="props.taxVisibility && !amSettings.payments.taxes.excluded">
             {{ amLabels.incl_tax }}
           </template>
@@ -151,7 +151,7 @@
             {{
               useFormattedPrice(
                 paymentDeposit
-                  ? amountData.price - amountData.discount + amountData.tax
+                  ? amountData.subtotal - amountData.discount + amountData.tax
                   : amountData.deposit,
               )
             }}
@@ -164,7 +164,7 @@
             {{
               useFormattedPrice(
                 !paymentDeposit
-                  ? amountData.price - amountData.discount + amountData.tax - amountData.deposit
+                  ? amountData.subtotal - amountData.discount + amountData.tax - amountData.deposit
                   : 0,
               )
             }}
@@ -191,7 +191,6 @@ import { useStore } from 'vuex'
 import { useFormattedPrice } from '../../../../../assets/js/common/formatting.js'
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation.js'
 import { useWaitingListAvailability } from '../../../../../assets/js/public/events.js'
-import { useAmount, useEntityTax } from '../../../../../assets/js/common/pricing'
 
 let props = defineProps({
   taxVisibility: {
@@ -244,37 +243,7 @@ let eventPersonsNumber = computed(() => {
   return persons.value
 })
 
-let amountData = computed(() => {
-  let price = 0
-
-  let bookingPersons = 0
-
-  if (selectedEvent.value.customPricing) {
-    tickets.value.forEach((t) => {
-      if (t.persons) {
-        price += selectedEvent.value.aggregatedPrice ? t.price * t.persons : t.price
-        bookingPersons += t.persons
-      }
-    })
-  } else {
-    bookingPersons = persons.value
-    price = selectedEvent.value.aggregatedPrice
-      ? selectedEvent.value.price * persons.value
-      : selectedEvent.value.price
-  }
-
-  let tax = useEntityTax(store, store.getters['eventBooking/getSelectedEventId'], 'event')
-
-  return useAmount(
-    Object.assign(selectedEvent.value, { persons: bookingPersons }),
-    store.getters['coupon/getCoupon'],
-    tax && amSettings.payments.taxes.enabled
-      ? Object.assign({}, tax, { excluded: amSettings.payments.taxes.excluded })
-      : null,
-    price,
-    true,
-  )
-})
+let amountData = computed(() => store.getters['payment/getPaymentAmountData']?.[0] ?? {})
 
 let paymentDeposit = computed(() => store.getters['payment/getPaymentDeposit'])
 
@@ -287,7 +256,10 @@ let onlyTotal = computed(() => {
   )
 })
 
-provide('discount', amountData.value.discount)
+provide(
+  'discount',
+  computed(() => amountData.value.discount),
+)
 
 let paymentGateway = computed(() => store.getters['payment/getPaymentGateway'])
 
@@ -296,7 +268,7 @@ const emits = defineEmits(['setOnSitePayment'])
 function couponApplied() {
   emits(
     'setOnSitePayment',
-    amountData.value.price + amountData.value.tax - amountData.value.discount <= 0,
+    amountData.value.subtotal + amountData.value.tax - amountData.value.discount <= 0,
   )
 }
 

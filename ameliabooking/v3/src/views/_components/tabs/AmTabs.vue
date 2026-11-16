@@ -10,6 +10,8 @@
     :tab-position="tabPosition"
     :before-leave="beforeLeave"
     :stretch="stretch"
+    :default-value="defaultValue"
+    :tabindex="tabindex"
     @tab-click="(...args) => emits('tab-click', ...args)"
     @tab-change="(...args) => emits('tab-change', ...args)"
     @tab-remove="(...args) => emits('tab-remove', ...args)"
@@ -66,6 +68,14 @@ const props = defineProps({
   stretch: {
     type: Boolean,
     default: false,
+  },
+  defaultValue: {
+    // * initial tab name when modelValue is not provided
+    type: [String, Number],
+  },
+  tabindex: {
+    type: [String, Number],
+    default: 0,
   },
   tabsArray: {
     type: Array,

@@ -9,6 +9,7 @@ use AmeliaBooking\Domain\Factory\Bookable\Service\ServiceFactory;
 use AmeliaBooking\Domain\Repository\Location\LocationRepositoryInterface;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\ValueObjects\String\Status;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Connection;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
@@ -214,7 +215,7 @@ class LocationRepository extends AbstractRepository implements LocationRepositor
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function getFiltered($criteria, $itemsPerPage)
+    public function getFiltered($criteria, $itemsPerPage): Collection
     {
         $params = [];
 
@@ -233,7 +234,7 @@ class LocationRepository extends AbstractRepository implements LocationRepositor
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         l.name LIKE {$param}
@@ -312,11 +313,11 @@ class LocationRepository extends AbstractRepository implements LocationRepositor
     /**
      * @param $criteria
      *
-     * @return array
+     * @return int
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function getCount($criteria)
+    public function getCount($criteria): int
     {
         $providerLocationTable = ProvidersLocationTable::getTableName();
         $providerServicesTable = ProvidersServiceTable::getTableName();
@@ -332,7 +333,7 @@ class LocationRepository extends AbstractRepository implements LocationRepositor
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         l.name LIKE {$param}

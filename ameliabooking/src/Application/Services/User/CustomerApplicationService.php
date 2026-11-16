@@ -3,6 +3,7 @@
 namespace AmeliaBooking\Application\Services\User;
 
 use AmeliaBooking\Application\Commands\CommandResult;
+use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
 use AmeliaBooking\Application\Services\Booking\EventApplicationService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
@@ -26,7 +27,6 @@ use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\Bookable\Service\PackageCustomerRepository;
 use AmeliaBooking\Infrastructure\Repository\Bookable\Service\PackageCustomerServiceRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\AppointmentRepository;
-use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingExtraRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Event\CustomerBookingEventPeriodRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Event\EventRepository;
@@ -62,7 +62,7 @@ class CustomerApplicationService extends UserApplicationService
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function createCustomer($fields)
+    public function createCustomer($fields): CommandResult
     {
         $result = new CommandResult();
 
@@ -70,6 +70,22 @@ class CustomerApplicationService extends UserApplicationService
         $userAS = $this->container->get('application.user.service');
 
         $fields['type'] = Entities::CUSTOMER;
+
+        /** @var AbstractUser|null $currentUser */
+        $currentUser = $this->container->get('logged.in.user');
+
+        // Linking to an existing WP user is admin/manager only. A provider-cabinet
+        // token can add customers, but must not attach them to someone else's account.
+        if (
+            !empty($fields['externalId']) &&
+            (int)$fields['externalId'] !== 0 &&
+            !$userAS->isAdminOrManager($currentUser)
+        ) {
+            $result->setResult(CommandResult::RESULT_ERROR);
+            $result->setMessage('Could not create user.');
+
+            return $result;
+        }
 
         if ((int)$fields['externalId'] && !$userAS->isRoleForExternalIdAllowed((int)$fields['externalId'], Entities::CUSTOMER)) {
             $result->setResult(CommandResult::RESULT_ERROR);
@@ -105,12 +121,12 @@ class CustomerApplicationService extends UserApplicationService
         if ($userId = $userRepository->add($user)) {
             $user->setId(new Id($userId));
 
-            if ($fields['externalId'] === 0) {
-                /** @var UserApplicationService $userAS */
-                $userAS = $this->container->get('application.user.service');
-
-                $userAS->setWpUserIdForNewUser($userId, $user, Entities::CUSTOMER);
-            }
+            $userAS->createWpUserFromRequestIfAllowed(
+                isset($fields['externalId']) ? $fields['externalId'] : null,
+                $userId,
+                $user,
+                Entities::CUSTOMER
+            );
 
             $result->setResult(CommandResult::RESULT_SUCCESS);
             $result->setMessage('Successfully added new user.');
@@ -357,7 +373,7 @@ class CustomerApplicationService extends UserApplicationService
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function delete($customer)
+    public function delete($customer): bool
     {
         /** @var AppointmentRepository $appointmentRepository */
         $appointmentRepository = $this->container->get('domain.booking.appointment.repository');
@@ -368,11 +384,11 @@ class CustomerApplicationService extends UserApplicationService
         /** @var CustomerBookingRepository $bookingRepository */
         $bookingRepository = $this->container->get('domain.booking.customerBooking.repository');
 
-        /** @var CustomerBookingExtraRepository $customerBookingExtraRepository */
-        $customerBookingExtraRepository = $this->container->get('domain.booking.customerBookingExtra.repository');
-
         /** @var PaymentRepository $paymentRepository */
         $paymentRepository = $this->container->get('domain.payment.repository');
+
+        /** @var BookingApplicationService $bookingApplicationService */
+        $bookingApplicationService = $this->container->get('application.booking.booking.service');
 
         /** @var UserRepository $userRepository */
         $userRepository = $this->container->get('domain.users.repository');
@@ -404,25 +420,14 @@ class CustomerApplicationService extends UserApplicationService
         /** @var Appointment $appointment */
         foreach ($appointments->getItems() as $appointment) {
             /** @var CustomerBooking $booking */
-            foreach ($appointment->getBookings()->getItems() as $bookingId => $booking) {
+            foreach ($appointment->getBookings()->getItems() as $booking) {
                 if ($booking->getCustomer()->getId()->getValue() !== $customer->getId()->getValue()) {
                     continue;
                 }
 
-                /** @var Collection $payments */
-                $payments = $paymentRepository->getByEntityId($bookingId, 'customerBookingId');
-
-                /** @var Payment $payment */
-                foreach ($payments->getItems() as $payment) {
-                    if (!$paymentAS->delete($payment)) {
-                        return false;
-                    }
-                }
-
-                if (
-                    !$customerBookingExtraRepository->deleteByEntityId($bookingId, 'customerBookingId') ||
-                    !$bookingRepository->delete($bookingId)
-                ) {
+                // Reviews have no foreign key, and this path used to delete the booking row directly.
+                // BookingApplicationService::delete() removes the review with the payments and extras.
+                if (!$bookingApplicationService->delete($booking)) {
                     return false;
                 }
             }

@@ -87,6 +87,66 @@ export function resolveRestoreStepIndex(steps, targetStep, fallbackStep) {
   return index
 }
 
+function isIvySubmission(ivy) {
+  return !!(
+    ivy &&
+    typeof ivy === 'object' &&
+    !Array.isArray(ivy) &&
+    ivy.formId &&
+    ivy.values &&
+    typeof ivy.values === 'object'
+  )
+}
+
+function ivyFormId(ivy) {
+  if (ivy && typeof ivy === 'object' && !Array.isArray(ivy) && ivy.formId) {
+    const formId = parseInt(ivy.formId, 10)
+
+    return formId > 0 ? formId : null
+  }
+
+  if (typeof ivy === 'number' && Number.isInteger(ivy) && ivy > 0) {
+    return ivy
+  }
+
+  if (typeof ivy === 'string' && ivy.trim() !== '' && String(parseInt(ivy, 10)) === ivy.trim()) {
+    const formId = parseInt(ivy, 10)
+
+    return formId > 0 ? formId : null
+  }
+
+  return null
+}
+
+function restoreIvySubmission(store, data, shortcodeData) {
+  if (!isIvySubmission(data.ivy)) {
+    return
+  }
+
+  const counter =
+    data.request && data.request.form && data.request.form.shortcode
+      ? data.request.form.shortcode.counter
+      : null
+
+  if (
+    counter !== null &&
+    counter !== undefined &&
+    parseInt(counter) !== parseInt(shortcodeData.counter)
+  ) {
+    return
+  }
+
+  // The reload drops the submission and keeps only this shortcode's form id. A cached submission
+  // for a different form must not be written into it.
+  const currentFormId = ivyFormId(shortcodeData.ivy)
+
+  if (currentFormId !== null && currentFormId !== parseInt(data.ivy.formId, 10)) {
+    return
+  }
+
+  store.commit('setIvy', data.ivy)
+}
+
 function setRestoredPaymentGateway(store, data) {
   const gateway = data.paymentMethod || 'stripe'
 
@@ -126,6 +186,10 @@ function useRestore(store, shortcodeData) {
   }
 
   sessionStorage.removeItem('ameliaCacheData')
+
+  // A failed redirect reloads the page and drops the intake submission, which only lived in memory.
+  // The payment cache still has it; put it back so the retry sends it with the next payment.
+  restoreIvySubmission(store, data, shortcodeData)
 
   // The gateway redirect reloaded the page, so the nonce the booking request returned is gone.
   // The cache is localized with a nonce minted for this page load - use it for the requests below.

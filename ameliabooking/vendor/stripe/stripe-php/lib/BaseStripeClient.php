@@ -3,6 +3,7 @@
 namespace AmeliaVendor\Stripe;
 
 use AmeliaVendor\Stripe\Util\Util;
+use AmeliaVendor\Stripe\V2\Core\EventNotification;
 class BaseStripeClient implements StripeClientInterface, StripeStreamingClientInterface
 {
     /** @var string default base URL for Stripe's API */
@@ -46,7 +47,7 @@ class BaseStripeClient implements StripeClientInterface, StripeStreamingClientIn
      * - client_id (null|string): the Stripe client ID, to be used in OAuth requests.
      * - stripe_account (null|string): a Stripe account ID. If set, all requests sent by the client
      *   will automatically use the {@code Stripe-Account} header with that account ID.
-     * - stripe_context (null|string): a Stripe account or compartment ID. If set, all requests sent by the client
+     * - stripe_context (null|string|\AmeliaVendor\Stripe\StripeContext): a Stripe account or compartment ID. If set, all requests sent by the client
      *   will automatically use the {@code Stripe-Context} header with that ID.
      * - stripe_version (null|string): a Stripe API version. If set, all requests sent by the client
      *   will include the {@code Stripe-Version} header with that API version.
@@ -82,6 +83,7 @@ class BaseStripeClient implements StripeClientInterface, StripeStreamingClientIn
         $this->validateConfig($config);
         $this->config = $config;
         $this->defaultOpts = \AmeliaVendor\Stripe\Util\RequestOptions::parse(['stripe_account' => $config['stripe_account'], 'stripe_context' => $config['stripe_context'], 'stripe_version' => $config['stripe_version'], 'max_network_retries' => $config['max_network_retries']]);
+        \AmeliaVendor\Stripe\Util\AgentPluginHint::maybeEmit();
     }
     /**
      * Gets the API key used by the client to send requests.
@@ -100,6 +102,46 @@ class BaseStripeClient implements StripeClientInterface, StripeStreamingClientIn
     public function getClientId()
     {
         return $this->config['client_id'];
+    }
+    /**
+     * Gets the Stripe account ID used by the client to send requests.
+     *
+     * @return null|string the Stripe account ID used by the client to send requests
+     */
+    public function getStripeAccount()
+    {
+        return $this->config['stripe_account'];
+    }
+    /**
+     * Gets the Stripe Context ID used by the client to send requests.
+     *
+     * @return null|string|StripeContext the Stripe Context ID used by the client to send requests
+     */
+    public function getStripeContext()
+    {
+        return $this->config['stripe_context'];
+    }
+    /**
+     * FOR INTERNAL USE ONLY. MAY CHANGE WITHOUT WARNING. Gets the Stripe Context used by the client to send requests.
+     *
+     * @return null|string the Stripe Context used by the client to send requests
+     */
+    public function getStripeContextHeader()
+    {
+        // use opts instead of config because we modify the default opts and want to make sure we get fresh reads
+        if (!isset($this->defaultOpts->headers['Stripe-Context'])) {
+            return null;
+        }
+        return $this->defaultOpts->headers['Stripe-Context'];
+    }
+    /**
+     * Gets the Stripe Version used by the client to send requests.
+     *
+     * @return null|string the Stripe Context ID used by the client to send requests
+     */
+    public function getStripeVersion()
+    {
+        return $this->config['stripe_version'];
     }
     /**
      * Gets the base URL for Stripe's API.
@@ -174,7 +216,7 @@ class BaseStripeClient implements StripeClientInterface, StripeStreamingClientIn
         $requestor = new ApiRequestor($this->apiKeyForRequest($opts), $baseUrl, $this->getAppInfo());
         list($response, $opts->apiKey) = $requestor->request($method, $path, $params, $opts->headers, $apiMode, ['stripe_client'], $opts->maxNetworkRetries);
         $opts->discardNonPersistentHeaders();
-        $obj = Util::convertToStripeObject($response->json, $opts, $apiMode);
+        $obj = Util::convertToStripeObject($response->json, $opts, $apiMode, Util::isV2DeleteRequest($method, $apiMode));
         if (\is_array($obj)) {
             // Edge case for v2 endpoints that return empty/void response
             // Example: client->v2->billing->meterEventStream->create
@@ -193,10 +235,11 @@ class BaseStripeClient implements StripeClientInterface, StripeStreamingClientIn
      * @param null|array $params the parameters of the request
      * @param array $opts the special modifiers of the request
      * @param null|int $maxNetworkRetries
+     * @param null|mixed $usage used internally by the SDK
      *
      * @return ApiResponse
      */
-    public function rawRequest($method, $path, $params = null, $opts = [], $maxNetworkRetries = null)
+    public function rawRequest($method, $path, $params = null, $opts = [], $maxNetworkRetries = null, $usage = null)
     {
         if ('post' !== $method && null !== $params) {
             throw new Exception\InvalidArgumentException('Error: rawRequest only supports $params on post requests. Please pass null and add your parameters to $path');
@@ -207,17 +250,16 @@ class BaseStripeClient implements StripeClientInterface, StripeStreamingClientIn
             $headers = $opts['headers'] ?: [];
             unset($opts['headers']);
         }
-        if (\is_array($opts) && \array_key_exists('stripe_context', $opts)) {
-            $headers['Stripe-Context'] = $opts['stripe_context'];
-            unset($opts['stripe_context']);
-        }
         $defaultRawRequestOpts = $this->defaultOpts;
         $opts = $defaultRawRequestOpts->merge($opts, true);
         // Concatenate $headers to $opts->headers, removing duplicates.
         $opts->headers = \array_merge($opts->headers, $headers);
         $baseUrl = $opts->apiBase ?: $this->getApiBase();
         $requestor = new ApiRequestor($this->apiKeyForRequest($opts), $baseUrl);
-        list($response) = $requestor->request($method, $path, $params, $opts->headers, $apiMode, ['raw_request'], $maxNetworkRetries);
+        if (null === $usage) {
+            $usage = ['raw_request'];
+        }
+        list($response) = $requestor->request($method, $path, $params, $opts->headers, $apiMode, $usage, $maxNetworkRetries);
         return $response;
     }
     /**
@@ -333,8 +375,8 @@ class BaseStripeClient implements StripeClientInterface, StripeStreamingClientIn
             throw new Exception\InvalidArgumentException('stripe_account must be null or a string');
         }
         // stripe_context
-        if (null !== $config['stripe_context'] && !\is_string($config['stripe_context'])) {
-            throw new Exception\InvalidArgumentException('stripe_context must be null or a string');
+        if (null !== $config['stripe_context'] && !\is_string($config['stripe_context']) && !$config['stripe_context'] instanceof StripeContext) {
+            throw new Exception\InvalidArgumentException('stripe_context must be null, a string, or a StripeContext instance');
         }
         // stripe_version
         if (null !== $config['stripe_version'] && !\is_string($config['stripe_version'])) {
@@ -386,32 +428,77 @@ class BaseStripeClient implements StripeClientInterface, StripeStreamingClientIn
         return Util::convertToStripeObject(\json_decode($json, true), [], $apiMode);
     }
     /**
-     * Returns a V2\Events instance using the provided JSON payload. Throws an
-     * Exception\UnexpectedValueException if the payload is not valid JSON, and
-     * an Exception\SignatureVerificationException if the signature
-     * verification fails for any reason.
+     * Constructs a {@link https://docs.stripe.com/event-destinations#snapshot-payload snapshot event} from an incoming webhook without first verifying its authenticity.
+     * Should be used after calling {@see WebhookSignature::verifyHeader()} or with input from a trusted source (such as {@link https://docs.stripe.com/event-destinations/eventbridge AWS EventBridge}, or {@link https://docs.stripe.com/event-destinations/eventgrid Azure Event Grid} payload).
+     * Or, to verify & construct in a single call, use {@see Webhook::constructEvent()} instead.
+     *
+     * @param string $payload the JSON payload
+     *
+     * @return Event
+     *
+     * @throws Exception\UnexpectedValueException if the payload is not valid JSON or is a v2 thin event
+     */
+    public function constructEventWithoutVerification($payload)
+    {
+        return Webhook::constructEventWithoutVerification($payload);
+    }
+    /**
+     * Constructs a {@link https://docs.stripe.com/event-destinations#thin-payload thin event notification} from an incoming webhook after verifying its authenticity.
+     * To work with a webhook that has already been verified (i.e. one from a cloud provider, an asynchronous queue, or during testing), see {@see BaseStripeClient::parseEventNotificationWithoutVerification()}.
      *
      * @param string $payload the payload sent by Stripe
-     * @param string $sigHeader the contents of the signature header sent by
-     *  Stripe
+     * @param string $sigHeader the contents of the signature header sent by Stripe
      * @param string $secret secret used to generate the signature
      * @param int $tolerance maximum difference allowed between the header's
      *  timestamp and the current time. Defaults to 300 seconds (5 min)
      *
-     * @return ThinEvent
+     * @return EventNotification
      *
-     * @throws Exception\SignatureVerificationException if the verification fails
-     * @throws Exception\UnexpectedValueException if the payload is not valid JSON,
+     * @throws Exception\SignatureVerificationException if the verification fails for any reason
+     * @throws Exception\UnexpectedValueException if the payload is not valid JSON or is a v1 event
      */
-    public function parseThinEvent($payload, $sigHeader, $secret, $tolerance = Webhook::DEFAULT_TOLERANCE)
+    public function parseEventNotification($payload, $sigHeader, $secret, $tolerance = Webhook::DEFAULT_TOLERANCE)
     {
-        $eventData = Util::utf8($payload);
         WebhookSignature::verifyHeader($payload, $sigHeader, $secret, $tolerance);
-        try {
-            return Util::json_decode_thin_event_object($eventData, '\AmeliaVendor\Stripe\ThinEvent');
-        } catch (\ReflectionException $e) {
-            // Fail gracefully
-            return new ThinEvent();
-        }
+        return EventNotification::fromJson(Util::utf8($payload), $this);
+    }
+    /**
+     * Constructs a {@link https://docs.stripe.com/event-destinations#thin-payload thin event notification} from an incoming webhook without first verifying its authenticity.
+     * Should be used after calling {@see WebhookSignature::verifyHeader()} or with input from a trusted source (such as {@link https://docs.stripe.com/event-destinations/eventbridge AWS EventBridge}, or {@link https://docs.stripe.com/event-destinations/eventgrid Azure Event Grid} payload).
+     * Or, to verify & parse in a single call, use {@see BaseStripeClient::parseEventNotification()} instead.
+     *
+     * @param string $payload the JSON payload
+     *
+     * @return EventNotification
+     *
+     * @throws Exception\UnexpectedValueException if the payload is not valid JSON or is a v1 event
+     */
+    public function parseEventNotificationWithoutVerification($payload)
+    {
+        return EventNotification::fromJson(Webhook::maybeExtractFromCloudProviderEnvelope($payload), $this);
+    }
+    /**
+     * Creates a new StripeEventNotificationHandler associated with this client.
+     *
+     * @param string $webhookSecret The webhook secret to use for verifying incoming webhook signatures
+     * @param callable(EventNotification, StripeClient, UnhandledNotificationDetails): void $fallbackCallback a function to call if no other handler processes an event notification
+     *
+     * @return \StripeEventNotificationHandler A new StripeEventNotificationHandler instance
+     */
+    public function notificationHandler($webhookSecret, $fallbackCallback)
+    {
+        return new StripeEventNotificationHandler($this, $webhookSecret, $fallbackCallback);
+    }
+    /**
+     * Creates a handler that processes events without webhook signature verification.
+     * Intended for pre-authenticated channels like AWS EventBridge or Azure Event Grid.
+     *
+     * @param callable(EventNotification, StripeClient, UnhandledNotificationDetails): void $fallbackCallback A callback that's invoked for unhandled events
+     *
+     * @return \StripeEventNotificationHandlerWithoutVerification
+     */
+    public function notificationHandlerWithoutVerification($fallbackCallback)
+    {
+        return StripeEventNotificationHandler::withoutVerification($this, $fallbackCallback);
     }
 }

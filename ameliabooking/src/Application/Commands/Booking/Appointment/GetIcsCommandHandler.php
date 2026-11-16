@@ -2,6 +2,7 @@
 
 namespace AmeliaBooking\Application\Commands\Booking\Appointment;
 
+use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Services\Booking\IcsApplicationService;
@@ -22,13 +23,14 @@ class GetIcsCommandHandler extends CommandHandler
      * @param GetIcsCommand $command
      *
      * @return CommandResult
+     * @throws AccessDeniedException
      * @throws UnexpectedValueException
      * @throws ContainerValueNotFoundException
      * @throws InvalidArgumentException
      * @throws ContainerException
      * @throws QueryExecutionException
      */
-    public function handle(GetIcsCommand $command)
+    public function handle(GetIcsCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -37,20 +39,23 @@ class GetIcsCommandHandler extends CommandHandler
 
         $result->setAttachment(true);
 
-        if (!$command->getField('params')['token']) {
-            $result->setResult(CommandResult::RESULT_ERROR);
+        $params = (array)$command->getField('params');
 
-            return $result;
+        $token = $params['token'] ?? null;
+
+        // A null token would make getIcsData skip authorization (internal callers), so reject it here.
+        if (!is_string($token) || $token === '') {
+            throw new AccessDeniedException('You are not allowed to perform this action');
         }
 
         $result->setFile(
             $icsService->getIcsData(
-                $command->getField('params')['type'],
+                $params['type'] ?? null,
                 $command->getArg('id'),
-                !empty($command->getField('params')['recurring']) ?
-                    $command->getField('params')['recurring'] : [],
+                !empty($params['recurring']) ? $params['recurring'] : [],
                 false,
-                $command->getField('params')['token']
+                $token,
+                $params['recurringTokens'] ?? null
             )['translated'][0]
         );
 

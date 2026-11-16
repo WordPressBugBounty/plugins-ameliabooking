@@ -4,6 +4,8 @@
     v-model:file-list="model"
     :class="['am-attachment', props.customClass]"
     :action="props.action"
+    :headers="props.headers"
+    :method="props.method"
     :multiple="props.multiple"
     :data="props.data"
     :name="props.name"
@@ -11,9 +13,20 @@
     :show-file-list="props.showFileList"
     :drag="props.drag"
     :accept="props.accept"
+    :list-type="props.listType"
+    :http-request="props.httpRequest"
     :auto-upload="props.autoUpload"
     :disabled="props.disabled"
     :limit="props.limit"
+    :directory="props.directory"
+    :crossorigin="props.crossorigin"
+    :before-upload="props.beforeUpload"
+    :before-remove="props.beforeRemove"
+    :on-preview="props.onPreview"
+    :on-success="props.onSuccess"
+    :on-progress="props.onProgress"
+    :on-error="props.onError"
+    :on-exceed="props.onExceed"
     :style="cssVars"
     :on-change="onChange"
     :on-remove="onRemove"
@@ -38,6 +51,12 @@
     >
       <slot></slot>
     </AmButton>
+    <template v-if="$slots.tip" #tip>
+      <slot name="tip" />
+    </template>
+    <template v-if="$slots.file" #file="slotProps">
+      <slot name="file" v-bind="slotProps" />
+    </template>
   </el-upload>
 </template>
 
@@ -46,7 +65,7 @@
 import AmButton from '../button/AmButton.vue'
 
 // * Import from Vue
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 
 // * Composables
 import { useColorTransparency } from '../../../assets/js/common/colorManipulation'
@@ -66,6 +85,13 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  headers: {
+    type: [Object],
+  },
+  method: {
+    type: String,
+    default: 'post',
+  },
   multiple: {
     type: Boolean,
     default: false,
@@ -75,7 +101,7 @@ const props = defineProps({
   },
   name: {
     type: String,
-    name: 'file',
+    default: 'file',
   },
   withCredentials: {
     type: Boolean,
@@ -90,6 +116,16 @@ const props = defineProps({
     default: false,
   },
   accept: String,
+  listType: {
+    type: String,
+    default: 'text',
+    validator(value) {
+      return ['text', 'picture', 'picture-card'].includes(value)
+    },
+  },
+  httpRequest: {
+    type: Function,
+  },
   autoUpload: {
     type: Boolean,
     default: true,
@@ -99,6 +135,40 @@ const props = defineProps({
     default: false,
   },
   limit: Number,
+  directory: {
+    type: Boolean,
+    default: false,
+  },
+  crossorigin: {
+    type: String,
+    validator(value) {
+      return ['', 'anonymous', 'use-credentials'].includes(value)
+    },
+  },
+  beforeUpload: {
+    type: Function,
+  },
+  beforeRemove: {
+    type: Function,
+  },
+  onPreview: {
+    type: Function,
+  },
+  onSuccess: {
+    type: Function,
+  },
+  onProgress: {
+    type: Function,
+  },
+  onError: {
+    type: Function,
+  },
+  onExceed: {
+    type: Function,
+  },
+  onUploadRemove: {
+    type: Function,
+  },
   customClass: {
     type: String,
     default: '',
@@ -201,6 +271,10 @@ function onChange(uploadFile, uploadFiles) {
 }
 
 function onRemove(removedFile, arrayOfFiles) {
+  if (typeof props.onUploadRemove === 'function') {
+    props.onUploadRemove(removedFile, arrayOfFiles)
+  }
+
   let file = {
     id: props.id,
     raw: arrayOfFiles,

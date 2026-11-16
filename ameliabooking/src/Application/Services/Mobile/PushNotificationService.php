@@ -14,6 +14,7 @@ use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\Mobile\MobileNotificationPrefs;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
+use AmeliaBooking\Domain\Repository\Bookable\Service\ServiceRepositoryInterface;
 use AmeliaBooking\Domain\Repository\Booking\Appointment\AppointmentRepositoryInterface;
 use AmeliaBooking\Domain\Repository\Mobile\MobileDeviceRepositoryInterface;
 use AmeliaBooking\Domain\Repository\Mobile\MobileNotificationPrefsRepositoryInterface;
@@ -25,6 +26,7 @@ use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
+use AmeliaBooking\Infrastructure\Licence\Licence;
 use AmeliaBooking\Infrastructure\WP\Translations\MobilePushNotificationStrings;
 
 /**
@@ -36,6 +38,12 @@ class PushNotificationService
 {
     /** @var Container */
     private $container;
+
+    /** @var int|null|false false until resolved */
+    private $actingProviderId = false;
+
+    /** @var array<int, string|null> */
+    private $serviceNames = [];
 
     /**
      * @param Container $container
@@ -210,6 +218,11 @@ class PushNotificationService
      */
     private function sendToProvider(array $appointmentArray, $category, ?array $bookingArray = null): bool
     {
+        // Checked again by the Expo service; here it spares the actor and service lookups on sites without the app.
+        if (!Licence::hasFeatureAccess('mobileApp')) {
+            return false;
+        }
+
         $providerUserId = $this->getProviderUserId($appointmentArray);
 
         if ($providerUserId === null) {
@@ -261,34 +274,61 @@ class PushNotificationService
     }
 
     /**
+     * The employee making the change, resolved once per request.
+     *
      * @return int|null
      */
-    private function getActingProviderId(): ?int
+    public function getActingProviderId(): ?int
     {
+        if ($this->actingProviderId === false) {
+            $this->actingProviderId = $this->resolveActingProviderId();
+        }
+
+        return $this->actingProviderId;
+    }
+
+    /**
+     * @param int|null $providerId
+     *
+     * @return void
+     */
+    public function setActingProviderId(?int $providerId): void
+    {
+        $this->actingProviderId = $providerId;
+    }
+
+    /**
+     * authorization() prefers the logged-in WordPress user (wp-admin) and falls back
+     * to the cabinet token (employee panel, mobile app).
+     *
+     * @return int|null
+     */
+    private function resolveActingProviderId(): ?int
+    {
+        try {
+            $request = $this->container->get('request');
+            $token   = Command::getCabinetToken($request->getHeaderLine('Authorization'), $request->getCookieParams());
+        } catch (\Throwable $e) {
+            $token = null;
+        }
+
         try {
             /** @var UserApplicationService $userAS */
             $userAS = $this->container->get('application.user.service');
-            $request = $this->container->get('request');
-            $user = $userAS->authorization(
-                Command::getCabinetToken(
-                    $request->getHeaderLine('Authorization'),
-                    $request->getCookieParams()
-                ),
-                'provider'
-            );
+            $user   = $userAS->authorization($token, 'provider');
         } catch (\Throwable $e) {
             return null;
         }
 
         if (
-            $user instanceof AbstractUser
-            && $user->getType() === AbstractUser::USER_ROLE_PROVIDER
-            && $user->getId() !== null
+            !$user instanceof AbstractUser
+            || $user->getType() !== AbstractUser::USER_ROLE_PROVIDER
+            || $user->getId() === null
         ) {
-            return (int) $user->getId()->getValue();
+            return null;
         }
 
-        return null;
+        return (int) $user->getId()->getValue();
     }
 
     /**
@@ -328,24 +368,51 @@ class PushNotificationService
     private function getCustomerName(array $appointmentArray, ?array $bookingArray = null)
     {
         if ($bookingArray !== null) {
-            if (!empty($bookingArray['customer']['firstName']) || !empty($bookingArray['customer']['lastName'])) {
-                return trim(
-                    ($bookingArray['customer']['firstName'] ?? '') . ' ' . ($bookingArray['customer']['lastName'] ?? '')
-                );
+            $name = $this->formatCustomerName($bookingArray);
+
+            if ($name !== '') {
+                return $name;
             }
         }
 
-        if (!empty($appointmentArray['bookings']) && is_array($appointmentArray['bookings'])) {
-            $booking = $appointmentArray['bookings'][count($appointmentArray['bookings']) - 1];
+        $names = [];
 
-            if (!empty($booking['customer']['firstName']) || !empty($booking['customer']['lastName'])) {
-                return trim(
-                    ($booking['customer']['firstName'] ?? '') . ' ' . ($booking['customer']['lastName'] ?? '')
-                );
+        foreach ($appointmentArray['bookings'] ?? [] as $booking) {
+            $name = $this->formatCustomerName($booking);
+
+            // Keyed by customer so two customers who share a name are both counted.
+            if ($name !== '') {
+                $names[$booking['customerId'] ?? $name] = $name;
             }
         }
 
-        return MobilePushNotificationStrings::customerFallback();
+        if ($names === []) {
+            return MobilePushNotificationStrings::customerFallback();
+        }
+
+        $firstName = reset($names);
+
+        if (count($names) === 1) {
+            return $firstName;
+        }
+
+        return MobilePushNotificationStrings::additionalCustomers($firstName, count($names) - 1);
+    }
+
+    /**
+     * @param array<string, mixed> $booking
+     *
+     * @return string
+     */
+    private function formatCustomerName(array $booking): string
+    {
+        $customer = $booking['customer'] ?? null;
+
+        if (!is_array($customer)) {
+            return '';
+        }
+
+        return trim(($customer['firstName'] ?? '') . ' ' . ($customer['lastName'] ?? ''));
     }
 
     /**
@@ -359,7 +426,35 @@ class PushNotificationService
             return (string) $appointmentArray['service']['name'];
         }
 
-        return MobilePushNotificationStrings::serviceFallback();
+        // Callers such as the frontend booking pass the appointment without its service.
+        $name = !empty($appointmentArray['serviceId'])
+            ? $this->findServiceName((int) $appointmentArray['serviceId'])
+            : null;
+
+        return $name ?: MobilePushNotificationStrings::serviceFallback();
+    }
+
+    /**
+     * Cached because a recurring booking sends one push per occurrence of the same service.
+     *
+     * @param int $serviceId
+     *
+     * @return string|null
+     */
+    private function findServiceName(int $serviceId): ?string
+    {
+        if (!array_key_exists($serviceId, $this->serviceNames)) {
+            try {
+                /** @var ServiceRepositoryInterface $serviceRepository */
+                $serviceRepository = $this->container->get('domain.bookable.service.repository');
+
+                $this->serviceNames[$serviceId] = $serviceRepository->getById($serviceId)->getName()->getValue();
+            } catch (\Throwable $e) {
+                $this->serviceNames[$serviceId] = null;
+            }
+        }
+
+        return $this->serviceNames[$serviceId];
     }
 
     /**

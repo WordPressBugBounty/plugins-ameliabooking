@@ -395,6 +395,14 @@ function setSelectedDuration(value) {
 
   calendarServiceDuration.value = value
 
+  // With no month or date chosen, search forward like the first load instead of only the
+  // rendered grid, so a jump to the first available month gets that whole month's slots
+  if (!selectedYearMonth.value && !calendarEventDate.value) {
+    searchStart.value = null
+
+    searchEnd.value = null
+  }
+
   nextTick(() => {
     getSlots(() => {})
   })

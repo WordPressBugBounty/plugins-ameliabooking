@@ -4,6 +4,7 @@ namespace AmeliaBooking\Infrastructure\WP\WPMenu;
 
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Infrastructure\Licence\Licence;
+use AmeliaBooking\Infrastructure\WP\Upgrade\UpgradeUrlService;
 
 /**
  * Class Submenu
@@ -40,13 +41,15 @@ class Submenu
     /**
      * Add options in WP menu
      */
-    public function addOptionsPages()
+    public function addOptionsPages(): void
     {
+        $parentSlug = PageSlugService::getParentSlug();
+
         add_menu_page(
             'Amelia Booking',
-            'Amelia',
+            $this->menuTitle(),
             'amelia_read_menu',
-            'amelia',
+            $parentSlug,
             '',
             AMELIA_URL . 'public/img/amelia-logo-admin-icon.svg'
         );
@@ -55,22 +58,32 @@ class Submenu
             $this->handleMenuItem($menu);
         }
 
+        $welcomeMenu = [
+            'parentSlug' => $parentSlug,
+            'pageTitle'  => 'Welcome',
+            'menuTitle'  => 'Welcome',
+            'capability' => 'amelia_read_menu',
+            'menuSlug'   => 'wpamelia-welcome',
+        ];
+
+        $renderWelcome = function () {
+            $this->submenuHandler->render('wpamelia-welcome');
+        };
+
         $this->addSubmenuPage(
-            'amelia',
-            'Welcome',
-            'Welcome',
-            'amelia_read_menu',
-            'wpamelia-welcome',
-            function () {
-                $this->submenuHandler->render('wpamelia-welcome');
-            }
+            $parentSlug,
+            $welcomeMenu['pageTitle'],
+            $welcomeMenu['menuTitle'],
+            $welcomeMenu['capability'],
+            PageSlugService::resolve('wpamelia-welcome'),
+            $renderWelcome
         );
 
-        remove_submenu_page('amelia', 'amelia');
+        $this->addCanonicalAlias($parentSlug, $welcomeMenu, $renderWelcome);
 
-        add_action('admin_head', function () {
-            remove_submenu_page('amelia', 'wpamelia-welcome');
-        });
+        remove_submenu_page($parentSlug, $parentSlug);
+
+        self::hideSubmenuPage($parentSlug, PageSlugService::resolve('wpamelia-welcome'));
 
         $isActive = $this->isPluginActivated();
 
@@ -84,7 +97,7 @@ class Submenu
     /**
      * Apply custom plugin name and logo to the top-level Amelia admin menu.
      */
-    public function applyWhiteLabelMenuBranding()
+    public function applyWhiteLabelMenuBranding(): void
     {
         $featuresIntegrations = $this->settingsService->getCategorySettings('featuresIntegrations');
 
@@ -94,19 +107,51 @@ class Submenu
 
         $whiteLabel = $this->settingsService->getCategorySettings('whiteLabel');
 
-        if (empty($whiteLabel['pluginName']) && empty($whiteLabel['pictureFullPath']) && empty($whiteLabel['pictureThumbPath'])) {
+        if (
+            empty($whiteLabel['pluginName']) &&
+            empty($whiteLabel['hideLogo']) &&
+            empty($whiteLabel['pictureFullPath']) &&
+            empty($whiteLabel['pictureThumbPath'])
+        ) {
             return;
         }
 
         global $menu;
 
+        $parentSlug = PageSlugService::getParentSlug();
+
         foreach ($menu as $key => $item) {
-            if (!isset($item[2]) || $item[2] !== 'amelia') {
+            if (!isset($item[2]) || $item[2] !== $parentSlug) {
                 continue;
             }
 
-            if (!empty($whiteLabel['pluginName'])) {
-                $menu[$key][0] = esc_html($whiteLabel['pluginName']);
+            // White Label is on, so the menu must not keep showing the Amelia name just because no
+            // name of its own was configured - the same rule PageSlugService applies to the slug.
+            $menuName = !empty($whiteLabel['pluginName'])
+                ? $whiteLabel['pluginName']
+                : PageSlugService::getDefaultBrandedName();
+
+            // [0] is the menu label, printed as raw markup by menu-header.php.
+            $menu[$key][0] = esc_html($menuName);
+
+            // [3] is the page title behind admin.php?page=<parent slug>, which still resolves even
+            // though the top level link points at the first submenu. Left unescaped because
+            // WordPress escapes it when it renders <title>.
+            $menu[$key][3] = $menuName;
+
+            // Hidden logo: drop the icon slot and pull the menu name in to the item's edge.
+            // The id lets utilWhiteLabel remove this style when the logo is re-enabled without a reload.
+            if (!empty($whiteLabel['hideLogo'])) {
+                $menu[$key][6] = 'none';
+                add_action('admin_head', static function () {
+                    echo '<style id="amelia-white-label-menu-hide-logo">'
+                        . '#adminmenu #toplevel_page_amelia .wp-menu-image{display:none!important;}'
+                        . '#adminmenu #toplevel_page_amelia .wp-menu-name{padding-left:8px!important;}'
+                        . '.rtl #adminmenu #toplevel_page_amelia .wp-menu-name{padding-right:8px!important;}'
+                        . '</style>';
+                }, 10, 0);
+
+                break;
             }
 
             $logoUrl = !empty($whiteLabel['pictureThumbPath'])
@@ -114,9 +159,11 @@ class Submenu
                 : ($whiteLabel['pictureFullPath'] ?? '');
 
             if (!empty($logoUrl)) {
+                // 'none' drops WordPress's own <img>, so the logo below is the only icon left. The
+                // selector has to follow the parent slug - menu-header.php derives the <li> id from it.
                 $menu[$key][6] = 'none';
-                add_action('admin_head', static function () use ($logoUrl) {
-                    echo '<style>#toplevel_page_amelia .wp-menu-image{background-image:url('
+                add_action('admin_head', static function () use ($logoUrl, $parentSlug) {
+                    echo '<style>#toplevel_page_' . $parentSlug . ' .wp-menu-image{background-image:url('
                         . esc_url($logoUrl)
                         . ')!important;background-size:20px 20px!important;background-position:center!important;'
                         . 'background-repeat:no-repeat!important;}</style>';
@@ -134,11 +181,11 @@ class Submenu
             ? esc_html__('Activate', 'wpamelia')
             : esc_html__('Upgrade', 'wpamelia');
         $menuSlug = $needsActivation
-            ? 'admin.php?page=wpamelia-settings#/activation'
-            : 'wpamelia-upgrade';
+            ? PageSlugService::relativeUrl('wpamelia-settings', '/activation')
+            : PageSlugService::resolve('wpamelia-upgrade');
 
         $this->addSubmenuPage(
-            'amelia',
+            PageSlugService::getParentSlug(),
             '',
             $menuTitle,
             'amelia_read_menu',
@@ -147,12 +194,12 @@ class Submenu
         );
 
         if (!$needsActivation) {
-            $upgradeUrl = 'https://wpamelia.com/pricing/?utm_source=lite&utm_medium=dashboard&utm_content=amelia&utm_campaign=amelia-utm';
+            $upgradeUrl = UpgradeUrlService::get(UpgradeUrlService::CONTEXT_ADMIN_MENU);
 
             add_action('admin_init', function () use ($upgradeUrl) {
                 $page = isset($_GET['page']) ? sanitize_key($_GET['page']) : '';
 
-                if ('wpamelia-upgrade' === $page) {
+                if ('wpamelia-upgrade' === PageSlugService::normalize($page)) {
                     wp_redirect($upgradeUrl);
                     exit;
                 }
@@ -174,7 +221,7 @@ class Submenu
             wp_enqueue_script(
                 'amelia-admin-menu',
                 AMELIA_URL . 'public/js/backend/admin-menu.js',
-                ['jquery'],
+                [],
                 AMELIA_VERSION,
                 true
             );
@@ -235,16 +282,81 @@ class Submenu
                 . $menu['menuTitle'] . $this->getDiamondIcon() . '</span>';
         }
 
+        $parentSlug   = PageSlugService::resolve($menu['parentSlug']);
+        $canonicalSlug = $menu['menuSlug'];
+
+        $render = function () use ($canonicalSlug) {
+            $this->submenuHandler->render($canonicalSlug);
+        };
+
         $this->addSubmenuPage(
-            $menu['parentSlug'],
+            $parentSlug,
             $menu['pageTitle'],
             $menu['menuTitle'],
             $menu['capability'],
-            $menu['menuSlug'],
-            function () use ($menu) {
-                $this->submenuHandler->render($menu['menuSlug']);
-            }
+            PageSlugService::resolve($canonicalSlug),
+            $render
         );
+
+        $this->addCanonicalAlias($parentSlug, $menu, $render);
+    }
+
+    /**
+     * Keep the slug the plugin shipped with working while White Label renames the visible one.
+     *
+     * Bookmarks, links inside notification emails and OAuth redirect URIs already registered with
+     * Google/Microsoft all point at the canonical slug, so it is registered as a second page and
+     * then hidden from the menu - the same trick already used for the Welcome page.
+     *
+     * @param string   $parentSlug
+     * @param array    $menu
+     * @param callable $render
+     *
+     * @return void
+     */
+    private function addCanonicalAlias($parentSlug, array $menu, $render): void
+    {
+        if (!PageSlugService::isBranded()) {
+            return;
+        }
+
+        $canonicalSlug = $menu['menuSlug'];
+
+        $this->addSubmenuPage(
+            $parentSlug,
+            $menu['pageTitle'],
+            $menu['menuTitle'],
+            $menu['capability'],
+            $canonicalSlug,
+            $render
+        );
+
+        self::hideSubmenuPage($parentSlug, $canonicalSlug);
+    }
+
+    /**
+     * Drop a submenu entry from the menu while leaving the page itself reachable.
+     *
+     * Timing is the whole point of this method. It has to run after admin.php has granted access
+     * to the page - removing the entry during admin_menu makes user_can_access_admin_page() deny
+     * the page outright - but before wp_enqueue_command_palette_assets(), which serializes
+     * $submenu into the command palette on admin_enqueue_scripts at the default priority. A
+     * canonical alias left in that payload would put 'wpamelia-*' back into the source of every
+     * branded admin page, which is exactly what White Label is meant to keep out of it.
+     *
+     * The rendered menu is built later still (menu-header.php, after admin_head), so it does not
+     * constrain the choice.
+     *
+     * @param string $parentSlug
+     * @param string $slug
+     *
+     * @return void
+     */
+    private static function hideSubmenuPage($parentSlug, $slug): void
+    {
+        add_action('admin_enqueue_scripts', static function () use ($parentSlug, $slug) {
+            remove_submenu_page($parentSlug, $slug);
+        }, 9);
     }
 
     /**
@@ -267,6 +379,30 @@ class Submenu
             $menuSlug,
             $function
         );
+    }
+
+    /**
+     * Menu title passed to add_menu_page().
+     *
+     * WordPress stores sanitize_title() of this value in $admin_page_hooks at registration,
+     * so White Label has to supply the branded name here. Changing the label later does not
+     * rewrite that hook identifier. Inactive White Label keeps the shipped title.
+     *
+     * @return string
+     */
+    private function menuTitle(): string
+    {
+        $featuresIntegrations = $this->settingsService->getCategorySettings('featuresIntegrations');
+
+        if (!$this->isWhiteLabelFeatureEnabled($featuresIntegrations)) {
+            return 'Amelia';
+        }
+
+        $whiteLabel = $this->settingsService->getCategorySettings('whiteLabel');
+
+        return !empty($whiteLabel['pluginName'])
+            ? $whiteLabel['pluginName']
+            : PageSlugService::getDefaultBrandedName();
     }
 
     /**

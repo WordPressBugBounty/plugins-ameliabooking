@@ -46,12 +46,7 @@
                 type="daterange"
                 size="small"
                 :popper-class="'am-cap__datepicker-popper'"
-                :prefix-icon="
-                  markRaw({
-                    components: { IconComponent },
-                    template: `<IconComponent icon='calendar'/>`,
-                  })
-                "
+                :prefix-icon="calendarIcon"
                 :format="momentDateFormat()"
                 :placeholder="amLabels.select_date"
                 :lang="localLanguage"
@@ -118,7 +113,7 @@
 
 <script setup>
 // * Import from Vue
-import { reactive, ref, inject, computed, markRaw } from 'vue'
+import { reactive, ref, inject, computed, markRaw, h } from 'vue'
 
 // * Import from Vuex
 import { useStore } from 'vuex'
@@ -136,6 +131,10 @@ import DotsPopup from '../../../../Parts/DotsPopup.vue'
 import AmButton from '../../../../../_components/button/AmButton.vue'
 import IconComponent from '../../../../../_components/icons/IconComponent.vue'
 import EmptyState from '../../parts/EmptyState.vue'
+
+const calendarIcon = markRaw({
+  render: () => h(IconComponent, { icon: 'calendar' }),
+})
 
 let props = defineProps({
   responsiveClass: {

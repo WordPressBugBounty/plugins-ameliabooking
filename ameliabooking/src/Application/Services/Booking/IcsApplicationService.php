@@ -23,11 +23,9 @@ use AmeliaBooking\Infrastructure\Repository\Location\LocationRepository;
 use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaVendor\Sabre\VObject\Component\VCalendar;
+use AmeliaVendor\Sabre\VObject\Component\VEvent;
 use AmeliaVendor\Sabre\VObject\UUIDUtil;
 use Exception;
-use Interop\Container\Exception\ContainerException;
-use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
-use mysql_xdevapi\Warning;
 
 /**
  * Class IcsApplicationService
@@ -36,6 +34,7 @@ use mysql_xdevapi\Warning;
  */
 class IcsApplicationService
 {
+    /** @var Container $container */
     private $container;
 
     /**
@@ -49,29 +48,53 @@ class IcsApplicationService
     }
 
     /**
+     * Booking/appointment statuses for which ICS attachments are enabled in the settings.
+     *
+     * @return array
+     */
+    private function getIcsStatuses(): array
+    {
+        /** @var SettingsService $settingsService */
+        $settingsService = $this->container->get('domain.settings.service');
+
+        $statuses = [];
+
+        if ($settingsService->getSetting('ics', 'sendIcsAttachment')) {
+            $statuses[] = BookingStatus::APPROVED;
+        }
+
+        if ($settingsService->getSetting('ics', 'sendIcsAttachmentPending')) {
+            $statuses[] = BookingStatus::PENDING;
+        }
+
+        return $statuses;
+    }
+
+    /**
      * @param int        $customerId
      * @param Collection $appointments
      *
      * @return array
-     * @throws InvalidArgumentException
      * @throws QueryExecutionException
-     * @throws ContainerException
      * @throws Exception
      */
-    public function getCustomerAppointmentsIcsCalendars($customerId, $appointments)
+    public function getCustomerAppointmentsIcsCalendars($customerId, $appointments): array
     {
         $bookingsPeriodsData = [];
 
+        $icsStatuses = $this->getIcsStatuses();
+
         /** @var Appointment $appointment */
         foreach ($appointments->getItems() as $appointment) {
+            if (!in_array($appointment->getStatus()->getValue(), $icsStatuses, true)) {
+                continue;
+            }
+
             /** @var CustomerBooking $booking */
             foreach ($appointment->getBookings()->getItems() as $booking) {
                 if (
                     $booking->getCustomerId()->getValue() === (int)$customerId &&
-                    (
-                        $booking->getStatus()->getValue() === BookingStatus::APPROVED ||
-                        $booking->getStatus()->getValue() === BookingStatus::PENDING
-                    )
+                    in_array($booking->getStatus()->getValue(), $icsStatuses, true)
                 ) {
                     $bookingsPeriodsData[] = $this->getBookingPeriodData(
                         Entities::APPOINTMENT,
@@ -91,20 +114,121 @@ class IcsApplicationService
     }
 
     /**
-     * @param string            $type
-     * @param CustomerBooking   $booking
-     * @param Appointment|Event $reservation
-     * @param Service|Event     $bookable
-     * @param Provider          $provider
-     * @param string            $token
+     * @param Appointment $appointment
      *
      * @return array
-     * @throws InvalidArgumentException
      * @throws QueryExecutionException
-     * @throws ContainerException
      * @throws Exception
      */
-    private function getBookingPeriodData($type, $booking, $reservation, $bookable, $provider, $token = null)
+    public function getAppointmentIcsCalendars($appointment): array
+    {
+        $icsStatuses = $this->getIcsStatuses();
+
+        if (!in_array($appointment->getStatus()->getValue(), $icsStatuses, true)) {
+            return [];
+        }
+
+        $appointmentsPeriodsData = [];
+
+        $appointmentsPeriodsData[] = $this->getBookingPeriodData(
+            Entities::APPOINTMENT,
+            null,
+            $appointment,
+            $appointment->getService(),
+            $appointment->getProvider()
+        );
+
+        return [
+            'original'   => $this->getCalendar($appointmentsPeriodsData, true, false),
+            'translated' => $this->getCalendar($appointmentsPeriodsData, true, true),
+        ];
+    }
+
+    /**
+     * @param Event $event
+     * @param int   $customerId
+     *
+     * @return array
+     * @throws QueryExecutionException
+     * @throws Exception
+     */
+    public function getCustomerEventIcsCalendars($event, $customerId): array
+    {
+        $bookingsPeriodsData = [];
+
+        $icsStatuses = $this->getIcsStatuses();
+
+        /** @var CustomerBooking $booking */
+        foreach ($event->getBookings()->getItems() as $booking) {
+            if (!in_array($booking->getStatus()->getValue(), $icsStatuses, true)) {
+                continue;
+            }
+
+            /** @var CustomerBooking $booking */
+            if ($booking->getCustomerId()->getValue() === (int)$customerId && in_array($booking->getStatus()->getValue(), $icsStatuses, true)) {
+                $bookingsPeriodsData[] = $this->getBookingPeriodData(
+                    Entities::EVENT,
+                    $booking,
+                    $event,
+                    $event,
+                    null
+                );
+            }
+        }
+
+        return [
+            'original'   => $this->getCalendar($bookingsPeriodsData, true, false),
+            'translated' => $this->getCalendar($bookingsPeriodsData, true, true),
+        ];
+    }
+
+    /**
+     * @param Collection $appointments
+     *
+     * @return array
+     * @throws QueryExecutionException
+     * @throws Exception
+     */
+    public function getAppointmentsIcsCalendars($appointments): array
+    {
+        $icsStatuses = $this->getIcsStatuses();
+
+        $appointmentsPeriodsData = [];
+
+        /** @var Appointment $appointment */
+        foreach ($appointments->getItems() as $appointment) {
+            if (!in_array($appointment->getStatus()->getValue(), $icsStatuses, true)) {
+                continue;
+            }
+
+            $appointmentsPeriodsData[] = $this->getBookingPeriodData(
+                Entities::APPOINTMENT,
+                null,
+                $appointment,
+                $appointment->getService(),
+                $appointment->getProvider()
+            );
+        }
+
+        return [
+            'original'   => $this->getCalendar($appointmentsPeriodsData, true, false),
+            'translated' => $this->getCalendar($appointmentsPeriodsData, true, true),
+        ];
+    }
+
+    /**
+     * @param string               $type
+     * @param CustomerBooking|null $booking
+     * @param Appointment|Event    $reservation
+     * @param Service|Event        $bookable
+     * @param Provider             $provider
+     * @param string               $token
+     *
+     * @return array
+     * @throws QueryExecutionException
+     * @throws Exception
+     */
+    private function getBookingPeriodData($type, $booking, $reservation, $bookable, $provider, $token = null): array
     {
         $type = $type ?: Entities::APPOINTMENT;
 
@@ -123,10 +247,14 @@ class IcsApplicationService
         /** @var PlaceholderService $placeholderService */
         $placeholderService = $this->container->get("application.placeholder.{$type}.service");
 
-        if ($token) {
+        if ($token !== null && $booking) {
             $bookingToken = $bookingRepository->getToken($booking->getId()->getValue());
 
-            if (empty($bookingToken['token']) || $bookingToken['token'] !== $token) {
+            if (
+                !is_string($token) ||
+                empty($bookingToken['token']) ||
+                !hash_equals((string)$bookingToken['token'], $token)
+            ) {
                 throw new AccessDeniedException('You are not allowed to perform this action');
             }
         }
@@ -138,7 +266,7 @@ class IcsApplicationService
 
         $descriptionTr = '';
 
-        if (!empty($icsDescriptionData['description']['translations']) && $booking->getInfo()) {
+        if (!empty($icsDescriptionData['description']['translations']) && $booking && $booking->getInfo()) {
             $descriptionTr = $helperService->getBookingTranslation(
                 $helperService->getLocaleFromBooking($booking->getInfo()->getValue()),
                 json_encode($icsDescriptionData['description']['translations']),
@@ -176,7 +304,7 @@ class IcsApplicationService
 
         $placeholdersData = $description || $descriptionTr ? $placeholderService->getPlaceholdersData(
             $reservation->toArray(),
-            0,
+            $booking ? array_search($booking->getId()->getValue(), array_keys($reservation->getBookings()->getItems()), true) : 0,
             'email',
             null
         ) : [];
@@ -184,7 +312,7 @@ class IcsApplicationService
         return [
             'name'            => $bookable->getName()->getValue(),
             'nameTr'          => $helperService->getBookingTranslation(
-                $booking->getInfo() ? $helperService->getLocaleFromBooking($booking->getInfo()->getValue()) : null,
+                $booking && $booking->getInfo() ? $helperService->getLocaleFromBooking($booking->getInfo()->getValue()) : null,
                 $bookable->getTranslations() ? $bookable->getTranslations()->getValue() : null,
                 'name'
             ) ?: $bookable->getName()->getValue(),
@@ -206,30 +334,80 @@ class IcsApplicationService
     }
 
     /**
-     * @param string $type
-     * @param int    $id
-     * @param array  $recurring
-     * @param bool   $separateCalendars
-     * @param string $token
+     * Same result for a nonexistent booking, a booking without a token and a wrong token,
+     * so the public ICS endpoint cannot be used to probe booking ids.
+     *
+     * @param int   $bookingId
+     * @param mixed $token
+     *
+     * @return bool
+     * @throws QueryExecutionException
+     */
+    private function isValidBookingToken(int $bookingId, $token): bool
+    {
+        if ($bookingId <= 0 || !is_string($token) || $token === '') {
+            return false;
+        }
+
+        /** @var CustomerBookingRepository $bookingRepository */
+        $bookingRepository = $this->container->get('domain.booking.customerBooking.repository');
+
+        $storedToken = $bookingRepository->getToken($bookingId);
+
+        return !empty($storedToken['token']) && hash_equals((string)$storedToken['token'], $token);
+    }
+
+    /**
+     * @param string     $type
+     * @param int        $id
+     * @param array      $recurring
+     * @param bool       $separateCalendars
+     * @param string     $token           public request when not null - every booking needs its own token
+     * @param array|null $recurringTokens recurring booking id => token
      *
      * @return array
+     * @throws AccessDeniedException
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
-     * @throws ContainerException
      * @throws Exception
      */
-    public function getIcsData($type, $id, $recurring, $separateCalendars, $token = null)
-    {
+    public function getIcsData(
+        $type,
+        $id,
+        $recurring,
+        $separateCalendars,
+        $token = null,
+        $recurringTokens = null
+    ): array {
         $type = $type ?: Entities::APPOINTMENT;
+
+        $recurring = is_array($recurring) ? $recurring : [];
+
+        // Authorize before loading anything. Recurring ids without a valid token are skipped,
+        // so nonexistent and foreign ids behave the same and clients without tokens get the main booking only.
+        if ($token !== null) {
+            if (!$this->isValidBookingToken((int)$id, $token)) {
+                throw new AccessDeniedException('You are not allowed to perform this action');
+            }
+
+            $recurringTokens = is_array($recurringTokens) ? $recurringTokens : [];
+
+            $recurring = $type !== Entities::APPOINTMENT ? [] : array_values(
+                array_filter(
+                    array_unique(array_map('intval', $recurring)),
+                    function ($recurringId) use ($id, $recurringTokens) {
+                        return $recurringId !== (int)$id &&
+                            $this->isValidBookingToken($recurringId, $recurringTokens[$recurringId] ?? null);
+                    }
+                )
+            );
+        }
 
         /** @var LocationRepository $locationRepository */
         $locationRepository = $this->container->get('domain.locations.repository');
 
         /** @var UserRepository $userRepository */
         $userRepository = $this->container->get('domain.users.repository');
-
-        /** @var CustomerBookingRepository $bookingRepository */
-        $bookingRepository = $this->container->get('domain.booking.customerBooking.repository');
 
         /** @var HelperService $helperService */
         $helperService = $this->container->get('application.helper.service');
@@ -252,14 +430,6 @@ class IcsApplicationService
 
         /** @var CustomerBooking $booking */
         $booking = $reservation->getBookings()->getItem((int)$id);
-
-        if ($token) {
-            $bookingToken = $bookingRepository->getToken((int)$id);
-
-            if (empty($bookingToken['token']) || $bookingToken['token'] !== $token) {
-                throw new AccessDeniedException('You are not allowed to perform this action');
-            }
-        }
 
         $icsDescriptionData = $settingsService->getCategorySettings('ics');
 
@@ -346,7 +516,7 @@ class IcsApplicationService
                 break;
         }
 
-        $bookingKey = array_search($id, array_keys($reservation->getBookings()->getItems())) ?: 0;
+        $bookingKey = array_search((int)$id, array_keys($reservation->getBookings()->getItems()), true);
 
         $placeholdersData = $description || $descriptionTr ? $placeholderService->getPlaceholdersData(
             $reservation->toArray(),
@@ -380,8 +550,6 @@ class IcsApplicationService
             ]
         ];
 
-        $recurring = $recurring ?: [];
-
         foreach ($recurring as $recurringId) {
             /** @var Appointment $recurringReservation */
             $recurringReservation = $reservationService->getReservationByBookingId((int)$recurringId);
@@ -390,6 +558,17 @@ class IcsApplicationService
             $recurringBooking = $recurringReservation->getBookings()->getItem(
                 (int)$recurringId
             );
+
+            // Public requests are authorized per booking token above; internal callers are limited to one customer.
+            if (
+                !$recurringBooking ||
+                (
+                    $token === null &&
+                    $recurringBooking->getCustomerId()->getValue() !== $booking->getCustomerId()->getValue()
+                )
+            ) {
+                throw new AccessDeniedException('You are not allowed to perform this action');
+            }
 
             /** @var Service $bookableRecurring */
             $bookableRecurring = $reservationService->getBookableEntity(
@@ -417,7 +596,7 @@ class IcsApplicationService
 
             $recurringPlaceholdersData = $description || $descriptionTr ? $placeholderService->getPlaceholdersData(
                 $recurringReservation->toArray(),
-                0,
+                array_search((int)$recurringId, array_keys($recurringReservation->getBookings()->getItems()), true),
                 'email',
                 null
             ) : [];
@@ -480,6 +659,7 @@ class IcsApplicationService
                     $vCalendar = $vCalendars[0];
                 }
 
+                /** @var VEvent $vEvent */
                 $vEvent = $vCalendar->add(
                     'VEVENT',
                     ['UID' => UUIDUtil::getUUID(), 'SUMMARY' => !$isTranslation ? $periodData['name'] : $periodData['nameTr']]
@@ -522,6 +702,9 @@ class IcsApplicationService
         return $result;
     }
 
+    /**
+     * @return VCalendar
+     */
     private function createVCalendar(): VCalendar
     {
         $vCalendar         = new VCalendar();

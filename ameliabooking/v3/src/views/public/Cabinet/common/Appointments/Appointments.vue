@@ -381,6 +381,7 @@ function getAppointment(appointment, { onSuccess, onFinally } = {}) {
           extras: extras,
           customFields: customFields,
           payments: booking.payments,
+          paymentSummary: booking.paymentSummary,
           price: booking.price,
           aggregatedPrice: booking.aggregatedPrice,
           tax: booking.tax,

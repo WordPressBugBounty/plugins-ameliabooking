@@ -13,6 +13,7 @@ use AmeliaBooking\Domain\Entity\Booking\Event\Event;
 use AmeliaBooking\Domain\Entity\Tax\Tax;
 use AmeliaBooking\Domain\Factory\Booking\Event\EventFactory;
 use AmeliaBooking\Domain\Factory\Tax\TaxFactory;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Connection;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
@@ -310,14 +311,14 @@ class TaxRepository extends AbstractRepository
      * @return Collection
      * @throws QueryExecutionException
      */
-    public function getFiltered($criteria, $itemsPerPage)
+    public function getFiltered($criteria, $itemsPerPage): Collection
     {
         $params = [];
 
         $where = [];
 
         if (!empty($criteria['search'])) {
-            $params[':search'] = "%{$criteria['search']}%";
+            $params[':search'] = LikeSearchHelper::contains($criteria['search']);
 
             $where[] = 'UPPER(t.name) LIKE UPPER(:search)';
         }
@@ -440,17 +441,17 @@ class TaxRepository extends AbstractRepository
     /**
      * @param array $criteria
      *
-     * @return mixed
+     * @return int
      * @throws QueryExecutionException
      */
-    public function getCount($criteria)
+    public function getCount($criteria): int
     {
         $params = [];
 
         $where = [];
 
         if (!empty($criteria['search'])) {
-            $params[':search'] = "%{$criteria['search']}%";
+            $params[':search'] = LikeSearchHelper::contains($criteria['search']);
 
             $where[] = 't.name LIKE :search';
         }

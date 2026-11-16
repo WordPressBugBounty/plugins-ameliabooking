@@ -4,6 +4,7 @@ namespace AmeliaBooking\Infrastructure\WP\InstallActions\DB\Booking;
 
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\AbstractDatabaseTable;
+use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Bookable\ExtrasTable;
 
 /**
  * Class CustomerBookingsToExtrasTable
@@ -35,5 +36,22 @@ class CustomerBookingsToExtrasTable extends AbstractDatabaseTable
                     PRIMARY KEY (`id`),
                     UNIQUE KEY `bookingExtra` (`customerBookingId` ,`extraId`)
                 ) {$charsetCollate};";
+    }
+
+    /**
+     * @return array
+     * @throws InvalidArgumentException
+     */
+    public static function alterTable(): array
+    {
+        $table = self::getTableName();
+
+        $extrasTable = ExtrasTable::getTableName();
+
+        return [
+            "DELETE cbe FROM {$table} cbe
+                LEFT JOIN {$extrasTable} e ON e.id = cbe.extraId
+                WHERE e.id IS NULL"
+        ];
     }
 }

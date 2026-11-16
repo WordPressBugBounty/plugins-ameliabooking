@@ -48,10 +48,11 @@ class ElementorBlock
         add_filter('admin_body_class', [$this, 'addWhiteLabelBodyClass']);
     }
 
-    public function includes()
+    public function includes(): void
     {
         require_once(AMELIA_PATH . '/src/Infrastructure/WP/Elementor/AmeliaElementorWhiteLabelHelper.php');
         require_once(AMELIA_PATH . '/src/Infrastructure/WP/Elementor/ElementorSharedShortcodeWidget.php');
+        require_once(AMELIA_PATH . '/src/Infrastructure/WP/Elementor/AmeliaElementorPreviewHelper.php');
         require_once(AMELIA_PATH . '/src/Infrastructure/WP/Elementor/AmeliaStepBookingElementorWidget.php');
         require_once(AMELIA_PATH . '/src/Infrastructure/WP/Elementor/AmeliaStepBookingButtonElementorWidget.php');
         require_once(AMELIA_PATH . '/src/Infrastructure/WP/Elementor/AmeliaCatalogBookingElementorWidget.php');

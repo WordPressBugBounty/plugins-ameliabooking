@@ -503,6 +503,10 @@ let defaultCustomizeSettings = {
           name: globalLabels.phone,
           id: 'phone',
         },
+        {
+          name: globalLabels.birthday,
+          id: 'birthday',
+        },
       ],
       options: {
         lastName: {
@@ -519,6 +523,11 @@ let defaultCustomizeSettings = {
           name: globalLabels.phone_input_field,
           required: false,
           visibility: true,
+        },
+        birthday: {
+          name: globalLabels.birthday_input_field,
+          required: false,
+          visibility: false,
         },
         primaryFooterButton: {
           name: globalLabels.continue_button_type,
@@ -1095,6 +1104,10 @@ let defaultCustomizeSettings = {
           name: globalLabels.phone,
           id: 'phone',
         },
+        {
+          name: globalLabels.birthday,
+          id: 'birthday',
+        },
       ],
       options: {
         lastName: {
@@ -1111,6 +1124,11 @@ let defaultCustomizeSettings = {
           name: globalLabels.phone_input_field,
           required: false,
           visibility: true,
+        },
+        birthday: {
+          name: globalLabels.birthday_input_field,
+          required: false,
+          visibility: false,
         },
         primBtn: {
           name: globalLabels.booking_event_btn,
@@ -1905,6 +1923,10 @@ let defaultCustomizeSettings = {
           name: globalLabels.phone,
           id: 'phone',
         },
+        {
+          name: globalLabels.birthday,
+          id: 'birthday',
+        },
       ],
       options: {
         lastName: {
@@ -1921,6 +1943,11 @@ let defaultCustomizeSettings = {
           name: globalLabels.phone_input_field,
           required: false,
           visibility: true,
+        },
+        birthday: {
+          name: globalLabels.birthday_input_field,
+          required: false,
+          visibility: false,
         },
         primBtn: {
           name: globalLabels.booking_event_btn,
@@ -2529,6 +2556,9 @@ let defaultTranslations = {
           phone_colon: null,
           enter_phone: null,
           enter_phone_warning: null,
+          date_of_birth: null,
+          enter_date_of_birth: null,
+          enter_date_of_birth_warning: null,
         },
       },
       footer: {
@@ -2970,6 +3000,9 @@ let defaultTranslations = {
           phone_colon: null,
           enter_phone: null,
           enter_phone_warning: null,
+          date_of_birth: null,
+          enter_date_of_birth: null,
+          enter_date_of_birth_warning: null,
         },
       },
       footer: {
@@ -3898,6 +3931,9 @@ let defaultTranslations = {
           phone_colon: null,
           enter_phone: null,
           enter_phone_warning: null,
+          date_of_birth: null,
+          enter_date_of_birth: null,
+          enter_date_of_birth_warning: null,
         },
       },
       footer: {

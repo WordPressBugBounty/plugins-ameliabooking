@@ -126,6 +126,10 @@ class AppointmentFactory
             $appointment->setChangedStatus(new BooleanValueObject($data['isChangedStatus']));
         }
 
+        if (array_key_exists('unavailable', $data)) {
+            $appointment->setUnavailable(new BooleanValueObject($data['unavailable']));
+        }
+
         if (!empty($data['initialAppointmentDateTime']['bookingStart'])) {
             $appointment->setInitialBookingStart(
                 new DateTimeValue(

@@ -14,7 +14,7 @@ class CreditBalanceSummaryService extends \AmeliaVendor\Stripe\Service\AbstractS
     /**
      * Retrieves the credit balance summary for a customer.
      *
-     * @param null|array{customer: string, expand?: string[], filter: array{applicability_scope?: array{price_type?: string, prices?: array{id: string}[]}, credit_grant?: string, type: string}} $params
+     * @param null|array{customer?: string, customer_account?: string, expand?: string[], filter: array{applicability_scope?: array{price_type?: string, prices?: array{id: string}[]}, credit_grant?: string, type: string}} $params
      * @param null|RequestOptionsArray|\AmeliaVendor\Stripe\Util\RequestOptions $opts
      *
      * @return \AmeliaVendor\Stripe\Billing\CreditBalanceSummary

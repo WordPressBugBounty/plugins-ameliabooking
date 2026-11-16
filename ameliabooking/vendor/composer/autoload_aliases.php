@@ -10366,6 +10366,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\AbstractEventNotificationHandler' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AbstractEventNotificationHandler',
+    'isabstract' => true,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\AbstractEventNotificationHandler',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Account' => 
   array (
     'type' => 'class',
@@ -10476,6 +10487,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Apps\\Install' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Install',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Apps',
+    'extends' => 'AmeliaVendor\\Stripe\\Apps\\Install',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Apps\\Secret' => 
   array (
     'type' => 'class',
@@ -10494,6 +10516,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe',
     'extends' => 'AmeliaVendor\\Stripe\\Balance',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\BalanceSettings' => 
+  array (
+    'type' => 'class',
+    'classname' => 'BalanceSettings',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\BalanceSettings',
     'implements' => 
     array (
     ),
@@ -10584,6 +10617,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Billing',
     'extends' => 'AmeliaVendor\\Stripe\\Billing\\CreditGrant',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Billing\\FeedbackOption' => 
+  array (
+    'type' => 'class',
+    'classname' => 'FeedbackOption',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Billing',
+    'extends' => 'AmeliaVendor\\Stripe\\Billing\\FeedbackOption',
     'implements' => 
     array (
     ),
@@ -10975,6 +11019,468 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\EventData\\V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEventData' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEventData',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\EventData',
+    'extends' => 'AmeliaVendor\\Stripe\\EventData\\V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEventData',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\EventData\\V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEventData' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEventData',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\EventData',
+    'extends' => 'AmeliaVendor\\Stripe\\EventData\\V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEventData',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\EventData\\V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEventData' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEventData',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\EventData',
+    'extends' => 'AmeliaVendor\\Stripe\\EventData\\V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEventData',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\EventData\\V2CoreAccountLinkReturnedEventData' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountLinkReturnedEventData',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\EventData',
+    'extends' => 'AmeliaVendor\\Stripe\\EventData\\V2CoreAccountLinkReturnedEventData',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\EventData\\V2CoreAccountPersonCreatedEventData' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonCreatedEventData',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\EventData',
+    'extends' => 'AmeliaVendor\\Stripe\\EventData\\V2CoreAccountPersonCreatedEventData',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\EventData\\V2CoreAccountPersonDeletedEventData' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonDeletedEventData',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\EventData',
+    'extends' => 'AmeliaVendor\\Stripe\\EventData\\V2CoreAccountPersonDeletedEventData',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\EventData\\V2CoreAccountPersonUpdatedEventData' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonUpdatedEventData',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\EventData',
+    'extends' => 'AmeliaVendor\\Stripe\\EventData\\V2CoreAccountPersonUpdatedEventData',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\UnknownEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'UnknownEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\UnknownEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountApplicationAuthorizedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountApplicationAuthorizedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountApplicationAuthorizedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountApplicationAuthorizedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountApplicationAuthorizedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountApplicationAuthorizedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountApplicationDeauthorizedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountApplicationDeauthorizedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountApplicationDeauthorizedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountApplicationDeauthorizedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountApplicationDeauthorizedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountApplicationDeauthorizedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountExternalAccountCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountExternalAccountCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountExternalAccountCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountExternalAccountCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountExternalAccountCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountExternalAccountCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountExternalAccountDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountExternalAccountDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountExternalAccountDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountExternalAccountDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountExternalAccountDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountExternalAccountDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountExternalAccountUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountExternalAccountUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountExternalAccountUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountExternalAccountUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountExternalAccountUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountExternalAccountUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1AccountUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1AccountUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1AccountUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ApplicationFeeCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ApplicationFeeCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ApplicationFeeCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ApplicationFeeCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ApplicationFeeCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ApplicationFeeCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ApplicationFeeRefundUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ApplicationFeeRefundUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ApplicationFeeRefundUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ApplicationFeeRefundUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ApplicationFeeRefundUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ApplicationFeeRefundUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ApplicationFeeRefundedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ApplicationFeeRefundedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ApplicationFeeRefundedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ApplicationFeeRefundedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ApplicationFeeRefundedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ApplicationFeeRefundedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BalanceAvailableEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BalanceAvailableEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BalanceAvailableEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BalanceAvailableEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BalanceAvailableEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BalanceAvailableEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BalanceSettingsUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BalanceSettingsUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BalanceSettingsUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BalanceSettingsUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BalanceSettingsUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BalanceSettingsUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingAlertTriggeredEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingAlertTriggeredEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingAlertTriggeredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingAlertTriggeredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingAlertTriggeredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingAlertTriggeredEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingCreditBalanceTransactionCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingCreditBalanceTransactionCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingCreditBalanceTransactionCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingCreditBalanceTransactionCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingCreditBalanceTransactionCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingCreditBalanceTransactionCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingCreditGrantCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingCreditGrantCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingCreditGrantCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingCreditGrantCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingCreditGrantCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingCreditGrantCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingCreditGrantUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingCreditGrantUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingCreditGrantUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingCreditGrantUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingCreditGrantUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingCreditGrantUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterDeactivatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterDeactivatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterDeactivatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterDeactivatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterDeactivatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterDeactivatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Events\\V1BillingMeterErrorReportTriggeredEvent' => 
   array (
     'type' => 'class',
@@ -10982,6 +11488,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Events',
     'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterErrorReportTriggeredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterErrorReportTriggeredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterErrorReportTriggeredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterErrorReportTriggeredEventNotification',
     'implements' => 
     array (
     ),
@@ -10997,6 +11514,4857 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Events\\V1BillingMeterNoMeterFoundEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterNoMeterFoundEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterNoMeterFoundEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterReactivatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterReactivatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterReactivatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterReactivatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterReactivatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterReactivatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingMeterUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingMeterUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingMeterUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingPortalConfigurationCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingPortalConfigurationCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingPortalConfigurationCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingPortalConfigurationCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingPortalConfigurationCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingPortalConfigurationCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingPortalConfigurationUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingPortalConfigurationUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingPortalConfigurationUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingPortalConfigurationUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingPortalConfigurationUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingPortalConfigurationUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingPortalSessionCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingPortalSessionCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingPortalSessionCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1BillingPortalSessionCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1BillingPortalSessionCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1BillingPortalSessionCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CapabilityUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CapabilityUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CapabilityUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CapabilityUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CapabilityUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CapabilityUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CashBalanceFundsAvailableEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CashBalanceFundsAvailableEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CashBalanceFundsAvailableEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CashBalanceFundsAvailableEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CashBalanceFundsAvailableEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CashBalanceFundsAvailableEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeCapturedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeCapturedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeCapturedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeCapturedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeCapturedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeCapturedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeClosedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeClosedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeClosedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeClosedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeClosedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeClosedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeFundsReinstatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeFundsReinstatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeFundsReinstatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeFundsReinstatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeFundsReinstatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeFundsReinstatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeFundsWithdrawnEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeFundsWithdrawnEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeFundsWithdrawnEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeFundsWithdrawnEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeFundsWithdrawnEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeFundsWithdrawnEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeDisputeUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeDisputeUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeDisputeUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeExpiredEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeExpiredEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeExpiredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeExpiredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeExpiredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeExpiredEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargePendingEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargePendingEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargePendingEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargePendingEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargePendingEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargePendingEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeRefundUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeRefundUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeRefundUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeRefundUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeRefundUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeRefundUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeRefundedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeRefundedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeRefundedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeRefundedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeRefundedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeRefundedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeSucceededEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeSucceededEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeSucceededEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeSucceededEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeSucceededEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeSucceededEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ChargeUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ChargeUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ChargeUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CheckoutSessionAsyncPaymentFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CheckoutSessionAsyncPaymentFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CheckoutSessionAsyncPaymentFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CheckoutSessionAsyncPaymentFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CheckoutSessionAsyncPaymentFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CheckoutSessionAsyncPaymentFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CheckoutSessionAsyncPaymentSucceededEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CheckoutSessionAsyncPaymentSucceededEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CheckoutSessionAsyncPaymentSucceededEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CheckoutSessionAsyncPaymentSucceededEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CheckoutSessionAsyncPaymentSucceededEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CheckoutSessionAsyncPaymentSucceededEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CheckoutSessionCompletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CheckoutSessionCompletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CheckoutSessionCompletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CheckoutSessionCompletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CheckoutSessionCompletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CheckoutSessionCompletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CheckoutSessionExpiredEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CheckoutSessionExpiredEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CheckoutSessionExpiredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CheckoutSessionExpiredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CheckoutSessionExpiredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CheckoutSessionExpiredEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderDelayedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderDelayedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderDelayedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderDelayedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderDelayedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderDelayedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderDeliveredEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderDeliveredEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderDeliveredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderDeliveredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderDeliveredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderDeliveredEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderProductSubstitutedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderProductSubstitutedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderProductSubstitutedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateOrderProductSubstitutedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateOrderProductSubstitutedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateOrderProductSubstitutedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateProductCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateProductCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateProductCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateProductCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateProductCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateProductCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateProductPricingUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateProductPricingUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateProductPricingUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ClimateProductPricingUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ClimateProductPricingUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ClimateProductPricingUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CouponCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CouponCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CouponCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CouponCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CouponCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CouponCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CouponDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CouponDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CouponDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CouponDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CouponDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CouponDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CouponUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CouponUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CouponUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CouponUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CouponUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CouponUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CreditNoteCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CreditNoteCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CreditNoteCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CreditNoteCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CreditNoteCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CreditNoteCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CreditNoteUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CreditNoteUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CreditNoteUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CreditNoteUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CreditNoteUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CreditNoteUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CreditNoteVoidedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CreditNoteVoidedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CreditNoteVoidedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CreditNoteVoidedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CreditNoteVoidedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CreditNoteVoidedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerCashBalanceTransactionCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerCashBalanceTransactionCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerCashBalanceTransactionCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerCashBalanceTransactionCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerCashBalanceTransactionCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerCashBalanceTransactionCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerDiscountCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerDiscountCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerDiscountCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerDiscountCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerDiscountCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerDiscountCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerDiscountDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerDiscountDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerDiscountDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerDiscountDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerDiscountDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerDiscountDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerDiscountUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerDiscountUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerDiscountUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerDiscountUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerDiscountUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerDiscountUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionPausedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionPausedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionPausedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionPausedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionPausedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionPausedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionPendingUpdateAppliedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionPendingUpdateAppliedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionPendingUpdateAppliedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionPendingUpdateAppliedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionPendingUpdateAppliedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionPendingUpdateAppliedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionPendingUpdateExpiredEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionPendingUpdateExpiredEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionPendingUpdateExpiredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionPendingUpdateExpiredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionPendingUpdateExpiredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionPendingUpdateExpiredEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionResumedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionResumedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionResumedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionResumedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionResumedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionResumedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionTrialWillEndEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionTrialWillEndEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionTrialWillEndEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionTrialWillEndEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionTrialWillEndEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionTrialWillEndEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerSubscriptionUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerSubscriptionUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerSubscriptionUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerTaxIdCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerTaxIdCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerTaxIdCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerTaxIdCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerTaxIdCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerTaxIdCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerTaxIdDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerTaxIdDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerTaxIdDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerTaxIdDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerTaxIdDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerTaxIdDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerTaxIdUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerTaxIdUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerTaxIdUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerTaxIdUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerTaxIdUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerTaxIdUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1CustomerUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1CustomerUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1CustomerUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1EntitlementsActiveEntitlementSummaryUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1EntitlementsActiveEntitlementSummaryUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1EntitlementsActiveEntitlementSummaryUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1EntitlementsActiveEntitlementSummaryUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1EntitlementsActiveEntitlementSummaryUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1EntitlementsActiveEntitlementSummaryUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FileCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FileCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FileCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FileCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FileCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FileCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountAccountNumbersUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountAccountNumbersUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountAccountNumbersUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountAccountNumbersUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountAccountNumbersUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountAccountNumbersUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountDeactivatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountDeactivatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountDeactivatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountDeactivatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountDeactivatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountDeactivatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountDisconnectedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountDisconnectedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountDisconnectedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountDisconnectedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountDisconnectedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountDisconnectedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountExpectedDeactivationDateUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountExpectedDeactivationDateUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountExpectedDeactivationDateUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountExpectedDeactivationDateUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountExpectedDeactivationDateUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountExpectedDeactivationDateUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountReactivatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountReactivatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountReactivatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountReactivatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountReactivatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountReactivatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountRefreshedBalanceEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountRefreshedBalanceEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountRefreshedBalanceEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountRefreshedBalanceEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountRefreshedBalanceEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountRefreshedBalanceEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountRefreshedOwnershipEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountRefreshedOwnershipEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountRefreshedOwnershipEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountRefreshedOwnershipEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountRefreshedOwnershipEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountRefreshedOwnershipEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountRefreshedTransactionsEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountRefreshedTransactionsEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountRefreshedTransactionsEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountRefreshedTransactionsEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountRefreshedTransactionsEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountRefreshedTransactionsEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountSupportedPaymentMethodTypesUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountSupportedPaymentMethodTypesUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountSupportedPaymentMethodTypesUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountSupportedPaymentMethodTypesUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountSupportedPaymentMethodTypesUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountSupportedPaymentMethodTypesUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountUpcomingAccountNumberExpiryEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountUpcomingAccountNumberExpiryEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountUpcomingAccountNumberExpiryEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountUpcomingAccountNumberExpiryEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountUpcomingAccountNumberExpiryEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountUpcomingAccountNumberExpiryEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountUpcomingDeactivationEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountUpcomingDeactivationEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountUpcomingDeactivationEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1FinancialConnectionsAccountUpcomingDeactivationEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1FinancialConnectionsAccountUpcomingDeactivationEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1FinancialConnectionsAccountUpcomingDeactivationEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionProcessingEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionProcessingEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionProcessingEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionProcessingEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionProcessingEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionProcessingEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionRedactedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionRedactedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionRedactedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionRedactedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionRedactedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionRedactedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionRequiresInputEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionRequiresInputEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionRequiresInputEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionRequiresInputEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionRequiresInputEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionRequiresInputEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionVerifiedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionVerifiedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionVerifiedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IdentityVerificationSessionVerifiedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IdentityVerificationSessionVerifiedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IdentityVerificationSessionVerifiedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceFinalizationFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceFinalizationFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceFinalizationFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceFinalizationFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceFinalizationFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceFinalizationFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceFinalizedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceFinalizedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceFinalizedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceFinalizedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceFinalizedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceFinalizedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceMarkedUncollectibleEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceMarkedUncollectibleEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceMarkedUncollectibleEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceMarkedUncollectibleEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceMarkedUncollectibleEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceMarkedUncollectibleEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceOverdueEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceOverdueEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceOverdueEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceOverdueEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceOverdueEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceOverdueEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceOverpaidEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceOverpaidEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceOverpaidEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceOverpaidEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceOverpaidEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceOverpaidEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaidEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaidEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaidEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaidEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaidEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaidEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentActionRequiredEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentActionRequiredEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentActionRequiredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentActionRequiredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentActionRequiredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentActionRequiredEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentAttemptRequiredEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentAttemptRequiredEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentAttemptRequiredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentAttemptRequiredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentAttemptRequiredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentAttemptRequiredEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentPaidEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentPaidEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentPaidEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentPaidEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentPaidEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentPaidEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentSucceededEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentSucceededEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentSucceededEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoicePaymentSucceededEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoicePaymentSucceededEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoicePaymentSucceededEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceSentEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceSentEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceSentEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceSentEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceSentEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceSentEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceUpcomingEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceUpcomingEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceUpcomingEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceUpcomingEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceUpcomingEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceUpcomingEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceVoidedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceVoidedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceVoidedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceVoidedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceVoidedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceVoidedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceWillBeDueEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceWillBeDueEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceWillBeDueEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceWillBeDueEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceWillBeDueEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceWillBeDueEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceitemCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceitemCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceitemCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceitemCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceitemCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceitemCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceitemDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceitemDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceitemDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1InvoiceitemDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1InvoiceitemDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1InvoiceitemDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingAuthorizationCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingAuthorizationCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingAuthorizationCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingAuthorizationCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingAuthorizationCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingAuthorizationCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingAuthorizationRequestEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingAuthorizationRequestEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingAuthorizationRequestEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingAuthorizationRequestEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingAuthorizationRequestEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingAuthorizationRequestEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingAuthorizationUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingAuthorizationUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingAuthorizationUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingAuthorizationUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingAuthorizationUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingAuthorizationUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingCardCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingCardCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingCardCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingCardCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingCardCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingCardCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingCardUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingCardUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingCardUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingCardUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingCardUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingCardUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingCardholderCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingCardholderCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingCardholderCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingCardholderCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingCardholderCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingCardholderCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingCardholderUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingCardholderUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingCardholderUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingCardholderUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingCardholderUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingCardholderUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeClosedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeClosedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeClosedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeClosedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeClosedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeClosedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeFundsReinstatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeFundsReinstatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeFundsReinstatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeFundsReinstatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeFundsReinstatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeFundsReinstatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeFundsRescindedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeFundsRescindedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeFundsRescindedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeFundsRescindedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeFundsRescindedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeFundsRescindedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeSubmittedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeSubmittedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeSubmittedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeSubmittedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeSubmittedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeSubmittedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingDisputeUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingDisputeUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingDisputeUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingPersonalizationDesignActivatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingPersonalizationDesignActivatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingPersonalizationDesignActivatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingPersonalizationDesignActivatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingPersonalizationDesignActivatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingPersonalizationDesignActivatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingPersonalizationDesignDeactivatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingPersonalizationDesignDeactivatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingPersonalizationDesignDeactivatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingPersonalizationDesignDeactivatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingPersonalizationDesignDeactivatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingPersonalizationDesignDeactivatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingPersonalizationDesignRejectedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingPersonalizationDesignRejectedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingPersonalizationDesignRejectedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingPersonalizationDesignRejectedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingPersonalizationDesignRejectedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingPersonalizationDesignRejectedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingPersonalizationDesignUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingPersonalizationDesignUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingPersonalizationDesignUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingPersonalizationDesignUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingPersonalizationDesignUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingPersonalizationDesignUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTokenCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTokenCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTokenCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTokenCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTokenCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTokenCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTokenUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTokenUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTokenUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTokenUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTokenUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTokenUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTransactionCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTransactionCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTransactionCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTransactionCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTransactionCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTransactionCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTransactionPurchaseDetailsReceiptUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTransactionPurchaseDetailsReceiptUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTransactionPurchaseDetailsReceiptUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTransactionPurchaseDetailsReceiptUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTransactionPurchaseDetailsReceiptUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTransactionPurchaseDetailsReceiptUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTransactionUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTransactionUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTransactionUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1IssuingTransactionUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1IssuingTransactionUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1IssuingTransactionUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1MandateUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1MandateUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1MandateUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1MandateUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1MandateUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1MandateUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentAmountCapturableUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentAmountCapturableUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentAmountCapturableUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentAmountCapturableUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentAmountCapturableUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentAmountCapturableUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentPartiallyFundedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentPartiallyFundedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentPartiallyFundedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentPartiallyFundedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentPartiallyFundedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentPartiallyFundedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentPaymentFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentPaymentFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentPaymentFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentPaymentFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentPaymentFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentPaymentFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentProcessingEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentProcessingEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentProcessingEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentProcessingEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentProcessingEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentProcessingEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentRequiresActionEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentRequiresActionEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentRequiresActionEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentRequiresActionEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentRequiresActionEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentRequiresActionEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentSucceededEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentSucceededEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentSucceededEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentIntentSucceededEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentIntentSucceededEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentIntentSucceededEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentLinkCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentLinkCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentLinkCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentLinkCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentLinkCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentLinkCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentLinkUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentLinkUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentLinkUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentLinkUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentLinkUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentLinkUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentMethodAttachedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentMethodAttachedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentMethodAttachedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentMethodAttachedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentMethodAttachedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentMethodAttachedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentMethodAutomaticallyUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentMethodAutomaticallyUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentMethodAutomaticallyUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentMethodAutomaticallyUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentMethodAutomaticallyUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentMethodAutomaticallyUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentMethodDetachedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentMethodDetachedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentMethodDetachedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentMethodDetachedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentMethodDetachedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentMethodDetachedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentMethodUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentMethodUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentMethodUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PaymentMethodUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PaymentMethodUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PaymentMethodUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutPaidEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutPaidEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutPaidEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutPaidEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutPaidEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutPaidEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutReconciliationCompletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutReconciliationCompletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutReconciliationCompletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutReconciliationCompletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutReconciliationCompletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutReconciliationCompletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PayoutUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PayoutUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PayoutUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PersonCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PersonCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PersonCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PersonCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PersonCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PersonCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PersonDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PersonDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PersonDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PersonDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PersonDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PersonDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PersonUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PersonUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PersonUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PersonUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PersonUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PersonUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PlanCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PlanCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PlanCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PlanCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PlanCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PlanCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PlanDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PlanDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PlanDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PlanDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PlanDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PlanDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PlanUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PlanUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PlanUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PlanUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PlanUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PlanUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PriceCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PriceCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PriceCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PriceCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PriceCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PriceCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PriceDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PriceDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PriceDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PriceDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PriceDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PriceDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PriceUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PriceUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PriceUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PriceUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PriceUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PriceUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ProductCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ProductCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ProductCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ProductCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ProductCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ProductCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ProductDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ProductDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ProductDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ProductDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ProductDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ProductDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ProductUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ProductUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ProductUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ProductUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ProductUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ProductUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PromotionCodeCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PromotionCodeCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PromotionCodeCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PromotionCodeCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PromotionCodeCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PromotionCodeCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PromotionCodeUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PromotionCodeUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PromotionCodeUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1PromotionCodeUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1PromotionCodeUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1PromotionCodeUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1QuoteAcceptedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1QuoteAcceptedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1QuoteAcceptedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1QuoteAcceptedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1QuoteAcceptedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1QuoteAcceptedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1QuoteCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1QuoteCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1QuoteCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1QuoteCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1QuoteCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1QuoteCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1QuoteCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1QuoteCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1QuoteCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1QuoteCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1QuoteCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1QuoteCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1QuoteFinalizedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1QuoteFinalizedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1QuoteFinalizedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1QuoteFinalizedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1QuoteFinalizedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1QuoteFinalizedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RadarEarlyFraudWarningCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RadarEarlyFraudWarningCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RadarEarlyFraudWarningCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RadarEarlyFraudWarningCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RadarEarlyFraudWarningCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RadarEarlyFraudWarningCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RadarEarlyFraudWarningUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RadarEarlyFraudWarningUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RadarEarlyFraudWarningUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RadarEarlyFraudWarningUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RadarEarlyFraudWarningUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RadarEarlyFraudWarningUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RefundCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RefundCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RefundCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RefundCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RefundCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RefundCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RefundFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RefundFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RefundFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RefundFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RefundFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RefundFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RefundUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RefundUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RefundUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1RefundUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1RefundUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1RefundUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ReviewClosedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ReviewClosedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ReviewClosedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ReviewClosedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ReviewClosedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ReviewClosedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ReviewOpenedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ReviewOpenedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ReviewOpenedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1ReviewOpenedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1ReviewOpenedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1ReviewOpenedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentRequiresActionEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentRequiresActionEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentRequiresActionEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentRequiresActionEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentRequiresActionEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentRequiresActionEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentSetupFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentSetupFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentSetupFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentSetupFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentSetupFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentSetupFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentSucceededEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentSucceededEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentSucceededEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SetupIntentSucceededEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SetupIntentSucceededEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SetupIntentSucceededEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SigmaScheduledQueryRunCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SigmaScheduledQueryRunCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SigmaScheduledQueryRunCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SigmaScheduledQueryRunCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SigmaScheduledQueryRunCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SigmaScheduledQueryRunCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SourceCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SourceCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SourceCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SourceCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SourceCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SourceCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SourceChargeableEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SourceChargeableEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SourceChargeableEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SourceChargeableEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SourceChargeableEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SourceChargeableEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SourceFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SourceFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SourceFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SourceFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SourceFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SourceFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SourceRefundAttributesRequiredEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SourceRefundAttributesRequiredEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SourceRefundAttributesRequiredEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SourceRefundAttributesRequiredEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SourceRefundAttributesRequiredEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SourceRefundAttributesRequiredEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleAbortedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleAbortedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleAbortedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleAbortedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleAbortedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleAbortedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleCompletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleCompletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleCompletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleCompletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleCompletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleCompletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleExpiringEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleExpiringEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleExpiringEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleExpiringEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleExpiringEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleExpiringEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleReleasedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleReleasedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleReleasedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleReleasedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleReleasedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleReleasedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1SubscriptionScheduleUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1SubscriptionScheduleUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1SubscriptionScheduleUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TaxRateCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TaxRateCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TaxRateCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TaxRateCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TaxRateCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TaxRateCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TaxRateUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TaxRateUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TaxRateUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TaxRateUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TaxRateUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TaxRateUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TaxSettingsUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TaxSettingsUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TaxSettingsUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TaxSettingsUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TaxSettingsUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TaxSettingsUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TerminalReaderActionFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TerminalReaderActionFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TerminalReaderActionFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TerminalReaderActionFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TerminalReaderActionFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TerminalReaderActionFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TerminalReaderActionSucceededEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TerminalReaderActionSucceededEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TerminalReaderActionSucceededEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TerminalReaderActionSucceededEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TerminalReaderActionSucceededEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TerminalReaderActionSucceededEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TerminalReaderActionUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TerminalReaderActionUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TerminalReaderActionUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TerminalReaderActionUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TerminalReaderActionUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TerminalReaderActionUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockAdvancingEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockAdvancingEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockAdvancingEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockAdvancingEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockAdvancingEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockAdvancingEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockInternalFailureEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockInternalFailureEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockInternalFailureEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockInternalFailureEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockInternalFailureEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockInternalFailureEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockReadyEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockReadyEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockReadyEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TestHelpersTestClockReadyEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TestHelpersTestClockReadyEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TestHelpersTestClockReadyEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupCanceledEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupCanceledEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupCanceledEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupCanceledEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupCanceledEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupCanceledEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupReversedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupReversedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupReversedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupReversedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupReversedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupReversedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupSucceededEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupSucceededEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupSucceededEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TopupSucceededEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TopupSucceededEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TopupSucceededEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TransferCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TransferCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TransferCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TransferCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TransferCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TransferCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TransferReversedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TransferReversedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TransferReversedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TransferReversedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TransferReversedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TransferReversedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TransferUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TransferUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TransferUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V1TransferUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V1TransferUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V1TransferUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CommerceProductCatalogImportsFailedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CommerceProductCatalogImportsFailedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CommerceProductCatalogImportsFailedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CommerceProductCatalogImportsFailedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CommerceProductCatalogImportsFailedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CommerceProductCatalogImportsFailedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CommerceProductCatalogImportsProcessingEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CommerceProductCatalogImportsProcessingEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CommerceProductCatalogImportsProcessingEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CommerceProductCatalogImportsProcessingEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CommerceProductCatalogImportsProcessingEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CommerceProductCatalogImportsProcessingEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CommerceProductCatalogImportsSucceededEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CommerceProductCatalogImportsSucceededEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CommerceProductCatalogImportsSucceededEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CommerceProductCatalogImportsSucceededEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CommerceProductCatalogImportsSucceededEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CommerceProductCatalogImportsSucceededEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CommerceProductCatalogImportsSucceededWithErrorsEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CommerceProductCatalogImportsSucceededWithErrorsEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CommerceProductCatalogImportsSucceededWithErrorsEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CommerceProductCatalogImportsSucceededWithErrorsEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CommerceProductCatalogImportsSucceededWithErrorsEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CommerceProductCatalogImportsSucceededWithErrorsEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountClosedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountClosedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountClosedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountClosedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountClosedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountClosedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationCustomerCapabilityStatusUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationCustomerUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationCustomerUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationCustomerUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationCustomerUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationCustomerUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationCustomerUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationMerchantCapabilityStatusUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationMerchantUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationMerchantUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationMerchantUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationMerchantUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationMerchantUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationMerchantUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationRecipientCapabilityStatusUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationRecipientUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationRecipientUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationRecipientUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingConfigurationRecipientUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingConfigurationRecipientUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingConfigurationRecipientUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingDefaultsUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingDefaultsUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingDefaultsUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingDefaultsUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingDefaultsUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingDefaultsUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingFutureRequirementsUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingFutureRequirementsUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingFutureRequirementsUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingFutureRequirementsUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingFutureRequirementsUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingFutureRequirementsUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingIdentityUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingIdentityUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingIdentityUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingIdentityUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingIdentityUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingIdentityUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingRequirementsUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingRequirementsUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingRequirementsUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountIncludingRequirementsUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountIncludingRequirementsUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountIncludingRequirementsUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountLinkReturnedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountLinkReturnedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountLinkReturnedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountLinkReturnedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountLinkReturnedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountLinkReturnedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountPersonCreatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonCreatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountPersonCreatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountPersonCreatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonCreatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountPersonCreatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountPersonDeletedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonDeletedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountPersonDeletedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountPersonDeletedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonDeletedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountPersonDeletedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountPersonUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountPersonUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountPersonUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountPersonUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountPersonUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountUpdatedEvent' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountUpdatedEvent',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountUpdatedEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreAccountUpdatedEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreAccountUpdatedEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreAccountUpdatedEventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Events\\V2CoreEventDestinationPingEvent' => 
   array (
     'type' => 'class',
@@ -11004,6 +16372,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Events',
     'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreEventDestinationPingEvent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Events\\V2CoreEventDestinationPingEventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'V2CoreEventDestinationPingEventNotification',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Events',
+    'extends' => 'AmeliaVendor\\Stripe\\Events\\V2CoreEventDestinationPingEventNotification',
     'implements' => 
     array (
     ),
@@ -11321,6 +16700,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\FinancialConnections\\Authorization' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Authorization',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\FinancialConnections',
+    'extends' => 'AmeliaVendor\\Stripe\\FinancialConnections\\Authorization',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\FinancialConnections\\Session' => 
   array (
     'type' => 'class',
@@ -11609,6 +16999,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\PaymentAttemptRecord' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PaymentAttemptRecord',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\PaymentAttemptRecord',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\PaymentIntent' => 
   array (
     'type' => 'class',
@@ -11616,6 +17017,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe',
     'extends' => 'AmeliaVendor\\Stripe\\PaymentIntent',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\PaymentIntentAmountDetailsLineItem' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PaymentIntentAmountDetailsLineItem',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\PaymentIntentAmountDetailsLineItem',
     'implements' => 
     array (
     ),
@@ -11660,6 +17072,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe',
     'extends' => 'AmeliaVendor\\Stripe\\PaymentMethodDomain',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\PaymentRecord' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PaymentRecord',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\PaymentRecord',
     'implements' => 
     array (
     ),
@@ -11719,6 +17142,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\ProductCatalog\\TrialOffer' => 
+  array (
+    'type' => 'class',
+    'classname' => 'TrialOffer',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\ProductCatalog',
+    'extends' => 'AmeliaVendor\\Stripe\\ProductCatalog\\TrialOffer',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\ProductFeature' => 
   array (
     'type' => 'class',
@@ -11763,6 +17197,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Radar\\PaymentEvaluation' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PaymentEvaluation',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Radar',
+    'extends' => 'AmeliaVendor\\Stripe\\Radar\\PaymentEvaluation',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Radar\\ValueList' => 
   array (
     'type' => 'class',
@@ -11781,6 +17226,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Radar',
     'extends' => 'AmeliaVendor\\Stripe\\Radar\\ValueListItem',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\ReasonRequest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ReasonRequest',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\ReasonRequest',
     'implements' => 
     array (
     ),
@@ -11829,6 +17285,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\RelatedSingletonObject' => 
+  array (
+    'type' => 'class',
+    'classname' => 'RelatedSingletonObject',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\RelatedSingletonObject',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Reporting\\ReportRun' => 
   array (
     'type' => 'class',
@@ -11858,6 +17325,39 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe',
     'extends' => 'AmeliaVendor\\Stripe\\RequestTelemetry',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Reserve\\Hold' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Hold',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Reserve',
+    'extends' => 'AmeliaVendor\\Stripe\\Reserve\\Hold',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Reserve\\Plan' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Plan',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Reserve',
+    'extends' => 'AmeliaVendor\\Stripe\\Reserve\\Plan',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Reserve\\Release' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Release',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Reserve',
+    'extends' => 'AmeliaVendor\\Stripe\\Reserve\\Release',
     'implements' => 
     array (
     ),
@@ -11985,6 +17485,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Service\\Apps\\InstallService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'InstallService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\Apps',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\Apps\\InstallService',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Service\\Apps\\SecretService' => 
   array (
     'type' => 'class',
@@ -12003,6 +17514,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Service',
     'extends' => 'AmeliaVendor\\Stripe\\Service\\BalanceService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\BalanceSettingsService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'BalanceSettingsService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\BalanceSettingsService',
     'implements' => 
     array (
     ),
@@ -12069,6 +17591,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Service\\Billing',
     'extends' => 'AmeliaVendor\\Stripe\\Service\\Billing\\CreditGrantService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\Billing\\FeedbackOptionService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'FeedbackOptionService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\Billing',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\Billing\\FeedbackOptionService',
     'implements' => 
     array (
     ),
@@ -12656,6 +18189,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Service\\PaymentAttemptRecordService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PaymentAttemptRecordService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\PaymentAttemptRecordService',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Service\\PaymentIntentService' => 
   array (
     'type' => 'class',
@@ -12711,6 +18255,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Service\\PaymentRecordService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PaymentRecordService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\PaymentRecordService',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Service\\PayoutService' => 
   array (
     'type' => 'class',
@@ -12740,6 +18295,28 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Service',
     'extends' => 'AmeliaVendor\\Stripe\\Service\\PriceService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\ProductCatalog\\ProductCatalogServiceFactory' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ProductCatalogServiceFactory',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\ProductCatalog',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\ProductCatalog\\ProductCatalogServiceFactory',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\ProductCatalog\\TrialOfferService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'TrialOfferService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\ProductCatalog',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\ProductCatalog\\TrialOfferService',
     'implements' => 
     array (
     ),
@@ -12784,6 +18361,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Service\\Radar',
     'extends' => 'AmeliaVendor\\Stripe\\Service\\Radar\\EarlyFraudWarningService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\Radar\\PaymentEvaluationService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PaymentEvaluationService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\Radar',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\Radar\\PaymentEvaluationService',
     'implements' => 
     array (
     ),
@@ -12975,6 +18563,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Service\\Tax\\AssociationService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AssociationService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\Tax',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\Tax\\AssociationService',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Service\\Tax\\CalculationService' => 
   array (
     'type' => 'class',
@@ -12982,6 +18581,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Service\\Tax',
     'extends' => 'AmeliaVendor\\Stripe\\Service\\Tax\\CalculationService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\Tax\\LocationService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'LocationService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\Tax',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\Tax\\LocationService',
     'implements' => 
     array (
     ),
@@ -13092,6 +18702,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Service\\Terminal',
     'extends' => 'AmeliaVendor\\Stripe\\Service\\Terminal\\LocationService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\Terminal\\OnboardingLinkService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'OnboardingLinkService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\Terminal',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\Terminal\\OnboardingLinkService',
     'implements' => 
     array (
     ),
@@ -13316,6 +18937,28 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Service\\ThreeDSecure\\AuthenticationService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AuthenticationService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\ThreeDSecure',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\ThreeDSecure\\AuthenticationService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\ThreeDSecure\\ThreeDSecureServiceFactory' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ThreeDSecureServiceFactory',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\ThreeDSecure',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\ThreeDSecure\\ThreeDSecureServiceFactory',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Service\\TokenService' => 
   array (
     'type' => 'class',
@@ -13525,6 +19168,94 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Service\\V2\\Commerce\\CommerceServiceFactory' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CommerceServiceFactory',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\V2\\Commerce',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\V2\\Commerce\\CommerceServiceFactory',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\V2\\Commerce\\ProductCatalog\\ImportService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ImportService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\V2\\Commerce\\ProductCatalog',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\V2\\Commerce\\ProductCatalog\\ImportService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\V2\\Commerce\\ProductCatalog\\ProductCatalogServiceFactory' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ProductCatalogServiceFactory',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\V2\\Commerce\\ProductCatalog',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\V2\\Commerce\\ProductCatalog\\ProductCatalogServiceFactory',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\V2\\Core\\AccountLinkService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AccountLinkService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\V2\\Core\\AccountLinkService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\V2\\Core\\AccountService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AccountService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\V2\\Core\\AccountService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\V2\\Core\\AccountTokenService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AccountTokenService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\V2\\Core\\AccountTokenService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\V2\\Core\\Accounts\\PersonService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PersonService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\V2\\Core\\Accounts',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\V2\\Core\\Accounts\\PersonService',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Service\\V2\\Core\\Accounts\\PersonTokenService' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PersonTokenService',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Service\\V2\\Core\\Accounts',
+    'extends' => 'AmeliaVendor\\Stripe\\Service\\V2\\Core\\Accounts\\PersonTokenService',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Service\\V2\\Core\\CoreServiceFactory' => 
   array (
     'type' => 'class',
@@ -13690,6 +19421,39 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\StripeContext' => 
+  array (
+    'type' => 'class',
+    'classname' => 'StripeContext',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\StripeContext',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\StripeEventNotificationHandler' => 
+  array (
+    'type' => 'class',
+    'classname' => 'StripeEventNotificationHandler',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\StripeEventNotificationHandler',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\StripeEventNotificationHandlerWithoutVerification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'StripeEventNotificationHandlerWithoutVerification',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\StripeEventNotificationHandlerWithoutVerification',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\StripeObject' => 
   array (
     'type' => 'class',
@@ -13737,6 +19501,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Tax\\Association' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Association',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Tax',
+    'extends' => 'AmeliaVendor\\Stripe\\Tax\\Association',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Tax\\Calculation' => 
   array (
     'type' => 'class',
@@ -13755,6 +19530,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Tax',
     'extends' => 'AmeliaVendor\\Stripe\\Tax\\CalculationLineItem',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Tax\\Location' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Location',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Tax',
+    'extends' => 'AmeliaVendor\\Stripe\\Tax\\Location',
     'implements' => 
     array (
     ),
@@ -13847,6 +19633,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\TelemetryId' => 
+  array (
+    'type' => 'class',
+    'classname' => 'TelemetryId',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\TelemetryId',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Terminal\\Configuration' => 
   array (
     'type' => 'class',
@@ -13880,6 +19677,17 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\Terminal\\OnboardingLink' => 
+  array (
+    'type' => 'class',
+    'classname' => 'OnboardingLink',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Terminal',
+    'extends' => 'AmeliaVendor\\Stripe\\Terminal\\OnboardingLink',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Terminal\\Reader' => 
   array (
     'type' => 'class',
@@ -13902,13 +19710,13 @@ namespace AmeliaVendor {
     array (
     ),
   ),
-  'Stripe\\ThinEvent' => 
+  'Stripe\\ThreeDSecure\\Authentication' => 
   array (
     'type' => 'class',
-    'classname' => 'ThinEvent',
+    'classname' => 'Authentication',
     'isabstract' => false,
-    'namespace' => 'Stripe',
-    'extends' => 'AmeliaVendor\\Stripe\\ThinEvent',
+    'namespace' => 'Stripe\\ThreeDSecure',
+    'extends' => 'AmeliaVendor\\Stripe\\ThreeDSecure\\Authentication',
     'implements' => 
     array (
     ),
@@ -14078,6 +19886,28 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Stripe\\UnhandledNotificationDetails' => 
+  array (
+    'type' => 'class',
+    'classname' => 'UnhandledNotificationDetails',
+    'isabstract' => false,
+    'namespace' => 'Stripe',
+    'extends' => 'AmeliaVendor\\Stripe\\UnhandledNotificationDetails',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Util\\AgentPluginHint' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AgentPluginHint',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Util',
+    'extends' => 'AmeliaVendor\\Stripe\\Util\\AgentPluginHint',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Util\\ApiVersion' => 
   array (
     'type' => 'class',
@@ -14115,6 +19945,17 @@ namespace AmeliaVendor {
       0 => 'Stripe\\Util\\LoggerInterface',
     ),
   ),
+  'Stripe\\Util\\EventNotificationTypes' => 
+  array (
+    'type' => 'class',
+    'classname' => 'EventNotificationTypes',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Util',
+    'extends' => 'AmeliaVendor\\Stripe\\Util\\EventNotificationTypes',
+    'implements' => 
+    array (
+    ),
+  ),
   'Stripe\\Util\\EventTypes' => 
   array (
     'type' => 'class',
@@ -14122,6 +19963,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Stripe\\Util',
     'extends' => 'AmeliaVendor\\Stripe\\Util\\EventTypes',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\Util\\Int64' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Int64',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\Util',
+    'extends' => 'AmeliaVendor\\Stripe\\Util\\Int64',
     'implements' => 
     array (
     ),
@@ -14228,24 +20080,112 @@ namespace AmeliaVendor {
       1 => 'IteratorAggregate',
     ),
   ),
-  'Stripe\\V2\\Event' => 
+  'Stripe\\V2\\Commerce\\ProductCatalogImport' => 
   array (
     'type' => 'class',
-    'classname' => 'Event',
+    'classname' => 'ProductCatalogImport',
     'isabstract' => false,
-    'namespace' => 'Stripe\\V2',
-    'extends' => 'AmeliaVendor\\Stripe\\V2\\Event',
+    'namespace' => 'Stripe\\V2\\Commerce',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Commerce\\ProductCatalogImport',
     'implements' => 
     array (
     ),
   ),
-  'Stripe\\V2\\EventDestination' => 
+  'Stripe\\V2\\Core\\Account' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Account',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Core\\Account',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\V2\\Core\\AccountLink' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AccountLink',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Core\\AccountLink',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\V2\\Core\\AccountPerson' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AccountPerson',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Core\\AccountPerson',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\V2\\Core\\AccountPersonToken' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AccountPersonToken',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Core\\AccountPersonToken',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\V2\\Core\\AccountToken' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AccountToken',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Core\\AccountToken',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\V2\\Core\\Event' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Event',
+    'isabstract' => false,
+    'namespace' => 'Stripe\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Core\\Event',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\V2\\Core\\EventDestination' => 
   array (
     'type' => 'class',
     'classname' => 'EventDestination',
     'isabstract' => false,
+    'namespace' => 'Stripe\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Core\\EventDestination',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\V2\\Core\\EventNotification' => 
+  array (
+    'type' => 'class',
+    'classname' => 'EventNotification',
+    'isabstract' => true,
+    'namespace' => 'Stripe\\V2\\Core',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\Core\\EventNotification',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Stripe\\V2\\DeletedObject' => 
+  array (
+    'type' => 'class',
+    'classname' => 'DeletedObject',
+    'isabstract' => false,
     'namespace' => 'Stripe\\V2',
-    'extends' => 'AmeliaVendor\\Stripe\\V2\\EventDestination',
+    'extends' => 'AmeliaVendor\\Stripe\\V2\\DeletedObject',
     'implements' => 
     array (
     ),

@@ -62,21 +62,6 @@ const { nextStep, footerButtonReset, footerButtonClicked } = inject('changingSte
   },
 })
 
-defineExpose({
-  continueWithBooking,
-})
-
-watchEffect(() => {
-  if (footerButtonClicked.value && !props.instantBooking) {
-    if (!store.getters['booking/getCouponValidated']) {
-      footerButtonReset()
-      emits('payment-error', amLabels.coupon_mandatory)
-    } else {
-      continueWithBooking()
-    }
-  }
-})
-
 /*************
  * Recaptcha *
  ************/
@@ -130,8 +115,6 @@ function onSiteBooking(bookingData) {
       })
     },
     (error) => {
-      console.log(error)
-
       useCreateBookingError(store, error.response.data, () => {
         if (
           settings.general.googleRecaptcha.enabled &&
@@ -168,6 +151,21 @@ function continueWithBooking() {
     onSiteBooking(bookingData)
   }
 }
+
+defineExpose({
+  continueWithBooking,
+})
+
+watchEffect(() => {
+  if (footerButtonClicked.value && !props.instantBooking) {
+    if (!store.getters['booking/getCouponValidated']) {
+      footerButtonReset()
+      emits('payment-error', amLabels.coupon_mandatory)
+    } else {
+      continueWithBooking()
+    }
+  }
+})
 </script>
 
 <script>

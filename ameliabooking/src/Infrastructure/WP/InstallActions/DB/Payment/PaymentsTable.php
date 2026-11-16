@@ -35,7 +35,7 @@ class PaymentsTable extends AbstractDatabaseTable
                    `amount` DOUBLE NOT NULL default 0,
                    `dateTime` datetime NULL,
                    `status` ENUM('paid', 'pending', 'partiallyPaid', 'refunded') NOT NULL,
-                   `gateway` ENUM('onSite', 'payPal', 'stripe', 'wc', 'mollie', 'razorpay', 'square', 'barion') NOT NULL,
+                   `gateway` ENUM('onSite', 'payPal', 'stripe', 'wc', 'mollie', 'razorpay', 'square', 'squarePos', 'barion') NOT NULL,
                    `gatewayTitle` varchar(255) NULL,
                    `data` text NULL,
                    `packageCustomerId` int(11) NULL,
@@ -49,7 +49,8 @@ class PaymentsTable extends AbstractDatabaseTable
                    `transactionId` varchar(255) NULL,
                    `transfers` text NULL,
                    `invoiceNumber` int(11) NULL,
-                    PRIMARY KEY (`id`)
+                    PRIMARY KEY (`id`),
+                    KEY `customerBookingId` (`customerBookingId`)
                 ) {$charsetCollate};";
     }
 

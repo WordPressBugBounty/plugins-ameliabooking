@@ -314,7 +314,9 @@ class BookingAddedEventHandler
         $icsFiles = [];
 
         foreach ($recurringData as $recurringReservation) {
-            $recurringBookingIds[] = $recurringReservation[Entities::BOOKING]['id'];
+            if ((int)$recurringReservation[Entities::BOOKING]['customerId'] === (int)$booking['customerId']) {
+                $recurringBookingIds[] = $recurringReservation[Entities::BOOKING]['id'];
+            }
         }
 
         $bookingKey = null;
@@ -507,10 +509,7 @@ class BookingAddedEventHandler
         }
 
         foreach ($recurringData as $key => $recurringReservationData) {
-            if (
-                $recurringReservationData['appointmentStatusChanged'] === true &&
-                !$commandResult->getData()['isCart']
-            ) {
+            if ($recurringReservationData['appointmentStatusChanged'] === true) {
                 foreach ($recurringReservationData[$type]['bookings'] as $bookingKey => $recurringReservationBooking) {
                     if ($recurringReservationBooking['customerId'] === $booking['customerId']) {
                         $recurringData[$key][$type]['bookings'][$bookingKey]['skipNotification'] = true;
@@ -545,19 +544,28 @@ class BookingAddedEventHandler
                     }
                 }
 
+                $notifyProvider =
+                    $recurringReservationData[$type]['providerId'] !== $reservation['providerId'] &&
+                    !$commandResult->getData()['isCart'] &&
+                    !$commandResult->getData()['packageId'];
+
                 $emailNotificationService->sendAppointmentStatusNotifications(
                     $recurringData[$key][$type],
                     true,
                     true,
                     false,
-                    !empty($invoice)
+                    !empty($invoice),
+                    $notifyProvider
                 );
 
                 if ($settingsService->getSetting('notifications', 'smsSignedIn') === true) {
                     $smsNotificationService->sendAppointmentStatusNotifications(
                         $recurringData[$key][$type],
                         true,
-                        true
+                        true,
+                        false,
+                        false,
+                        $notifyProvider
                     );
                 }
 
@@ -565,7 +573,10 @@ class BookingAddedEventHandler
                     $whatsAppNotificationService->sendAppointmentStatusNotifications(
                         $recurringData[$key][$type],
                         true,
-                        true
+                        true,
+                        false,
+                        false,
+                        $notifyProvider
                     );
                 }
 

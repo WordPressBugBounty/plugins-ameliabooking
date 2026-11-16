@@ -37,7 +37,6 @@ class PermissionsService
      * @param Container                   $container
      * @param PermissionsCheckerInterface $permissionsChecker
      *
-     * @throws \Slim\Exception\ContainerValueNotFoundException
      * @throws \InvalidArgumentException
      */
     public function __construct(Container $container, PermissionsCheckerInterface $permissionsChecker)
@@ -49,6 +48,16 @@ class PermissionsService
         // Assign current user reference
         $this->currentUser        = $container->get('logged.in.user');
         $this->permissionsChecker = $permissionsChecker;
+    }
+
+    /**
+     * Currently logged in WordPress user, as resolved when this service was built
+     *
+     * @return AbstractUser|null
+     */
+    public function getCurrentUser(): ?AbstractUser
+    {
+        return $this->currentUser;
     }
 
     /**

@@ -23,8 +23,6 @@ use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use Exception;
-use Interop\Container\Exception\ContainerException;
-use Slim\Exception\ContainerValueNotFoundException;
 
 /**
  * Class BookingRejectedEventHandler
@@ -46,9 +44,7 @@ class BookingRejectedEventHandler
      *
      * @throws NotFoundException
      * @throws InvalidArgumentException
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
-     * @throws ContainerException
      * @throws Exception
      */
     public static function handle($commandResult, $container): void
@@ -93,9 +89,12 @@ class BookingRejectedEventHandler
 
         $booking = $commandResult->getData()[Entities::BOOKING];
 
-        $payments = $appointment['bookings'][0]['payments'];
-        if ($payments && count($payments)) {
-            $booking['payments'] = $payments;
+        foreach ($appointment['bookings'] as $appointmentBooking) {
+            if ($appointmentBooking['id'] === $booking['id'] && !empty($appointmentBooking['payments'])) {
+                $booking['payments'] = $appointmentBooking['payments'];
+
+                break;
+            }
         }
 
         $emailNotificationService->sendCustomerBookingNotification($appointment, $booking);

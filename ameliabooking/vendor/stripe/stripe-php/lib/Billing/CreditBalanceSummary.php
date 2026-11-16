@@ -10,7 +10,8 @@ namespace AmeliaVendor\Stripe\Billing;
  * @property string $object String representing the object's type. Objects of the same type share the same value.
  * @property ((object{available_balance: (object{monetary: null|(object{currency: string, value: int}&\AmeliaVendor\Stripe\StripeObject), type: string}&\AmeliaVendor\Stripe\StripeObject), ledger_balance: (object{monetary: null|(object{currency: string, value: int}&\AmeliaVendor\Stripe\StripeObject), type: string}&\AmeliaVendor\Stripe\StripeObject)}&\AmeliaVendor\Stripe\StripeObject))[] $balances The billing credit balances. One entry per credit grant currency. If a customer only has credit grants in a single currency, then this will have a single balance entry.
  * @property string|\AmeliaVendor\Stripe\Customer $customer The customer the balance is for.
- * @property bool $livemode Has the value <code>true</code> if the object exists in live mode or the value <code>false</code> if the object exists in test mode.
+ * @property null|string $customer_account The account the balance is for.
+ * @property bool $livemode If the object exists in live mode, the value is <code>true</code>. If the object exists in test mode, the value is <code>false</code>.
  */
 class CreditBalanceSummary extends \AmeliaVendor\Stripe\SingletonApiResource
 {

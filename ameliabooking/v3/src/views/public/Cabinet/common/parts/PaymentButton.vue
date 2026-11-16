@@ -14,24 +14,23 @@
         ref="menuTriggerRef"
         :size="props.btnSize"
         :type="props.type"
-        :suffix="paymentMethods.length > 1 && usePayable(store, props.reservation) ? arrowDown : ''"
+        :suffix="paymentMethods.length > 1 && usePayable(props.reservation) ? arrowDown : ''"
         :class="[
           {
-            'am-button-single':
-              paymentMethods.length === 1 || !usePayable(store, props.reservation),
+            'am-button-single': paymentMethods.length === 1 || !usePayable(props.reservation),
           },
           props.class,
         ]"
         :loading="!!paymentButtonLoader"
         :loading-icon="'loading'"
-        :disabled="!usePayable(store, props.reservation)"
-        :aria-label="usePayable(store, props.reservation) ? amLabels.pay_now_btn : amLabels.paid"
+        :disabled="!usePayable(props.reservation)"
+        :aria-label="usePayable(props.reservation) ? amLabels.pay_now_btn : amLabels.paid"
         aria-haspopup="menu"
         :aria-expanded="payPopVisible ? 'true' : 'false'"
         @click="paymentLinkActivated"
         @keydown="onMenuTriggerKeydown"
       >
-        {{ usePayable(store, props.reservation) ? amLabels.pay_now_btn : amLabels.paid }}
+        {{ usePayable(props.reservation) ? amLabels.pay_now_btn : amLabels.paid }}
       </AmButton>
     </template>
     <div v-click-outside="closePayPopup" class="am-cc__edit" role="menu" @keydown="onMenuKeydown">
@@ -56,7 +55,7 @@
 
 <script setup>
 // * Import from Vue
-import { ref, computed, inject, nextTick } from 'vue'
+import { ref, computed, inject, nextTick, h } from 'vue'
 
 // * Import from Vuex
 import { useStore } from 'vuex'
@@ -113,8 +112,7 @@ let paymentButtonLoader = computed(() => {
 })
 
 let arrowDown = {
-  components: { IconComponent },
-  template: `<IconComponent icon="arrow-down"></IconComponent>`,
+  render: () => h(IconComponent, { icon: 'arrow-down' }),
 }
 
 let payPopVisible = ref(false)

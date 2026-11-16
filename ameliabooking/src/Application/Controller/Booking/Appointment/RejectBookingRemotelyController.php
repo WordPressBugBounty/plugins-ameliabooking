@@ -3,7 +3,6 @@
 namespace AmeliaBooking\Application\Controller\Booking\Appointment;
 
 use AmeliaBooking\Application\Commands\Booking\Appointment\RejectBookingRemotelyCommand;
-use AmeliaBooking\Application\Commands\Booking\Appointment\UpdateBookingStatusCommand;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Controller\Controller;
 use AmeliaBooking\Domain\Events\DomainEventBus;
@@ -52,8 +51,10 @@ class RejectBookingRemotelyController extends Controller
      *
      * @return void
      */
-    protected function emitSuccessEvent(DomainEventBus $eventBus, CommandResult $result)
+    protected function emitSuccessEvent(DomainEventBus $eventBus, CommandResult $result): void
     {
-        $eventBus->emit('BookingRejected', $result);
+        if ($result->getData()) {
+            $eventBus->emit('BookingRejected', $result);
+        }
     }
 }

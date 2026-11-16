@@ -22,6 +22,8 @@ class Entities
     public const TAXES         = 'taxes';
     public const COUPON        = 'coupon';
     public const COUPONS       = 'coupons';
+    public const REVIEW        = 'review';
+    public const REVIEWS       = 'reviews';
     public const CUSTOM_FIELD  = 'custom_field';
     public const CUSTOM_FIELDS = 'custom_fields';
     public const CUSTOMER      = 'customer';

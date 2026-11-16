@@ -40,7 +40,7 @@
         {{ amLabels.price }}
       </div>
       <div class="am-capai-pay__row-value" :class="{ 'am-pl-34': props.pageWidth > 480 }">
-        {{ useFormattedPrice(paymentData.price) }}
+        {{ useFormattedPrice(paymentData.bookable) }}
       </div>
     </div>
 
@@ -87,7 +87,7 @@
       <div class="am-capai-pay__row-value" :class="{ 'am-pl-34': props.pageWidth > 480 }">
         {{
           useFormattedPrice(
-            paymentData.paid - (paymentData.price - paymentData.discount + paymentData.tax),
+            paymentData.paid - (paymentData.total - paymentData.discount + paymentData.tax),
           )
         }}
       </div>
@@ -98,7 +98,7 @@
         {{ amLabels.total }}
       </div>
       <div class="am-capai-pay__row-value" :class="{ 'am-pl-34': props.pageWidth > 480 }">
-        {{ useFormattedPrice(paymentData.price - paymentData.discount + paymentData.tax) }}
+        {{ useFormattedPrice(paymentData.total - paymentData.discount + paymentData.tax) }}
       </div>
     </div>
   </div>
@@ -119,7 +119,6 @@ import {
 } from '../../../../../../assets/js/admin/payment'
 import { getFrontedFormattedDate } from '../../../../../../assets/js/common/date'
 import { useFormattedPrice } from '../../../../../../assets/js/common/formatting'
-import { useAttendeeAmount } from '../../../../../../assets/js/common/attendees'
 import { useColorTransparency } from '../../../../../../assets/js/common/colorManipulation'
 
 // * Component Props
@@ -142,12 +141,49 @@ let amLabels = inject('amLabels')
 
 let payments = computed(() => store.getters['attendee/getPayments'])
 
-let paymentData = computed(() =>
-  Object.assign(useAttendeeAmount(store), {
-    deposit: payments.value[0].amount,
-    paid: payments.value.reduce((sum, payment) => sum + payment.amount, 0),
-  }),
-)
+let paymentData = computed(() => {
+  const paymentSummary = store.getters['attendee/getPaymentSummary']
+
+  let amountData = {
+    total: paymentSummary.subtotal,
+    bookable: paymentSummary.bookable,
+    discount: paymentSummary.discount,
+    tax: paymentSummary.tax,
+    wcTax: paymentSummary.wcTax,
+  }
+
+  amountData.deposit =
+    payments.value.length &&
+    (payments.value[0].status === 'paid' || payments.value[0].status === 'partiallyPaid')
+      ? payments.value[0].amount
+      : 0
+
+  amountData.paid = payments.value
+    .filter((p) => p.status === 'paid' || p.status === 'partiallyPaid')
+    .reduce((sum, payment) => sum + payment.amount, 0)
+
+  amountData.refunded = payments.value
+    .filter((p) => p.status === 'refunded')
+    .reduce((sum, payment) => sum + payment.amount, 0)
+
+  amountData.status = payments.value.reduce((sum, payment) => sum + payment.amount, 0)
+
+  if (payments.value.filter((i) => i.status !== 'refunded').length === 0) {
+    amountData.status = 'refunded'
+  } else if (
+    amountData.paid -
+      (amountData.total - amountData.discount + amountData.tax + amountData.wcTax) ===
+    0
+  ) {
+    amountData.status = 'paid'
+  } else if (amountData.paid) {
+    amountData.status = 'partiallyPaid'
+  } else {
+    amountData.status = 'pending'
+  }
+
+  return amountData
+})
 
 // * Colors
 let amColors = inject('amColors')

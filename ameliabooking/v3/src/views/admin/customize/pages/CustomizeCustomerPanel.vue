@@ -656,6 +656,8 @@ export default {
             gap: 0 40px;
 
             &-wrap {
+              width: 100%;
+
               &:after {
                 background-color: var(--am-c-main-text-op10);
               }

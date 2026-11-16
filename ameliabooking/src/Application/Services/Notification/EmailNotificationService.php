@@ -50,9 +50,11 @@ class EmailNotificationService extends AbstractNotificationService
      * @param Notification $notification
      * @param bool         $logNotification
      * @param int|null     $bookingKey
+     * @param null         $allBookings
+     * @param array        $invoice
+     * @param array        $icsFiles
      *
      * @throws \AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      * @throws Exception
      */
@@ -62,8 +64,9 @@ class EmailNotificationService extends AbstractNotificationService
         $logNotification,
         $bookingKey = null,
         $allBookings = null,
-        $invoice = []
-    ) {
+        $invoice = [],
+        $icsFiles = []
+    ): void {
         /** @var NotificationLogRepository $notificationLogRepo */
         $notificationLogRepo = $this->container->get('domain.notificationLog.repository');
 
@@ -159,7 +162,8 @@ class EmailNotificationService extends AbstractNotificationService
             null,
             $allBookings,
             false,
-            $notification->getName()->getValue()
+            $notification->getName()->getValue(),
+            $notificationContent
         );
 
         $sendIcs        = $settingsService->getSetting('ics', 'sendIcsAttachment');
@@ -172,6 +176,10 @@ class EmailNotificationService extends AbstractNotificationService
         if (!empty($data['icsFiles'])) {
             $icsFiles = ($sendIcs && $bookingStatus === BookingStatus::APPROVED || $sendIcsPending && $bookingStatus === BookingStatus::PENDING)
                 ? $data['icsFiles'][($isCustomerPackage || $bookingKey !== null) && !$isBackend ? 'translated' : 'original'] : [];
+        } elseif (!empty($icsFiles)) {
+            $icsFilesKey = ($isCustomerPackage || $bookingKey !== null) && !$isBackend ? 'translated' : 'original';
+
+            $icsFiles = !empty($icsFiles[$icsFilesKey]) ? $icsFiles[$icsFilesKey] : [];
         }
 
         $subject = $placeholderService->applyPlaceholders($notificationSubject, $data);

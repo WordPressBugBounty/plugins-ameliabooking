@@ -202,6 +202,14 @@ function divi5_amelia_add_inline_data()
                 'desktop' => AMELIA_URL . 'public/img/shortcode/ecf-preview.svg',
                 'mobile'  => AMELIA_URL . 'public/img/shortcode/ecf-mobile-preview.svg',
             ]); ?>;
+            window.ameliaEmployeePanelPreview = <?php echo wp_json_encode([
+                'desktop' => AMELIA_URL . 'public/img/shortcode/ep-preview.svg',
+                'mobile'  => AMELIA_URL . 'public/img/shortcode/ep-mobile-preview.svg',
+            ]); ?>;
+            window.ameliaCustomerPanelPreview = <?php echo wp_json_encode([
+                'desktop' => AMELIA_URL . 'public/img/shortcode/cp-preview.svg',
+                'mobile'  => AMELIA_URL . 'public/img/shortcode/cp-mobile-preview.svg',
+            ]); ?>;
         </script>
         <?php
     }

@@ -31,7 +31,7 @@ class GetProvidersCommandHandler extends CommandHandler
      * @throws AccessDeniedException
      * @throws InvalidArgumentException
      */
-    public function handle(GetProvidersCommand $command)
+    public function handle(GetProvidersCommand $command): CommandResult
     {
         if (!$command->getPermissionService()->currentUserCanRead(Entities::EMPLOYEES)) {
             throw new AccessDeniedException('You are not allowed to read employees.');
@@ -58,6 +58,10 @@ class GetProvidersCommandHandler extends CommandHandler
             !$command->getPermissionService()->currentUserCanReadOthers(Entities::EMPLOYEES) &&
             $currentUser->getType() === Entities::PROVIDER
         ) {
+            if (!$currentUser->getId()) {
+                throw new AccessDeniedException('You are not allowed to read employees.');
+            }
+
             $params['providers'][] = $currentUser->getId()->getValue();
         }
 

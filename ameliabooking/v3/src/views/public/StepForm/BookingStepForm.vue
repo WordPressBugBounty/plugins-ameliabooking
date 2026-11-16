@@ -368,6 +368,7 @@ const { statusMessage, alertMessage, announceStatus } = provideLiveAnnouncer()
 
 // * Shortcode data
 const shortcodeData = inject('shortcodeData')
+const ameliaMountElement = inject('ameliaMountElement', null)
 
 // * Plugin Licence
 let licence = inject('licence')
@@ -392,9 +393,9 @@ function resize() {
 onMounted(() => {
   store.commit('shortcodeParams/setForm', 'stepForm')
 
-  document
-    .getElementById('amelia-v2-booking-' + shortcodeData.value.counter)
-    .classList.add('amelia-v2-booking-' + shortcodeData.value.counter + '-loaded')
+  if (ameliaMountElement) {
+    ameliaMountElement.classList.add('amelia-v2-booking-' + shortcodeData.value.counter + '-loaded')
+  }
 
   useAction(store, {}, 'ViewContent', 'appointment', null, null)
 

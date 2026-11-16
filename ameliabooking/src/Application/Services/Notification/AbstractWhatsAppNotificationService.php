@@ -22,16 +22,25 @@ use Slim\Exception\ContainerValueNotFoundException;
 abstract class AbstractWhatsAppNotificationService extends AbstractNotificationService
 {
     /**
-     * @param array $appointmentArray
+     * @param array        $appointmentArray
      * @param Notification $notification
-     * @param bool $logNotification
-     * @param null $bookingKey
+     * @param bool         $logNotification
+     * @param null         $bookingKey
+     * @param null         $allBookings
+     * @param array        $invoice
+     * @param array        $icsFiles
      *
-     * @return mixed
+     * @return void
      */
-    public function sendNotification($appointmentArray, $notification, $logNotification, $bookingKey = null, $allBookings = null, $invoice = [])
-    {
-        return null;
+    public function sendNotification(
+        $appointmentArray,
+        $notification,
+        $logNotification,
+        $bookingKey = null,
+        $allBookings = null,
+        $invoice = [],
+        $icsFiles = []
+    ): void {
     }
 
     /**

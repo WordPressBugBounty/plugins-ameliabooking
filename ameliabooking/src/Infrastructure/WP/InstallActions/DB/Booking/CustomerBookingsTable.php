@@ -47,7 +47,8 @@ class CustomerBookingsTable extends AbstractDatabaseTable
                     `actionsCompleted` TINYINT(1) NULL,
                     `qrCodes` TEXT NULL,
                     `ivyEntryId` INT(11) DEFAULT NULL,
-                    PRIMARY KEY (`id`)
+                    PRIMARY KEY (`id`),
+                    KEY `appointmentId` (`appointmentId`)
                 ) {$charsetCollate};";
     }
 

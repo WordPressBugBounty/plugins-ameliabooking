@@ -14,7 +14,7 @@ class OutboundPaymentService extends \AmeliaVendor\Stripe\Service\AbstractServic
     /**
      * Returns a list of OutboundPayments sent from the specified FinancialAccount.
      *
-     * @param null|array{created?: array|int, customer?: string, ending_before?: string, expand?: string[], financial_account: string, limit?: int, starting_after?: string, status?: string} $params
+     * @param null|array{created?: array{gt?: int, gte?: int, lt?: int, lte?: int}|int, customer?: string, ending_before?: string, expand?: string[], financial_account: string, limit?: int, starting_after?: string, status?: string} $params
      * @param null|RequestOptionsArray|\AmeliaVendor\Stripe\Util\RequestOptions $opts
      *
      * @return \AmeliaVendor\Stripe\Collection<\AmeliaVendor\Stripe\Treasury\OutboundPayment>

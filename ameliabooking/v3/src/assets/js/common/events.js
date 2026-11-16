@@ -77,7 +77,7 @@ function useFrontEvent(store, event) {
       time: event.bookingCloses ? event.bookingCloses.split(' ')[1].substring(0, 5) : null,
     },
     bookingClosesRec: event.bookingClosesRec === 'same',
-    recurringEnabled: event.recurring && event.recurring.cycle !== null,
+    recurringEnabled: !!(event.recurring && event.recurring.cycle !== null),
     recurring:
       event.recurring !== null
         ? Object.assign({}, event.recurring, {

@@ -116,9 +116,9 @@ class SettingsService
     /**
      * @param $settings
      *
-     * @return mixed
+     * @return bool
      */
-    public function setAllSettings($settings)
+    public function setAllSettings($settings): bool
     {
         return $this->settingsStorage->setAllSettings($settings);
     }

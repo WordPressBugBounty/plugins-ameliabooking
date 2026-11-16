@@ -1,0 +1,40 @@
+<svg width="360" height="562" viewBox="0 0 360 562" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_6043_128900)">
+<rect width="360" height="562" fill="white"/>
+<rect width="360" height="56" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="20" y="21" width="88" height="14" rx="5" fill="#81A5D4" fill-opacity="0.2"/>
+<rect x="308" y="13" width="32" height="30" rx="5" fill="#81A5D4" fill-opacity="0.2"/>
+<rect x="20" y="74" width="180" height="20" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="20" y="106" width="48" height="12" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+<g clip-path="url(#clip1_6043_128900)">
+<rect x="20" y="130" width="96" height="36" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="124" y="130" width="104" height="36" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="236" y="130" width="104" height="36" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+</g>
+<g clip-path="url(#clip2_6043_128900)">
+<circle cx="27" cy="185" r="7" fill="#DCE8F5"/>
+<rect x="44" y="179" width="112" height="12" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+</g>
+<rect x="20" y="204" width="320" height="96" rx="8" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="20" y="312" width="320" height="96" rx="8" fill="#81A5D4" fill-opacity="0.1"/>
+<g clip-path="url(#clip3_6043_128900)">
+<circle cx="27" cy="427" r="7" fill="#DCE8F5"/>
+<rect x="44" y="421" width="132" height="12" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+</g>
+<rect x="20" y="446" width="320" height="96" rx="8" fill="#81A5D4" fill-opacity="0.1"/>
+</g>
+<defs>
+<clipPath id="clip0_6043_128900">
+<rect width="360" height="562" fill="white"/>
+</clipPath>
+<clipPath id="clip1_6043_128900">
+<rect width="320" height="36" fill="white" transform="translate(20 130)"/>
+</clipPath>
+<clipPath id="clip2_6043_128900">
+<rect width="136" height="14" fill="white" transform="translate(20 178)"/>
+</clipPath>
+<clipPath id="clip3_6043_128900">
+<rect width="156" height="14" fill="white" transform="translate(20 420)"/>
+</clipPath>
+</defs>
+</svg>

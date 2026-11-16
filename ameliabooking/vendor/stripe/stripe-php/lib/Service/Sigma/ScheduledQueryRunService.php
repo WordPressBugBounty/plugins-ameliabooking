@@ -27,7 +27,7 @@ class ScheduledQueryRunService extends \AmeliaVendor\Stripe\Service\AbstractServ
     }
 
     /**
-     * Retrieves the details of an scheduled query run.
+     * Retrieves the details of a scheduled query run.
      *
      * @param string $id
      * @param null|array{expand?: string[]} $params

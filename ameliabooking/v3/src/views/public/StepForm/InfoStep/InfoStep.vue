@@ -1,10 +1,9 @@
 <template>
   <div ref="infoFormWrapperRef" class="am-fs__info" :class="props.globalClass">
     <div v-show="!loading">
-      <div
-        v-if="paymentError && (instantBooking || isWaitingListBooking)"
-        class="am-fs__info-error"
-      >
+      <!-- Set by an instant/waiting-list booking made from this step, or by the payment step when
+           its amount lookup failed (e.g. emailError) and it stepped back here -->
+      <div v-if="paymentError" class="am-fs__info-error">
         <AmAlert type="error" :title="paymentError" :show-icon="true" :closable="false"> </AmAlert>
       </div>
 
@@ -247,6 +246,7 @@
 <script setup>
 import FirstNameFormField from './parts/FirstNameFormField.vue'
 import LastNameFormField from './parts/LastNameFormField.vue'
+import BirthdayFormField from './parts/BirthdayFormField.vue'
 import EmailFormField from './parts/EmailFormField.vue'
 import PhoneFormField from './parts/PhoneFormField.vue'
 
@@ -402,6 +402,12 @@ let infoFormData = ref({
       store.commit('booking/setCustomerLastName', val ? val : '')
     },
   }),
+  birthday: computed({
+    get: () => store.getters['booking/getCustomerBirthday'],
+    set: (val) => {
+      store.commit('booking/setCustomerBirthday', val ? moment(val).format('YYYY-MM-DD') : '')
+    },
+  }),
   email: computed({
     get: () => store.getters['booking/getCustomerEmail'],
     set: (val) => {
@@ -427,6 +433,12 @@ let formFields = ref({
   },
   lastName: {
     template: markRaw(LastNameFormField),
+    props: {
+      class: computed(() => (isRtl.value ? 'am-rtl' : '')),
+    },
+  },
+  birthday: {
+    template: markRaw(BirthdayFormField),
     props: {
       class: computed(() => (isRtl.value ? 'am-rtl' : '')),
     },
@@ -535,6 +547,13 @@ let rules = ref({
       required: amCustomize.infoStep.options.phone.required,
       message: amLabels.value.enter_phone_warning,
       trigger: ['blur', 'submit'],
+    },
+  ],
+  birthday: [
+    {
+      required: amCustomize.infoStep.options.birthday?.required || false,
+      message: amLabels.value.enter_date_of_birth_warning,
+      trigger: 'submit',
     },
   ],
 })

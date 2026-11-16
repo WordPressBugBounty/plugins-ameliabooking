@@ -209,10 +209,7 @@
               type="plain"
               size="mini"
               :icon-only="true"
-              :icon="{
-                components: { IconComponent },
-                template: `<IconComponent icon='bucket'/>`,
-              }"
+              :icon="bucketIcon"
               @click="removeTicket(index)"
             />
           </div>
@@ -295,10 +292,7 @@
                 type="plain"
                 size="mini"
                 :icon-only="true"
-                :icon="{
-                  components: { IconComponent },
-                  template: `<IconComponent icon='bucket'/>`,
-                }"
+                :icon="bucketIcon"
                 :aria-label="amLabels.delete"
                 @click="removeTicketsRange(rangeIndex)"
               />
@@ -446,7 +440,7 @@
 
 <script setup>
 // * Import form Vue
-import { computed, ref, inject } from 'vue'
+import { computed, ref, inject, h } from 'vue'
 
 // * Import store
 import { useStore } from 'vuex'
@@ -499,8 +493,11 @@ let localLanguage = inject('localLanguage')
 let licence = inject('licence')
 
 let plusIcon = {
-  components: { IconComponent },
-  template: `<IconComponent icon="plus"/>`,
+  render: () => h(IconComponent, { icon: 'plus' }),
+}
+
+let bucketIcon = {
+  render: () => h(IconComponent, { icon: 'bucket' }),
 }
 
 function isInBookingRange(value) {

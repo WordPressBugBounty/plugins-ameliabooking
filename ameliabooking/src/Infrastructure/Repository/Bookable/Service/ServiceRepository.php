@@ -16,6 +16,7 @@ use AmeliaBooking\Domain\Factory\Bookable\Service\ServiceFactory;
 use AmeliaBooking\Infrastructure\Licence;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
 use AmeliaBooking\Domain\Repository\Bookable\Service\ServiceRepositoryInterface;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Booking\AppointmentsTable;
 
@@ -321,7 +322,7 @@ class ServiceRepository extends AbstractRepository implements ServiceRepositoryI
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getFiltered($criteria, $itemsPerPage = null)
+    public function getFiltered($criteria, $itemsPerPage = null): Collection
     {
         $params = [];
 
@@ -386,7 +387,7 @@ class ServiceRepository extends AbstractRepository implements ServiceRepositoryI
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         s.name LIKE {$param}
@@ -444,10 +445,10 @@ class ServiceRepository extends AbstractRepository implements ServiceRepositoryI
     /**
      * @param array $criteria
      *
-     * @return mixed
+     * @return int
      * @throws QueryExecutionException
      */
-    public function getCount($criteria)
+    public function getCount($criteria): int
     {
         $params = [];
 
@@ -459,7 +460,7 @@ class ServiceRepository extends AbstractRepository implements ServiceRepositoryI
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         s.name LIKE {$param}
@@ -571,7 +572,7 @@ class ServiceRepository extends AbstractRepository implements ServiceRepositoryI
      * @return Collection
      * @throws QueryExecutionException
      */
-    public function getByCriteria($criteria)
+    public function getByCriteria($criteria): Collection
     {
         $params = [];
         $where  = [];
@@ -593,7 +594,7 @@ class ServiceRepository extends AbstractRepository implements ServiceRepositoryI
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         s.name LIKE {$param}

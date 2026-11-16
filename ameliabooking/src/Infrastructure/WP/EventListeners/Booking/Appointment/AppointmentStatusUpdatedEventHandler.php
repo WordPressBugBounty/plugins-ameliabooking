@@ -9,7 +9,6 @@ namespace AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment;
 
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
-use AmeliaBooking\Application\Services\Booking\IcsApplicationService;
 use AmeliaBooking\Application\Services\Integration\ApplicationIntegrationService;
 use AmeliaBooking\Application\Services\Notification\ApplicationNotificationService;
 use AmeliaBooking\Application\Services\WebHook\AbstractWebHookApplicationService;
@@ -84,36 +83,16 @@ class AppointmentStatusUpdatedEventHandler
 
         $bookings = $data['bookingsWithChangedStatus'];
 
-        // If appointment status is approved/pending, attach ICS files to changed bookings before notifications.
-        if ($appointment['status'] === BookingStatus::APPROVED || $appointment['status'] === BookingStatus::PENDING) {
-            /** @var IcsApplicationService $icsService */
-            $icsService = $container->get('application.ics.service');
-
-            foreach ($appointment['bookings'] as $index => $booking) {
-                if ($appointment['bookings'][$index]['isChangedStatus'] === true) {
-                    $icsFiles = $icsService->getIcsData(
-                        Entities::APPOINTMENT,
-                        $booking['id'],
-                        [],
-                        true
-                    );
-
-                    $appointment['bookings'][$index]['icsFiles'] = $icsFiles;
-
-                    if ($reservationObject->getBookings()->keyExists($index)) {
-                        $reservationObject->getBookings()->getItem($index)->setIcsFiles($icsFiles);
-                    }
-                }
-            }
-        }
-
         $applicationNotificationService->sendAppointmentProviderStatusNotifications(
             $reservationObject
         );
 
         $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
             $reservationObject,
-            $reservationObject->getBookings()
+            $reservationObject->getBookings(),
+            [
+                'sendIcs' => true,
+            ]
         );
 
         if ($bookings) {

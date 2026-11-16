@@ -9,6 +9,7 @@
     :fullscreen="props.fullscreen"
     :top="props.top"
     :modal="props.modal"
+    :modal-penetrable="props.modalPenetrable"
     :append-to-body="props.appendToBody"
     :append-to="props.appendTo"
     :lock-scroll="props.lockScroll"
@@ -25,6 +26,10 @@
     :draggable="props.draggable"
     :overflow="props.overflow"
     :z-index="props.zIndex"
+    :trap-focus="props.trapFocus"
+    :header-aria-level="props.headerAriaLevel"
+    :aria-level="props.ariaLevel"
+    :transition="props.transition"
     :header-class="props.headerClass"
     :body-class="props.bodyClass"
     :footer-class="props.footerClass"
@@ -38,8 +43,20 @@
   >
     <template #header="{ titleId, titleClass }">
       <slot name="header" />
-      <span v-if="title" :id="titleId" :class="[titleClass, 'am-dialog__title']">{{ title }}</span>
-      <span v-else :id="titleId" :class="titleClass">
+      <span
+        v-if="title"
+        :id="titleId"
+        :class="[titleClass, 'am-dialog__title']"
+        role="heading"
+        :aria-level="props.headerAriaLevel"
+      >{{ title }}</span>
+      <span
+        v-else
+        :id="titleId"
+        :class="titleClass"
+        role="heading"
+        :aria-level="props.headerAriaLevel"
+      >
         <slot name="title" />
       </span>
     </template>
@@ -88,6 +105,11 @@ const props = defineProps({
   modal: {
     type: Boolean,
     default: true,
+  },
+  modalPenetrable: {
+    // * whether the mask is penetrable
+    type: Boolean,
+    default: false,
   },
   appendToBody: {
     type: Boolean,
@@ -155,6 +177,25 @@ const props = defineProps({
   zIndex: {
     type: Number,
     default: undefined,
+  },
+  trapFocus: {
+    // * trap focus within dialog
+    type: Boolean,
+    default: false,
+  },
+  headerAriaLevel: {
+    // * header's aria-level attribute
+    type: String,
+    default: '2',
+  },
+  ariaLevel: {
+    // * aria-level attribute
+    type: String,
+    default: '2',
+  },
+  transition: {
+    // * custom transition (name string or Vue TransitionProps)
+    type: [String, Object],
   },
   headerClass: {
     type: String,

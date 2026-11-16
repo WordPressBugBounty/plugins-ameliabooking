@@ -347,6 +347,17 @@ $entries['application.notification.appointment.service'] = function ($c) {
 };
 
 /**
+ * Event Notification Service
+ *
+ * @param Container $c
+ *
+ * @return AmeliaBooking\Application\Services\Notification\EventNotificationService
+ */
+$entries['application.notification.event.service'] = function ($c) {
+    return new AmeliaBooking\Application\Services\Notification\EventNotificationService($c);
+};
+
+/**
  * Email Notification Service
  *
  * @param Container $c
@@ -355,6 +366,28 @@ $entries['application.notification.appointment.service'] = function ($c) {
  */
 $entries['application.emailNotification.service'] = function ($c) {
     return new AmeliaBooking\Application\Services\Notification\EmailNotificationService($c, 'email');
+};
+
+/**
+ * Review Application Service
+ *
+ * @param Container $c
+ *
+ * @return \AmeliaBooking\Application\Services\Review\ReviewApplicationService
+ */
+$entries['application.review.service'] = function ($c) {
+    return new AmeliaBooking\Application\Services\Review\ReviewApplicationService($c);
+};
+
+/**
+ * Review Notification Settings Service
+ *
+ * @param Container $c
+ *
+ * @return \AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService
+ */
+$entries['application.reviewNotificationSettings.service'] = function ($c) {
+    return new AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService($c);
 };
 
 /**

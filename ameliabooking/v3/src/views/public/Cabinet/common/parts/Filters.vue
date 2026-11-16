@@ -105,7 +105,7 @@ import AmOption from '../../../../_components/select/AmOption.vue'
 import TimeZoneSelect from './TimeZoneSelect.vue'
 
 // * Import from Vue
-import { ref, reactive, computed, inject, onMounted } from 'vue'
+import { ref, reactive, computed, inject, onMounted, h } from 'vue'
 
 // * Composables
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation'
@@ -220,8 +220,7 @@ function changeFilters() {
 let cWidth = inject('containerWidth')
 
 let filterIcon = {
-  components: { IconComponent },
-  template: `<IconComponent icon="filter"/>`,
+  render: () => h(IconComponent, { icon: 'filter' }),
 }
 
 let filtersMenuVisibility = ref(false)

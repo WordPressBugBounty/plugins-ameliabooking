@@ -14,7 +14,6 @@ use AmeliaBooking\Infrastructure\Repository\Coupon\CouponRepository;
 use AmeliaBooking\Infrastructure\Repository\Location\LocationRepository;
 use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
 use InvalidArgumentException;
-use Slim\Exception\ContainerValueNotFoundException;
 
 /**
  * Class EntityApplicationService
@@ -23,6 +22,7 @@ use Slim\Exception\ContainerValueNotFoundException;
  */
 class EntityApplicationService
 {
+    /** @var Container */
     private $container;
 
     /**
@@ -195,7 +195,6 @@ class EntityApplicationService
      *
      * @return string
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     public function getMissingEntityForNotification($data)
@@ -234,7 +233,6 @@ class EntityApplicationService
      *
      * @return void
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     public function removeMissingEntitiesForPackage(&$data)
@@ -295,7 +293,6 @@ class EntityApplicationService
      *
      * @return void
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     public function removeMissingEntitiesForResource(&$data)
@@ -490,7 +487,6 @@ class EntityApplicationService
      *
      * @return void
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     public function removeMissingEntityForAppointment(&$data)
@@ -568,7 +564,6 @@ class EntityApplicationService
      *
      * @return string
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     public function getMissingEntityForAppointment($data)
@@ -587,7 +582,7 @@ class EntityApplicationService
 
         $customersIds = self::getUniqueIds(array_column($data['bookings'], 'customerId'));
 
-        $existingCustomersIds = $userRepository->getIds(['id' => $customersIds]);
+        $existingCustomersIds = $customersIds ? $userRepository->getIds(['id' => $customersIds]) : [];
 
         foreach ($data['bookings'] as $item) {
             if (!in_array((int)$item['customerId'], $existingCustomersIds)) {

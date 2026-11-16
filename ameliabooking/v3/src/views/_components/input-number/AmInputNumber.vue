@@ -17,10 +17,19 @@
     :controls-position="controlsPosition"
     :name="name"
     :aria-label="ariaLabel"
-    :place-holder="placeHolder"
+    :placeholder="props.placeholder ?? props.placeHolder"
+    :validate-event="validateEvent"
+    :value-on-clear="valueOnClear"
+    :inputmode="inputmode"
+    :align="align"
+    :disabled-scientific="disabledScientific"
+    :formatter="formatter"
+    :parser="parser"
+    :tabindex="tabindex"
     @blur="(e) => $emit('blur', e)"
     @focus="(e) => $emit('focus', e)"
     @change="(currentValue, oldValue) => $emit('change', currentValue, oldValue)"
+    @input="(val) => $emit('input', val)"
   />
 </template>
 
@@ -91,9 +100,54 @@ const props = defineProps({
     type: String,
     default: 'input-number',
   },
+  placeholder: {
+    // * same as placeholder in native input
+    type: String,
+  },
   placeHolder: {
+    // * legacy alias for placeholder (kept for BC)
     type: String,
     default: '',
+  },
+  validateEvent: {
+    // * whether to trigger form validation
+    type: Boolean,
+    default: true,
+  },
+  valueOnClear: {
+    // * value set when input box is cleared
+    type: [String, Number, null],
+    default: null,
+  },
+  inputmode: {
+    // * native input mode for virtual keyboards
+    type: String,
+  },
+  align: {
+    // * alignment for the inner input text
+    type: String,
+    default: 'center',
+    validator(value) {
+      return ['left', 'right', 'center'].includes(value)
+    },
+  },
+  disabledScientific: {
+    // * whether to disable scientific notation input (e.g. 'e', 'E')
+    type: Boolean,
+    default: false,
+  },
+  formatter: {
+    // * specifies the format of the value presented in the input
+    type: Function,
+  },
+  parser: {
+    // * specifies the value extracted from the formatted input
+    type: Function,
+  },
+  tabindex: {
+    // * same as tabindex in native input
+    type: [String, Number],
+    default: 0,
   },
 })
 
@@ -106,6 +160,7 @@ const emits = defineEmits([
   'clear',
   'blur',
   'focus',
+  'input',
   'update:modelValue',
 ])
 

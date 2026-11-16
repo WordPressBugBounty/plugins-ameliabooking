@@ -142,7 +142,7 @@
 </template>
 
 <script setup>
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, ref, watch, h } from 'vue'
 import { useStore } from 'vuex'
 import AmButton from '../../../../../../_components/button/AmButton.vue'
 import AmSelect from '../../../../../../_components/select/AmSelect.vue'
@@ -260,8 +260,7 @@ const addAnotherAccount = () => {
 }
 
 let iconBucket = {
-  components: { IconComponent },
-  template: `<IconComponent icon="bucket"/>`,
+  render: () => h(IconComponent, { icon: 'bucket' }),
 }
 
 const addBlockedCalendar = () => {

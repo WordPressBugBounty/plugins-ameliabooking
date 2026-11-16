@@ -75,6 +75,22 @@ class MobilePushNotificationStrings
     }
 
     /**
+     * @param string $firstName
+     * @param int    $additionalCount
+     *
+     * @return string
+     */
+    public static function additionalCustomers($firstName, $additionalCount): string
+    {
+        return sprintf(
+            /* translators: 1: first customer name, 2: number of other customers. Kept word-free so no plural form is needed. */
+            __('%1$s (+%2$d)', 'ameliabooking'),
+            $firstName,
+            $additionalCount
+        );
+    }
+
+    /**
      * @return string
      */
     private static function newAppointmentTitle()

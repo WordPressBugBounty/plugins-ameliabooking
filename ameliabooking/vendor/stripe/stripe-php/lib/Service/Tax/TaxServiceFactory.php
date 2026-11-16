@@ -7,7 +7,9 @@ namespace AmeliaVendor\Stripe\Service\Tax;
 /**
  * Service factory class for API resources in the Tax namespace.
  *
+ * @property AssociationService $associations
  * @property CalculationService $calculations
+ * @property LocationService $locations
  * @property RegistrationService $registrations
  * @property SettingsService $settings
  * @property TransactionService $transactions
@@ -18,7 +20,9 @@ class TaxServiceFactory extends \AmeliaVendor\Stripe\Service\AbstractServiceFact
      * @var array<string, string>
      */
     private static $classMap = [
+        'associations' => AssociationService::class,
         'calculations' => CalculationService::class,
+        'locations' => LocationService::class,
         'registrations' => RegistrationService::class,
         'settings' => SettingsService::class,
         'transactions' => TransactionService::class,

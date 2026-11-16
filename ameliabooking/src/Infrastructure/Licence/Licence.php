@@ -74,6 +74,7 @@ class Licence extends Lite\Licence
         'webhooks' => LicenceConstants::BASIC,
         'whatsapp' => LicenceConstants::PRO,
         'zoom' => LicenceConstants::BASIC,
+        'ratingsReviews' => LicenceConstants::PRO,
     ];
 
     /**
@@ -326,7 +327,7 @@ class Licence extends Lite\Licence
      * @param \AmeliaBooking\Infrastructure\Common\Container $c
      * @return array
      */
-    public static function getCommands($c)
+    public static function getCommands($c): array
     {
         // In production, use normal inheritance (class extends were changed by build scripts)
         if (!AMELIA_DEV) {
@@ -345,7 +346,7 @@ class Licence extends Lite\Licence
      * @param \AmeliaBooking\Infrastructure\Common\Container $container
      * @return void
      */
-    public static function setRoutes($app, $container)
+    public static function setRoutes($app, $container): void
     {
         // In production, use normal inheritance (class extends were changed by build scripts)
         if (!AMELIA_DEV) {

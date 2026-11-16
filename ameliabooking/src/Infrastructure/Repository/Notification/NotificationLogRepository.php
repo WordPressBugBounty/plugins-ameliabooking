@@ -728,7 +728,7 @@ class NotificationLogRepository extends AbstractRepository
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function getScheduledAppointments($notification, $statuses = [])
+    public function getScheduledAppointments($notification, $statuses = []): Collection
     {
         $couponsTable = CouponsTable::getTableName();
         $customerBookingsExtrasTable = CustomerBookingsToExtrasTable::getTableName();
@@ -738,7 +738,9 @@ class NotificationLogRepository extends AbstractRepository
             $currentDateTime = "STR_TO_DATE('" . DateTimeService::getNowDateTimeInUtc() . "', '%Y-%m-%d %H:%i:%s')";
 
             $where = '';
-            if ($notification->getTimeAfter()) {
+            // A Duration object is always truthy, but "appointment completed" stores 0 seconds.
+            // Compare against null so that delay is still a valid window.
+            if ($notification->getTimeAfter() !== null) {
                 $timeAfter =
                     apply_filters(
                         'amelia_modify_scheduled_notification_time_after',
@@ -749,7 +751,7 @@ class NotificationLogRepository extends AbstractRepository
 
                 $where =
                     "{$currentDateTime} BETWEEN DATE_ADD(a.bookingEnd, INTERVAL {$timeAfter} SECOND) AND DATE_ADD(a.bookingEnd, INTERVAL {$lastTime} SECOND)";
-            } elseif ($notification->getTimeBefore()) {
+            } elseif ($notification->getTimeBefore() !== null) {
                 $timeBefore =
                     apply_filters(
                         'amelia_modify_scheduled_notification_time_before',
@@ -770,6 +772,9 @@ class NotificationLogRepository extends AbstractRepository
 
             $whereStatuses = $whereStatuses ? ($where ? ' AND ' : '') . '(' . implode(' OR ', $whereStatuses) . ')' : '';
 
+            if ($where === '') {
+                return new Collection();
+            }
 
             $statement = $this->connection->query(
                 "SELECT

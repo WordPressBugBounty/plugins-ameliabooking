@@ -386,7 +386,7 @@
 import AmTabs from '../../../../../_components/tabs/AmTabs.vue'
 import AmTabsItem from '../../../../../_components/tabs/AmTabsItem.vue'
 // * Import from Vue
-import { computed, inject, onMounted, ref, unref } from 'vue'
+import { computed, inject, onMounted, ref, unref, h } from 'vue'
 
 // * Import from Vuex
 import { useStore } from 'vuex'
@@ -476,8 +476,7 @@ function periodRangePriceAriaLabel(category, service, rangeItem, periodKind) {
 let searchFilter = ref('')
 
 let iconSearch = {
-  components: { IconComponent },
-  template: `<IconComponent icon="search"/>`,
+  render: () => h(IconComponent, { icon: 'search' }),
 }
 
 let weekDays = ref([

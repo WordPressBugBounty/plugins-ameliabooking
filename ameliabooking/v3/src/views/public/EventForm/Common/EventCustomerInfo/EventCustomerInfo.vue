@@ -1,10 +1,9 @@
 <template>
   <div ref="infoFormWrapperRef" class="am-elfci" :class="props.globalClass">
     <div v-show="!loading">
-      <div
-        v-if="(paymentError && instantBooking) || (paymentError && isWaitingAvailable)"
-        class="am-elfci__error"
-      >
+      <!-- Set by an instant/waiting-list booking made from this step, or by the payment step when
+           its amount lookup failed (e.g. emailError) and it stepped back here -->
+      <div v-if="paymentError" class="am-elfci__error">
         <AmAlert type="error" :title="paymentError" :show-icon="true" :closable="false"> </AmAlert>
       </div>
 
@@ -156,6 +155,7 @@ import AmCheckbox from '../../../../_components/checkbox/AmCheckbox.vue'
 import { mapAddressComponentsForXML } from '../../../../../assets/js/common/helper'
 import { useIvyMapping } from '../../../../../assets/js/public/ivy'
 import { getInternationalPhoneValue } from '../../../../../assets/js/common/phone'
+import moment from 'moment'
 
 let props = defineProps({
   globalClass: {
@@ -186,9 +186,7 @@ watch(
 
       store.commit('customFields/populateCustomerCustomFields', customer)
 
-      if (customer.customFields.includes('datepicker')) {
-        refreshDatePickerValue.value = true
-      }
+      refreshDatePickerValue.value = true
     }
   },
 )
@@ -316,6 +314,12 @@ let infoFormData = ref({
       store.commit('customerInfo/setCustomerLastName', val ? val : '')
     },
   }),
+  birthday: computed({
+    get: () => store.getters['customerInfo/getCustomerBirthday'],
+    set: (val) => {
+      store.commit('customerInfo/setCustomerBirthday', val ? moment(val).format('YYYY-MM-DD') : '')
+    },
+  }),
   email: computed({
     get: () => store.getters['customerInfo/getCustomerEmail'],
     set: (val) => {
@@ -422,6 +426,19 @@ let infoFormConstruction = ref({
       },
     },
   },
+  birthday: {
+    template: formFieldsTemplates.datepicker,
+    props: {
+      itemName: 'birthday',
+      label: amLabels.value.date_of_birth,
+      placeholder: amLabels.value.enter_date_of_birth,
+      clearable: true,
+      readonly: false,
+      class: 'am-elfci__item',
+      calendarMaximumDate: moment().add(1, 'day').startOf('day').format('YYYY-MM-DD HH:mm'),
+      refreshValue: refreshDatePickerValue,
+    },
+  },
 })
 
 // * Form validation rules
@@ -453,6 +470,32 @@ let infoFormRules = ref({
       required: customizedOptions.value.phone.required,
       message: amLabels.value.enter_phone_warning,
       trigger: ['blur', 'submit'],
+    },
+  ],
+  birthday: [
+    {
+      required: customizedOptions.value.birthday?.required || false,
+      message: amLabels.value.enter_date_of_birth_warning,
+      trigger: 'submit',
+    },
+    {
+      validator: (rule, value, callback) => {
+        if (!value) {
+          callback()
+          return
+        }
+
+        const selected = moment(value)
+        const tomorrow = moment().add(1, 'day').startOf('day')
+
+        if (!selected.isValid() || selected.isSameOrAfter(tomorrow)) {
+          callback(new Error(amLabels.value.enter_date_of_birth_warning))
+          return
+        }
+
+        callback()
+      },
+      trigger: 'submit',
     },
   ],
 })

@@ -68,7 +68,7 @@ class UpdateAppointmentCommandHandler extends CommandHandler
      * @throws NotFoundException
      * @throws Exception
      */
-    public function handle(UpdateAppointmentCommand $command)
+    public function handle(UpdateAppointmentCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -304,7 +304,7 @@ class UpdateAppointmentCommandHandler extends CommandHandler
 
         $appRescheduled = $appointmentAS->isAppointmentRescheduled($appointment, $oldAppointment);
 
-        if ($appRescheduled) {
+        if ($appRescheduled || $oldAppointment->getProviderId()->getValue() !== $appointment->getProviderId()->getValue()) {
             if (!$appointmentAS->canBeBooked($appointment, false, null, null)) {
                 $result->setResult(CommandResult::RESULT_ERROR);
                 $result->setMessage(FrontendStrings::getCommonStrings()['package_booking_unavailable']);

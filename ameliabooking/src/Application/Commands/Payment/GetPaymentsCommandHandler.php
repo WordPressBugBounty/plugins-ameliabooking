@@ -28,6 +28,8 @@ class GetPaymentsCommandHandler extends CommandHandler
 {
     use SortParamsTrait;
 
+    public const SORT_FIELDS = ['id', 'created', 'status', 'amount', 'invoiceNumber', 'bookingStart'];
+
     /**
      * @param GetPaymentsCommand $command
      *
@@ -37,7 +39,7 @@ class GetPaymentsCommandHandler extends CommandHandler
      * @throws InvalidArgumentException
      * @throws AccessDeniedException
      */
-    public function handle(GetPaymentsCommand $command)
+    public function handle(GetPaymentsCommand $command): CommandResult
     {
         if (!$command->getPermissionService()->currentUserCanRead(Entities::FINANCE)) {
             throw new AccessDeniedException('You are not allowed to read payments.');
@@ -60,7 +62,7 @@ class GetPaymentsCommandHandler extends CommandHandler
             $params['dates'][1] .= ' 23:59:59';
         }
 
-        $params = $this->parseSortParams($params, ['id', 'created', 'status', 'amount', 'invoiceNumber']);
+        $params = $this->parseSortParams($params, self::SORT_FIELDS);
 
         $paymentsData = $paymentAS->getPaymentsData(
             $params,

@@ -24,7 +24,7 @@ class BasicPackagePlaceholderService extends AppointmentPlaceholderService
      *
      * @throws ContainerException
      */
-    public function getEntityPlaceholdersDummyData($type)
+    public function getEntityPlaceholdersDummyData($type): array
     {
         return [];
     }
@@ -52,8 +52,9 @@ class BasicPackagePlaceholderService extends AppointmentPlaceholderService
         $customer = null,
         $allBookings = null,
         $invoice = false,
-        $notificationType = null
-    ) {
+        $notificationType = null,
+        $notificationContent = null
+    ): array {
         return [];
     }
 

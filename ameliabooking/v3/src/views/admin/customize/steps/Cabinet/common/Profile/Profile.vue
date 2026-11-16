@@ -108,6 +108,7 @@ import { useReactiveCustomize } from '../../../../../../../assets/js/admin/useRe
 import { formFieldsTemplates } from '../../../../../../../assets/js/common/formFieldsTemplates'
 import { useColorTransparency } from '../../../../../../../assets/js/common/colorManipulation'
 import { getInternationalPhoneValue } from '../../../../../../../assets/js/common/phone'
+import moment from 'moment'
 
 // * Customize
 const { amCustomize } = useReactiveCustomize()
@@ -253,6 +254,7 @@ let infoFormConstruction = computed(() => {
         clearable: true,
         readonly: false,
         class: `am-capi__item ${responsiveClass.value}`,
+        calendarMaximumDate: moment().format('YYYY-MM-DD HH:mm'),
       },
     },
   }

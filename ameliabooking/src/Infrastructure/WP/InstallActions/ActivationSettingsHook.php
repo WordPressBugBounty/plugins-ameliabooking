@@ -6,6 +6,7 @@
 
 namespace AmeliaBooking\Infrastructure\WP\InstallActions;
 
+use AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\ValueObjects\String\Token;
@@ -27,7 +28,7 @@ class ActivationSettingsHook
      *
      * @throws Exception
      */
-    public static function init()
+    public static function init(): void
     {
         self::initDBSettings();
 
@@ -84,6 +85,8 @@ class ActivationSettingsHook
         self::initWhiteLabelSettings();
 
         self::initFeaturesIntegrationsSettings();
+
+        self::initReviewsSettings();
 
         self::initLoggingSettings();
     }
@@ -445,7 +448,7 @@ This message does not have an option for responding. If you need additional info
     /**
      * Init Google Calendar Settings
      */
-    private static function initGoogleCalendarSettings()
+    private static function initGoogleCalendarSettings(): void
     {
         $settingsService = new SettingsService(new SettingsStorage());
 
@@ -454,6 +457,8 @@ This message does not have an option for responding. If you need additional info
         $settings = [
             'clientID'                        => '',
             'clientSecret'                    => '',
+            // OAuth redirect URI - stays on the canonical slug because it is registered with the
+            // provider; White Label keeps that slug working as a hidden alias (AMR-2523).
             'redirectURI'                     => AMELIA_SITE_URL . '/wp-admin/admin.php?page=wpamelia-employees',
             'showAttendees'                   => false,
             'insertPendingAppointments'       => false,
@@ -532,11 +537,13 @@ This message does not have an option for responding. If you need additional info
     /**
      * Init Apple Calendar Settings
      */
-    private static function initAppleCalendarSettings()
+    private static function initAppleCalendarSettings(): void
     {
         $settings = [
             'clientID'                        => '',
             'clientSecret'                    => '',
+            // OAuth redirect URI - stays on the canonical slug because it is registered with the
+            // provider; White Label keeps that slug working as a hidden alias (AMR-2523).
             'redirectURI'                     => AMELIA_SITE_URL . '/wp-admin/admin.php?page=wpamelia-employees',
             'insertPendingAppointments'       => false,
             'addAttendees'                    => false,
@@ -717,7 +724,7 @@ This message does not have an option for responding. If you need additional info
      *
      * @return array
      */
-    public static function getDefaultPageColumnSettings()
+    public static function getDefaultPageColumnSettings(): array
     {
         return [
             "customersPage" => [
@@ -1103,6 +1110,60 @@ This message does not have an option for responding. If you need additional info
                 ]
             ],
 
+            "bookingsRatingsReviewsPage" => [
+                [
+                    "prop" => "customer",
+                    "visible" => true,
+                    "width" => 180,
+                    "label" => "customer",
+                    "sortable" => false,
+                    "required" => true
+                ],
+                [
+                    "prop" => "dateTime",
+                    "visible" => true,
+                    "width" => 200,
+                    "label" => "date",
+                    "sortable" => true
+                ],
+                [
+                    "prop" => "employee",
+                    "visible" => true,
+                    "width" => 180,
+                    "label" => "employee",
+                    "sortable" => false
+                ],
+                [
+                    "prop" => "service",
+                    "visible" => true,
+                    "width" => 220,
+                    "label" => "service",
+                    "sortable" => false,
+                    "required" => true
+                ],
+                [
+                    "prop" => "status",
+                    "visible" => true,
+                    "width" => 200,
+                    "label" => "status",
+                    "sortable" => true
+                ],
+                [
+                    "prop" => "rating",
+                    "visible" => true,
+                    "width" => 160,
+                    "label" => "red_review_rating",
+                    "sortable" => true
+                ],
+                [
+                    "prop" => "review",
+                    "visible" => true,
+                    "width" => 280,
+                    "label" => "red_review_text",
+                    "sortable" => false
+                ],
+            ],
+
             "bookingsEventsPage" => [
                 [
                     "prop" => "code",
@@ -1476,7 +1537,7 @@ This message does not have an option for responding. If you need additional info
                     "visible" => true,
                     "width" => 320,
                     "label" => "booking",
-                    "sortable" => false
+                    "sortable" => true
                 ],
                 [
                     "prop" => "status",
@@ -2125,6 +2186,7 @@ This message does not have an option for responding. If you need additional info
                 'clientLiveId'       => 'sq0idp-TtDyGP_2RfKYpFzrDqs0lw',
                 'clientTestId'       => 'sandbox-sq0idb-Wxnxasx1NMG_ZyvM--JV4Q',
                 'countryCode'        => '',
+                'devices'            => [],
                 'description'        => [
                     'enabled'     => false,
                     'appointment' => '',
@@ -2236,6 +2298,7 @@ This message does not have an option for responding. If you need additional info
                 ['square', 'clientLiveId'],
                 ['square', 'clientTestId'],
                 ['square', 'countryCode'],
+                ['square', 'devices'],
                 ['barion', 'metaData'],
             ],
             $settings
@@ -2267,7 +2330,7 @@ This message does not have an option for responding. If you need additional info
     /**
      * Init Purchase Code Settings
      */
-    private static function initActivationSettings()
+    private static function initActivationSettings(): void
     {
         $settingsService = new SettingsService(new SettingsStorage());
 
@@ -2304,6 +2367,8 @@ This message does not have an option for responding. If you need additional info
             'premiumBannerVisibility'       => true,
             'dismissibleBannerVisibility'   => true,
             'cronKey'                       => (new Token(null, 32))->getValue(),
+            // Root of the credentials this site uses with the Amelia middleware (MiddlewareConnectService).
+            'middlewareSecret'              => (new Token(null, 64))->getValue(),
         ];
 
         $mergedSettings = array_replace($settings, (array)$savedSettings);
@@ -2665,7 +2730,7 @@ This message does not have an option for responding. If you need additional info
     /**
      * Init Features and Integrations Settings
      */
-    private static function initFeaturesIntegrationsSettings()
+    private static function initFeaturesIntegrationsSettings(): void
     {
         $settingsService = new SettingsService(new SettingsStorage());
 
@@ -2835,6 +2900,9 @@ This message does not have an option for responding. If you need additional info
             'eventTags'             => [
                 'enabled' => $starterAndUp && (!$old || EventsTagsTable::hasTags()),
             ],
+            'ratingsReviews'        => [
+                'enabled' => $proAndUp && !$old,
+            ],
             'ivy'                   => [
                 'enabled' => false,
             ],
@@ -2844,13 +2912,22 @@ This message does not have an option for responding. If you need additional info
     }
 
     /**
+     * Init Reviews Settings
+     */
+    private static function initReviewsSettings(): void
+    {
+        self::initSettings('reviews', ReviewNotificationSettingsService::DEFAULT_SETTINGS);
+    }
+
+    /**
      * Init White Label Settings
      */
-    private static function initWhiteLabelSettings()
+    private static function initWhiteLabelSettings(): void
     {
         $settings = [
             'pluginName'        => '',
             'hideExternalLinks' => false,
+            'hideLogo'          => false,
             'pictureFullPath'   => '',
             'pictureThumbPath'  => '',
         ];

@@ -11,6 +11,8 @@ use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
 use AmeliaBooking\Application\Services\Booking\EventApplicationService;
 use AmeliaBooking\Application\Services\Invoice\AbstractInvoiceApplicationService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
+use AmeliaBooking\Application\Services\Review\ReviewApplicationService;
+use AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
@@ -116,8 +118,11 @@ abstract class AbstractNotificationService
      * @param Notification $notification
      * @param bool         $logNotification
      * @param null         $bookingKey
+     * @param null         $allBookings
+     * @param array        $invoice
+     * @param array        $icsFiles
      *
-     * @return mixed
+     * @return void
      */
     abstract public function sendNotification(
         $appointmentArray,
@@ -125,8 +130,9 @@ abstract class AbstractNotificationService
         $logNotification,
         $bookingKey = null,
         $allBookings = null,
-        $invoice = []
-    );
+        $invoice = [],
+        $icsFiles = []
+    ): void;
 
 
     /**
@@ -195,13 +201,19 @@ abstract class AbstractNotificationService
      * condition is not satisfied
      * @param bool $logNotification
      * @param bool $isBackend
+     * @param bool $notifyProvider
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function sendAppointmentStatusNotifications($appointmentArray, $forcedStatusChange, $logNotification, $isBackend = false, $sendInvoice = false): void
-    {
+    public function sendAppointmentStatusNotifications(
+        $appointmentArray,
+        $forcedStatusChange,
+        $logNotification,
+        $isBackend = false,
+        $sendInvoice = false,
+        $notifyProvider = true
+    ): void {
         /** @var BookingApplicationService $bookingAS */
         $bookingAS = $this->container->get('application.booking.booking.service');
 
@@ -222,7 +234,7 @@ abstract class AbstractNotificationService
 
         /** @var Notification $providerNotification */
         foreach ($providerNotifications->getItems() as $providerNotification) {
-            if ($providerNotification && $providerNotification->getStatus()->getValue() === NotificationStatus::ENABLED && !$dontSend) {
+            if ($notifyProvider && $providerNotification && $providerNotification->getStatus()->getValue() === NotificationStatus::ENABLED && !$dontSend) {
                 if (!$this->checkCustom($providerNotification, $appointmentArray, $sendDefault)) {
                     continue;
                 }
@@ -824,7 +836,7 @@ abstract class AbstractNotificationService
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function sendScheduledNotifications($entityType)
+    public function sendScheduledNotifications($entityType): void
     {
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
@@ -838,6 +850,18 @@ abstract class AbstractNotificationService
         $notifications2 = $this->getByNameAndType("provider_{$entityType}_scheduled_%", $this->type);
         foreach ($notifications2->getItems() as $notification) {
             $notifications->addItem($notification);
+        }
+
+        // The review template is an appointment email. Adding it to the event pass sends
+        // "how was your appointment" to event customers.
+        if ($entityType === Entities::APPOINTMENT) {
+            $reviewNotifications = $this->getByNameAndType(
+                ReviewNotificationSettingsService::NOTIFICATION_NAME,
+                $this->type
+            );
+            foreach ($reviewNotifications->getItems() as $notification) {
+                $notifications->addItem($notification);
+            }
         }
 
         $reminderStatuses = ['approved'];
@@ -854,45 +878,49 @@ abstract class AbstractNotificationService
 
                 $reservations = new Collection();
 
-                switch ($entityType) {
-                    case Entities::APPOINTMENT:
-                        $reservations = $notificationLogRepo->getScheduledAppointments(
-                            $notification,
-                            $reminderStatuses
-                        );
-
-                        break;
-                    case Entities::EVENT:
-                        /** @var Collection $reservations */
-                        $reservations = $notificationLogRepo->getScheduledEvents($notification);
-
-                        /** @var EventApplicationService $eventAS */
-                        $eventAS = $this->container->get('application.booking.event.service');
-
-                        /** @var Collection $reservations */
-                        $reservations = $reservations->length() ? $eventAS->getEventsByIds(
-                            $reservations->keys(),
-                            [
-                                'fetchEventsPeriods'    => true,
-                                'fetchEventsProviders'  => true,
-                                'fetchBookings'         => true,
-                                'fetchBookingsCoupons'  => true,
-                                'fetchBookingsPayments' => true,
-                            ]
-                        ) : new Collection();
-
-                        break;
-                }
-
-                $approvedReservations = new Collection();
-                foreach ($reservations->getItems() as $appointment) {
-                    if ($appointment->getStatus()->getValue() === BookingStatus::APPROVED) {
-                        $approvedReservations->addItem($appointment);
-                    }
-                }
-
                 try {
-                    $this->sendBookingsNotifications($notification, $approvedReservations, $notification->getTimeBefore() !== null);
+                    switch ($entityType) {
+                        case Entities::APPOINTMENT:
+                            $reservations = $notificationLogRepo->getScheduledAppointments(
+                                $notification,
+                                $reminderStatuses
+                            );
+
+                            break;
+                        case Entities::EVENT:
+                            /** @var Collection $reservations */
+                            $reservations = $notificationLogRepo->getScheduledEvents($notification);
+
+                            /** @var EventApplicationService $eventAS */
+                            $eventAS = $this->container->get('application.booking.event.service');
+
+                            /** @var Collection $reservations */
+                            $reservations = $reservations->length() ? $eventAS->getEventsByIds(
+                                $reservations->keys(),
+                                [
+                                    'fetchEventsPeriods'    => true,
+                                    'fetchEventsProviders'  => true,
+                                    'fetchBookings'         => true,
+                                    'fetchBookingsCoupons'  => true,
+                                    'fetchBookingsPayments' => true,
+                                ]
+                            ) : new Collection();
+
+                            break;
+                    }
+
+                    $approvedReservations = new Collection();
+                    foreach ($reservations->getItems() as $appointment) {
+                        if ($appointment->getStatus()->getValue() === BookingStatus::APPROVED) {
+                            $approvedReservations->addItem($appointment);
+                        }
+                    }
+
+                    $this->sendBookingsNotifications(
+                        $notification,
+                        $approvedReservations,
+                        $notification->getTimeBefore() !== null
+                    );
                 } catch (\Exception $e) {
                 }
             }
@@ -964,7 +992,13 @@ abstract class AbstractNotificationService
             if (!$this->checkCustom($notification, $appointmentArray, true)) {
                 continue;
             }
-            if ($notification->getCustomName() === null && !$this->checkShouldSend($appointmentArray, $before, $notification->getSendTo()->getValue())) {
+            $isReviewRequest = $notification->getName()->getValue() === ReviewNotificationSettingsService::NOTIFICATION_NAME;
+
+            if (
+                $notification->getCustomName() === null &&
+                !$isReviewRequest &&
+                !$this->checkShouldSend($appointmentArray, $before, $notification->getSendTo()->getValue())
+            ) {
                 continue;
             }
 
@@ -1023,6 +1057,17 @@ abstract class AbstractNotificationService
 
                     if ($this->pastMinimumTimeBeforeBooking($notification, $bookingObject, $reservationStart)) {
                         continue;
+                    }
+
+                    if ($notification->getName()->getValue() === ReviewNotificationSettingsService::NOTIFICATION_NAME) {
+                        /** @var ReviewApplicationService $reviewApplicationService */
+                        $reviewApplicationService = $this->container->get('application.review.service');
+
+                        if (!$reviewApplicationService->shouldSendReviewRequestForBooking($bookingObject)) {
+                            continue;
+                        }
+
+                        $reviewApplicationService->getOrCreateReviewToken($appointmentArray, $bookingKey);
                     }
 
                     $this->sendNotification(

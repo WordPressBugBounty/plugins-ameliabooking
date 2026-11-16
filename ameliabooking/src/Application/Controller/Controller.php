@@ -5,10 +5,12 @@ namespace AmeliaBooking\Application\Controller;
 use AmeliaBooking\Application\Commands\Command;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\User\SensitiveDataService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\AuthorizationException;
 use AmeliaBooking\Domain\Common\Exceptions\CustomException;
 use AmeliaBooking\Domain\Common\Exceptions\PaymentValidationException;
+use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Events\DomainEventBus;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Logger\LoggerInterface;
@@ -77,6 +79,43 @@ abstract class Controller
         $this->permissionsService = $fromApi ? $container->getApiPermissionsService() : $container->getPermissionsService();
         $this->userApplicationService = $fromApi ? $container->getApiUserApplicationService() : $container->getUserApplicationService();
         $this->logger             = $container->getLoggerService()->channel(LoggerInterface::CHANNEL_HTTP);
+    }
+
+    /**
+     * Filters providers (employees) in a response body down to their allowed public fields, for users that are not
+     * allowed to read employees. Applied to the serialized response only, so domain events still receive the
+     * untouched result.
+     *
+     * The user is the one the command authorized, falling back to the WordPress session for commands that never
+     * authorize: an API call authorizes into an admin while no WordPress user is logged in, so the session alone
+     * would read every API key request as anonymous.
+     *
+     * Employee schedules survive only on the calendar page, which needs them to place slots. Every other request,
+     * including one that sends no page at all, drops them.
+     *
+     * @param Command $command
+     * @param mixed   $data
+     *
+     * @return mixed
+     */
+    protected function removeProviderSensitiveData($command, $data)
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+
+        $currentUser = $command->getAuthorizedUser() ?: $this->permissionsService->getCurrentUser();
+
+        if (SensitiveDataService::canReadProviderData($currentUser, $this->permissionsService)) {
+            return $data;
+        }
+
+        $params = $command->getField('params');
+
+        return SensitiveDataService::filterProviderDataFromPayload(
+            $data,
+            !isset($params['page']) || $params['page'] !== Entities::CALENDAR
+        );
     }
 
     /**
@@ -233,7 +272,7 @@ abstract class Controller
         if ($commandResult->hasAttachment() === false && $commandResult->getHtml() === null) {
             $responseBody = [
                 'message' => $commandResult->getMessage(),
-                'data'    => $commandResult->getData()
+                'data'    => $this->removeProviderSensitiveData($command, $commandResult->getData())
             ];
 
             $this->emitSuccessEvent($this->eventBus, $commandResult);
@@ -317,6 +356,25 @@ abstract class Controller
                 continue;
             }
             $command->setField($field, $requestBody[$field]);
+        }
+    }
+
+    /**
+     * @param Command $command
+     * @param Request $request
+     */
+    protected function setMiddlewareHandoffFields($command, Request $request): void
+    {
+        if ($request->getMethod() === 'POST') {
+            $this->setCommandFields($command, $request->getParsedBody());
+
+            return;
+        }
+
+        $queryParams = $request->getQueryParams();
+
+        if (isset($queryParams['handoff'])) {
+            $command->setField('handoff', $queryParams['handoff']);
         }
     }
 

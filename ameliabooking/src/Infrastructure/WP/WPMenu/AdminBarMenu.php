@@ -31,7 +31,7 @@ class AdminBarMenu
     /**
      * Add Amelia menu to WordPress admin bar
      */
-    public function addAdminBarMenu(\WP_Admin_Bar $wpAdminBar)
+    public function addAdminBarMenu(\WP_Admin_Bar $wpAdminBar): void
     {
         if (!current_user_can('amelia_read_menu')) {
             return;
@@ -42,9 +42,9 @@ class AdminBarMenu
 
         $wpAdminBar->add_menu([
             'id'    => 'amelia-menu',
-            'title' => '<span class="ab-icon">' . $icon . '</span><span class="ab-label">'
-                . esc_html($pluginName) . '</span>',
-            'href'  => admin_url('admin.php?page=wpamelia-dashboard'),
+            'title' => ($icon !== '' ? '<span class="ab-icon">' . $icon . '</span>' : '')
+                . '<span class="ab-label">' . esc_html($pluginName) . '</span>',
+            'href'  => PageSlugService::url('wpamelia-dashboard'),
             'meta'  => [
                 'title' => $pluginName,
                 'class' => 'amelia-admin-bar-menu'
@@ -56,7 +56,7 @@ class AdminBarMenu
                 'parent' => 'amelia-menu',
                 'id'     => 'amelia-calendar',
                 'title'  => BackendStrings::get('calendar'),
-                'href'   => admin_url('admin.php?page=wpamelia-calendar'),
+                'href'   => PageSlugService::url('wpamelia-calendar'),
                 'meta'   => [
                     'title' => BackendStrings::get('calendar')
                 ]
@@ -79,7 +79,7 @@ class AdminBarMenu
                     'parent' => 'amelia-add-booking',
                     'id'     => 'amelia-add-appointment',
                     'title'  => BackendStrings::get('add_appointment'),
-                    'href'   => admin_url('admin.php?page=wpamelia-bookings#/book-appointment'),
+                    'href'   => PageSlugService::url('wpamelia-bookings', '/book-appointment'),
                     'meta'   => [
                         'title' => BackendStrings::get('add_appointment')
                     ]
@@ -90,7 +90,7 @@ class AdminBarMenu
                         'parent' => 'amelia-add-booking',
                         'id'     => 'amelia-add-package',
                         'title'  => BackendStrings::get('add_package'),
-                        'href'   => admin_url('admin.php?page=wpamelia-bookings#/book-package'),
+                        'href'   => PageSlugService::url('wpamelia-bookings', '/book-package'),
                         'meta'   => [
                             'title' => BackendStrings::get('add_package')
                         ]
@@ -103,7 +103,7 @@ class AdminBarMenu
                     'parent' => 'amelia-add-booking',
                     'id'     => 'amelia-add-event',
                     'title'  => BackendStrings::get('add_event'),
-                    'href'   => admin_url('admin.php?page=wpamelia-bookings#/book-event'),
+                    'href'   => PageSlugService::url('wpamelia-bookings', '/book-event'),
                     'meta'   => [
                         'title' => BackendStrings::get('add_event')
                     ]
@@ -116,7 +116,7 @@ class AdminBarMenu
                 'parent' => 'amelia-menu',
                 'id'     => 'amelia-add-customer',
                 'title'  => BackendStrings::get('add_customer'),
-                'href'   => admin_url('admin.php?page=wpamelia-customers#/manage'),
+                'href'   => PageSlugService::url('wpamelia-customers', '/manage'),
                 'meta'   => [
                     'title' => BackendStrings::get('add_customer')
                 ]
@@ -128,7 +128,7 @@ class AdminBarMenu
                 'parent' => 'amelia-menu',
                 'id'     => 'amelia-settings',
                 'title'  => BackendStrings::get('settings'),
-                'href'   => admin_url('admin.php?page=wpamelia-settings'),
+                'href'   => PageSlugService::url('wpamelia-settings'),
                 'meta'   => [
                     'title' => BackendStrings::get('settings')
                 ]
@@ -154,10 +154,15 @@ class AdminBarMenu
     }
 
     /**
-     * Get the admin bar icon — white label logo when set, otherwise the default Amelia SVG.
+     * Get the admin bar icon — empty when the white label logo is hidden, the white label logo
+     * when set, otherwise the default Amelia SVG.
      */
     private function getMenuIcon(): string
     {
+        if ($this->isWhiteLabelLogoHidden()) {
+            return '';
+        }
+
         $logoUrl = $this->getWhiteLabelLogoUrl();
 
         if ($logoUrl !== '') {
@@ -166,6 +171,20 @@ class AdminBarMenu
         }
 
         return $this->getAmeliaIcon();
+    }
+
+    /**
+     * Whether white label is enabled with the "Hide logo" option on.
+     */
+    private function isWhiteLabelLogoHidden(): bool
+    {
+        if (!$this->settingsService->isFeatureEnabled('whiteLabel')) {
+            return false;
+        }
+
+        $whiteLabel = $this->settingsService->getCategorySettings('whiteLabel');
+
+        return !empty($whiteLabel['hideLogo']);
     }
 
     /**
@@ -214,7 +233,7 @@ class AdminBarMenu
     /**
      * Enqueue admin bar menu script for both admin and frontend
      */
-    public static function enqueueScripts()
+    public static function enqueueScripts(): void
     {
         if (self::$scriptAdded) {
             return;
@@ -227,7 +246,7 @@ class AdminBarMenu
                 wp_enqueue_script(
                     'amelia-admin-bar-menu',
                     AMELIA_URL . 'public/js/admin-bar/admin-bar-menu.js',
-                    ['jquery'],
+                    [],
                     AMELIA_VERSION,
                     true
                 );

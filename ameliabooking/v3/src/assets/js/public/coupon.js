@@ -1,10 +1,38 @@
 import httpClient from '../../../plugins/axios'
 import { reactive } from 'vue'
 import { useCart } from './cart'
+import { usePaymentAmountData } from './booking'
 
 const globalLabels = reactive(window.wpAmeliaLabels)
 
+// Latest coupon validation per form store. Removal, editing the code, and a newer
+// validation supersede it, so an earlier response cannot write that code back.
+const couponValidations = new WeakMap()
+
+function beginCouponValidation(store) {
+  let validationId = (couponValidations.get(store) || 0) + 1
+
+  couponValidations.set(store, validationId)
+
+  return validationId
+}
+
+function isCurrentCouponValidation(store, validationId) {
+  return couponValidations.get(store) === validationId
+}
+
+function invalidateCouponValidation(store) {
+  beginCouponValidation(store)
+}
+
+async function refreshPaymentAmount(store, module) {
+  return usePaymentAmountData(store, (refreshError) => {
+    store.commit(`${module}/setError`, refreshError)
+  })
+}
+
 async function validateCoupon(store, callback) {
+  let validationId = beginCouponValidation(store)
   let type = store.getters['bookableType/getType']
     ? 'event'
     : store.getters['booking/getBookableType']
@@ -25,6 +53,10 @@ async function validateCoupon(store, callback) {
         count: coupon.bookingsCount ? coupon.bookingsCount : 1,
       })
 
+      if (!isCurrentCouponValidation(store, validationId)) {
+        return
+      }
+
       store.commit(`${module}/setCoupon`, {
         code: response.data.data.coupon.code,
         deduction: response.data.data.coupon.deduction,
@@ -35,8 +67,22 @@ async function validateCoupon(store, callback) {
         servicesIds: response.data.data.coupon.serviceList.map((i) => i.id),
       })
 
+      // A failed refresh leaves the coupon committed but the amounts stale, so surface
+      // the error and stop rather than letting consumers act on the old totals.
+      if (!(await refreshPaymentAmount(store, module))) {
+        return
+      }
+
+      if (!isCurrentCouponValidation(store, validationId)) {
+        return
+      }
+
       callback()
     } catch (e) {
+      if (!isCurrentCouponValidation(store, validationId)) {
+        return
+      }
+
       store.commit(`${module}/setCoupon`, {
         code: coupon.code,
         deduction: 0,
@@ -65,6 +111,14 @@ async function validateCoupon(store, callback) {
         message = globalLabels.email_exist_error
       } else if ('phoneError' in e.response.data.data && e.response.data.data.phoneError === true) {
         message = globalLabels.phone_exist_error
+      }
+
+      if (!(await refreshPaymentAmount(store, module))) {
+        return
+      }
+
+      if (!isCurrentCouponValidation(store, validationId)) {
+        return
       }
 
       store.commit(`${module}/setError`, message)
@@ -112,4 +166,41 @@ function getCouponEntityIds(store) {
   return ids
 }
 
-export { validateCoupon }
+async function clearCoupon(store, callback) {
+  let validationId = beginCouponValidation(store)
+
+  let type = store.getters['bookableType/getType']
+    ? 'event'
+    : store.getters['booking/getBookableType']
+  let module = type === 'event' ? 'coupon' : 'booking'
+  let coupon = store.getters[`${module}/getCoupon`]
+  let previousCoupon = {
+    code: coupon.code,
+    deduction: coupon.deduction,
+    discount: coupon.discount,
+    limit: coupon.limit,
+    required: coupon.required,
+    bookingsCount: coupon.bookingsCount,
+    servicesIds: Array.isArray(coupon.servicesIds) ? coupon.servicesIds.slice() : [],
+  }
+
+  store.commit(module === 'coupon' ? 'coupon/setCode' : 'booking/setCouponCode', '')
+
+  // The summary still shows the discounted total when the refresh fails, so put the coupon
+  // back. Leaving it cleared would book without the discount the customer still sees.
+  if (!(await refreshPaymentAmount(store, module))) {
+    if (isCurrentCouponValidation(store, validationId)) {
+      store.commit(`${module}/setCoupon`, previousCoupon)
+    }
+
+    return
+  }
+
+  if (!isCurrentCouponValidation(store, validationId)) {
+    return
+  }
+
+  callback()
+}
+
+export { validateCoupon, clearCoupon, invalidateCouponValidation }

@@ -241,7 +241,7 @@
 import AmTabs from '../../../../../_components/tabs/AmTabs.vue'
 import AmTabsItem from '../../../../../_components/tabs/AmTabsItem.vue'
 // * Import from Vue
-import { ref, computed, inject, provide, onMounted, reactive } from 'vue'
+import { ref, computed, inject, provide, onMounted, reactive, h } from 'vue'
 
 // * Import from Vuex
 import { useStore } from 'vuex'
@@ -289,8 +289,7 @@ let store = useStore()
 let amSettings = computed(() => store.getters['getSettings'])
 
 let arrowLeft = {
-  components: { IconComponent },
-  template: `<IconComponent icon="arrow-left"></IconComponent>`,
+  render: () => h(IconComponent, { icon: 'arrow-left' }),
 }
 
 let { selectedPackageCustomerId } = inject('packageSelection')
@@ -449,6 +448,7 @@ let targetPurchase = computed(() => {
     customer: store.getters['auth/getProfile'],
     packageCustomerId: parseInt(selectedPackageCustomerId.value),
     packageReservations: packageReservations,
+    paymentSummary: props.data.packageData.paymentSummary,
     payments: props.data.packageData.payments,
     price: props.data.packageData.price,
     tax: props.data.packageData.tax,
@@ -910,7 +910,7 @@ export default {
     .el-tabs {
       &__item {
         &:focus-visible {
-          box-shadow: 0 0 0 2px var(--am-c-cappa-primary) !important;
+          box-shadow: inset 0 0 0 2px var(--am-c-cappa-primary) !important;
         }
       }
     }

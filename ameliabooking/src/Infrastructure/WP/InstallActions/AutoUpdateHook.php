@@ -14,6 +14,7 @@ use AmeliaBooking\Infrastructure\WP\SettingsService\SettingsStorage;
 use AmeliaBooking\Infrastructure\WP\Translations\BackendStrings;
 use WP_Error;
 use WP_Upgrader;
+use AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService;
 
 /**
  * Class AutoUpdateHook
@@ -100,7 +101,7 @@ class AutoUpdateHook
     /**
      * Add a message for unavailable auto update on plugins page if plugin is not activated
      */
-    public static function addMessageOnPluginsPage()
+    public static function addMessageOnPluginsPage(): void
     {
         /** @var SettingsService $settingsService */
         $settingsService = new SettingsService(new SettingsStorage());
@@ -109,7 +110,7 @@ class AutoUpdateHook
         $activated = $settingsService->getSetting('activation', 'active');
 
         /** @var string $url */
-        $url = AMELIA_SITE_URL . '/wp-admin/admin.php?page=wpamelia-settings#/activation';
+        $url = PageSlugService::url('wpamelia-settings', '/activation');
 
         $redirect = '<a href="' . $url . '" target="_blank">' . BackendStrings::get('settings_lower') . '</a>';
 
@@ -119,7 +120,11 @@ class AutoUpdateHook
     }
 
     /**
-     * Add error message on plugin update if plugin is not activated
+     * Add error message on plugin update if plugin is not activated.
+     *
+     * Exempt from the native return-type rule: this is an upgrader_pre_download
+     * callback, whose contract permits bool, WP_Error, or string. PHP 7.4 cannot
+     * declare that union, so the @return docblock is the return type.
      *
      * @param bool        $reply
      * @param string      $package
@@ -129,7 +134,7 @@ class AutoUpdateHook
      */
     public static function addMessageOnUpdate($reply, $package, $updater)
     {
-        $url = AMELIA_SITE_URL . '/wp-admin/admin.php?page=wpamelia-settings#/activation';
+        $url = PageSlugService::url('wpamelia-settings', '/activation');
 
         $redirect = '<a href="' . $url . '" target="_blank">' . BackendStrings::get('settings_lower') . '</a>';
 

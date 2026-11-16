@@ -5,7 +5,7 @@
 namespace AmeliaVendor\Stripe\Treasury;
 
 /**
- * Transactions represent changes to a <a href="https://stripe.com/docs/api#financial_accounts">FinancialAccount's</a> balance.
+ * Transactions represent changes to a <a href="https://docs.stripe.com/api#financial_accounts">FinancialAccount's</a> balance.
  *
  * @property string $id Unique identifier for the object.
  * @property string $object String representing the object's type. Objects of the same type share the same value.
@@ -19,7 +19,7 @@ namespace AmeliaVendor\Stripe\Treasury;
  * @property null|string $flow ID of the flow that created the Transaction.
  * @property null|(object{credit_reversal?: CreditReversal, debit_reversal?: DebitReversal, inbound_transfer?: InboundTransfer, issuing_authorization?: \AmeliaVendor\Stripe\Issuing\Authorization, outbound_payment?: OutboundPayment, outbound_transfer?: OutboundTransfer, received_credit?: ReceivedCredit, received_debit?: ReceivedDebit, type: string}&\AmeliaVendor\Stripe\StripeObject) $flow_details Details of the flow that created the Transaction.
  * @property string $flow_type Type of the flow that created the Transaction.
- * @property bool $livemode Has the value <code>true</code> if the object exists in live mode or the value <code>false</code> if the object exists in test mode.
+ * @property bool $livemode If the object exists in live mode, the value is <code>true</code>. If the object exists in test mode, the value is <code>false</code>.
  * @property string $status Status of the Transaction.
  * @property (object{posted_at: null|int, void_at: null|int}&\AmeliaVendor\Stripe\StripeObject) $status_transitions
  */
@@ -44,7 +44,7 @@ class Transaction extends \AmeliaVendor\Stripe\ApiResource
     /**
      * Retrieves a list of Transaction objects.
      *
-     * @param null|array{created?: array|int, ending_before?: string, expand?: string[], financial_account: string, limit?: int, order_by?: string, starting_after?: string, status?: string, status_transitions?: array{posted_at?: array|int}} $params
+     * @param null|array{created?: array{gt?: int, gte?: int, lt?: int, lte?: int}|int, ending_before?: string, expand?: string[], financial_account: string, limit?: int, order_by?: string, starting_after?: string, status?: string, status_transitions?: array{posted_at?: array{gt?: int, gte?: int, lt?: int, lte?: int}|int}} $params
      * @param null|array|string $opts
      *
      * @return \AmeliaVendor\Stripe\Collection<Transaction> of ApiResources

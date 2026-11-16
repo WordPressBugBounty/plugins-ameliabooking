@@ -35,7 +35,7 @@ class GetCustomersCommandHandler extends CommandHandler
      * @throws Exception
      * @throws AccessDeniedException
      */
-    public function handle(GetCustomersCommand $command)
+    public function handle(GetCustomersCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $this->container->get('logged.in.user');
@@ -161,8 +161,12 @@ class GetCustomersCommandHandler extends CommandHandler
 
         $users = array_values($users);
 
+        $userAvatar = $this->container->get('user.avatar');
+
+        $userAvatar->primeCache(array_column($users, 'externalId'));
+
         foreach ($users as $key => &$user) {
-            $user['wpUserPhotoUrl'] = $this->container->get('user.avatar')->getAvatar($user['externalId']);
+            $user['wpUserPhotoUrl'] = $userAvatar->getAvatar($user['externalId']);
 
             if ($noShowTagEnabled) {
                 $user['noShowCount'] = $customersNoShowCount[$key]['count'];

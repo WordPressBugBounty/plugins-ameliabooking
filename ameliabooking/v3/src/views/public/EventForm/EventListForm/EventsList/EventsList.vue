@@ -230,7 +230,7 @@ import EventListHeaderSkeleton from '../Parts/EventListHeaderSkeleton.vue'
 import EmptyState from '../../Common/Parts/EmptyState.vue'
 
 // * Import from Vue
-import { ref, watch, inject, computed, reactive, nextTick } from 'vue'
+import { ref, watch, inject, computed, reactive, nextTick, h } from 'vue'
 
 // * Import from vuex
 import { useStore } from 'vuex'
@@ -344,8 +344,7 @@ function changePage() {
 }
 
 let filterIcon = {
-  components: { IconComponent },
-  template: `<IconComponent icon="filter"/>`,
+  render: () => h(IconComponent, { icon: 'filter' }),
 }
 
 // * Locations array
@@ -422,8 +421,7 @@ let eventSearch = computed({
 })
 
 let iconSearch = {
-  components: { IconComponent },
-  template: `<IconComponent icon="search"/>`,
+  render: () => h(IconComponent, { icon: 'search' }),
 }
 
 let tagFilter = computed({

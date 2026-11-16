@@ -291,7 +291,7 @@ class AbstractRepository
      * @return bool
      * @throws QueryExecutionException
      */
-    public function deleteByEntityId($entityId, $entityColumnName)
+    public function deleteByEntityId($entityId, $entityColumnName): bool
     {
         $params = [
             ":$entityColumnName"  => $entityId,

@@ -20,6 +20,12 @@
       @input="(currentValue, oldValue) => $emit('input', currentValue, oldValue)"
       @keyup.enter="(e) => $emit('enter', e)"
       @clear="() => $emit('clear')"
+      @mouseenter="(e) => $emit('mouseenter', e)"
+      @mouseleave="(e) => $emit('mouseleave', e)"
+      @keydown="(e) => $emit('keydown', e)"
+      @compositionstart="(e) => $emit('compositionstart', e)"
+      @compositionupdate="(e) => $emit('compositionupdate', e)"
+      @compositionend="(e) => $emit('compositionend', e)"
     >
       <!-- * Prepend Slot * -->
       <template v-if="props.prepend" #prepend>
@@ -100,6 +106,26 @@ const props = defineProps({
     // * whether to show clear button, only works when type is not 'textarea'
     type: Boolean,
     default: false,
+  },
+  clearIcon: {
+    // * custom clear icon component
+    type: [String, Object],
+  },
+  wordLimitPosition: {
+    // * word count position, valid when show-word-limit is true
+    type: String,
+    default: 'inside',
+    validator(value) {
+      return ['inside', 'outside'].includes(value)
+    },
+  },
+  inputmode: {
+    // * native input mode for virtual keyboards
+    type: String,
+  },
+  countGraphemes: {
+    // * count graphemes of input value; if set, native maxlength/minlength won't be used
+    type: Function,
   },
   formatter: {
     // * specifies the format of the value presented input.(only works when type is 'text')
@@ -222,7 +248,6 @@ const filteredProps = computed(() => {
 
   // List of props to exclude
   const excludeProps = [
-    'id',
     'type',
     'modelValue',
     'size',
@@ -254,6 +279,12 @@ const emits = defineEmits([
   'focus',
   'update:modelValue',
   'enter',
+  'mouseenter',
+  'mouseleave',
+  'keydown',
+  'compositionstart',
+  'compositionupdate',
+  'compositionend',
 ])
 
 /**

@@ -25,6 +25,7 @@ class AddCategoryController extends Controller
         'name',
         'position',
         'serviceList',
+        'translations',
         'color',
         'pictureFullPath',
         'pictureThumbPath',

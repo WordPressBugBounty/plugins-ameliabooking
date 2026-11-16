@@ -39,5 +39,5 @@ abstract class AbstractExtraApplicationService
      *
      * @throws ContainerValueNotFoundException
      */
-    abstract public function manageExtrasForServiceUpdate($service);
+    abstract public function manageExtrasForServiceUpdate($service): void;
 }

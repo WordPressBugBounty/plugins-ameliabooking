@@ -9,6 +9,7 @@ namespace AmeliaBooking\Infrastructure\Services\Payment;
 
 use AmeliaBooking\Domain\Services\Logger\LoggerInterface;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Infrastructure\Services\Middleware\MiddlewareConnectService;
 
 /**
  * Class SquareMiddlewareService
@@ -26,32 +27,44 @@ class SquareMiddlewareService
     private $logger;
 
     /**
+     * @var MiddlewareConnectService
+     */
+    private $connectService;
+
+    /**
      * SquareMiddlewareService constructor.
      *
      * @param SettingsService $settingsService
      * @param LoggerInterface $logger
+     * @param MiddlewareConnectService $connectService
      */
-    public function __construct(SettingsService $settingsService, LoggerInterface $logger)
-    {
+    public function __construct(
+        SettingsService $settingsService,
+        LoggerInterface $logger,
+        MiddlewareConnectService $connectService
+    ) {
         $squareSettings         = $settingsService->getCategorySettings('payments')['square'];
         $this->middlewareApiUrl = $squareSettings['testMode'] ?
             'https://middleware-dev.wpamelia.com/' : AMELIA_MIDDLEWARE_URL;
         $this->logger           = $logger->channel(LoggerInterface::CHANNEL_PAYMENT);
+        $this->connectService   = $connectService;
     }
 
     /**
      *
-     * @return boolean
+     * @return array|null
      *
      * @throws \Exception
      */
-    public function decrypt($savedAccessToken)
+    public function decrypt($savedAccessToken): ?array
     {
         $ch = curl_init($this->middlewareApiUrl . 'square/decrypt');
 
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $this->connectService->getSiteHeaders($this->middlewareApiUrl));
 
         curl_setopt(
             $ch,
@@ -63,17 +76,32 @@ class SquareMiddlewareService
         );
 
         $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-        if ($response && curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200) {
-            $response = json_decode($response, true);
-            set_transient(
-                'amelia_square_access_token',
-                ['access_token' => $response['result']['access_token'], 'refresh_token' => $response['result']['refresh_token']],
-                604800
-            );
-        } else {
-            $response = null;
+        if ($httpCode === 401) {
+            $this->connectService->forgetSite($this->middlewareApiUrl);
         }
+
+        if (!$response || $httpCode !== 200) {
+            $this->logger->error(
+                'Square access token decrypt failed',
+                [
+                    'gateway'     => 'square',
+                    'curl_error'  => curl_error($ch),
+                    'http_status' => $httpCode,
+                ]
+            );
+
+            return null;
+        }
+
+        $response = json_decode($response, true);
+
+        set_transient(
+            'amelia_square_access_token',
+            ['access_token' => $response['result']['access_token'], 'refresh_token' => $response['result']['refresh_token']],
+            604800
+        );
 
         return $response['result'];
     }
@@ -132,15 +160,21 @@ class SquareMiddlewareService
      *
      * @throws \Exception
      */
-    public function refreshAccessToken($savedAccessToken, $testMode)
+    public function refreshAccessToken($savedAccessToken, $testMode): ?array
     {
         $accessToken = $this->getAccessToken($savedAccessToken);
+
+        if (empty($accessToken['refresh_token'])) {
+            return null;
+        }
 
         $ch = curl_init($this->middlewareApiUrl . 'square/refresh?testMode=' . $testMode);
 
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $this->connectService->getSiteHeaders($this->middlewareApiUrl));
 
         curl_setopt(
             $ch,
@@ -151,8 +185,13 @@ class SquareMiddlewareService
         );
 
         $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-        if ($response && curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200) {
+        if ($httpCode === 401) {
+            $this->connectService->forgetSite($this->middlewareApiUrl);
+        }
+
+        if ($response && $httpCode === 200) {
             $response = json_decode($response, true);
         } else {
             $this->logger->error(
@@ -160,7 +199,7 @@ class SquareMiddlewareService
                 [
                     'gateway' => 'square',
                     'curl_error' => curl_error($ch),
-                    'http_status' => curl_getinfo($ch, CURLINFO_HTTP_CODE),
+                    'http_status' => $httpCode,
                 ]
             );
 
@@ -170,22 +209,8 @@ class SquareMiddlewareService
         return $response;
     }
 
-    public function getAuthUrl($testMode)
+    public function getAuthUrl(): string
     {
-        $ch = curl_init(
-            $this->middlewareApiUrl . 'square/authorization/url?testMode=' . $testMode . '&admin_ajax_url=' . urlencode(admin_url('admin-ajax.php', ''))
-        );
-
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-
-        $response = curl_exec($ch);
-
-        $url = null;
-        if ($response) {
-            $response = json_decode($response, true);
-            $url      = $response['result'];
-        }
-
-        return $url;
+        return $this->connectService->getStartUrl('square', $this->middlewareApiUrl);
     }
 }

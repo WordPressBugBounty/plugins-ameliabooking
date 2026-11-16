@@ -2,34 +2,23 @@
 
 namespace AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce;
 
-use AmeliaBooking\Domain\Services\Settings\SettingsService;
-
 /**
  * Class StarterWooCommerceService
  *
  * @package AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce
  */
-class StarterWooCommerceService
+class StarterWooCommerceService extends AbstractWooCommerceService
 {
-    /** @var SettingsService $settingsService */
-    public static $settingsService;
-
-    public const AMELIA = 'ameliabooking';
-
-    public static function init($settingsService)
+    public static function init($settingsService): void
     {
     }
 
-    public static function setContainer($container)
+    public static function getPageUrl($appointmentData): string
     {
+        return '';
     }
 
-    public static function isEnabled()
-    {
-        return false;
-    }
-
-    public static function getPaymentLink($orderId)
+    public static function getPaymentLink($data, $price, $oldOrderId, $payFullPrice): array
     {
         return [];
     }
@@ -39,7 +28,11 @@ class StarterWooCommerceService
         return null;
     }
 
-    public static function updateItemMetaData($orderId, $orderItemId, $reservation)
+    public static function updateItemMetaData($orderId, $orderItemId, $reservation): void
+    {
+    }
+
+    public static function orderItemMeta($item_id, $item, $order)
     {
     }
 
@@ -53,7 +46,7 @@ class StarterWooCommerceService
         return null;
     }
 
-    public static function getCacheData($orderId)
+    public static function getCacheData($orderId): ?array
     {
         return null;
     }
@@ -63,7 +56,8 @@ class StarterWooCommerceService
         return $postId;
     }
 
-    public static function getInitialProducts()
+    public static function addToCart($data): bool
     {
+        return false;
     }
 }

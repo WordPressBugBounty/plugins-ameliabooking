@@ -1,8 +1,6 @@
 import { reactive } from 'vue'
-import moment from 'moment'
 import { settings } from '../../../plugins/settings'
 import httpClient from '../../../plugins/axios'
-import { useAppointmentBookingAmountData } from '../common/appointments'
 import { usePackageBookingPrice } from '../admin/package'
 import { useEventBookingsPrice } from '../admin/event'
 
@@ -169,45 +167,25 @@ function usePaymentMethods(entitySettings) {
   return paymentOptions
 }
 
-function usePayable(store, reservation) {
+function usePayable(reservation) {
   switch (reservation.type) {
-    case 'appointment': {
-      let amountData = useAppointmentBookingAmountData(
-        store,
-        {
-          price: reservation.bookings[0].price,
-          persons: reservation.bookings[0].persons,
-          aggregatedPrice: reservation.bookings[0].aggregatedPrice,
-          extras: reservation.bookings[0].extras,
-          serviceId: null,
-          tax: reservation.bookings[0].tax,
-          coupon: reservation.bookings[0].coupon,
-        },
-        false,
-      )
-
+    case 'appointment':
       return (
-        amountData.total - amountData.discount + amountData.tax >
-        reservation.bookings[0].payments
-          .filter((p) => p.status !== 'refunded' && p.status !== 'pending')
-          .reduce((partialSum, a) => partialSum + a.amount, 0)
+        reservation.bookings[0].paymentSummary.subtotal -
+          reservation.bookings[0].paymentSummary.discount +
+          reservation.bookings[0].paymentSummary.tax +
+          (reservation.bookings[0].paymentSummary.wcTax || 0) >
+        reservation.bookings[0].paymentSummary.paid
       )
-    }
-
     case 'event':
       return (
         useEventBookingsPrice(reservation) >
-        reservation.bookings[0].payments
-          .filter((p) => p.status !== 'refunded' && p.status !== 'pending')
-          .reduce((partialSum, a) => partialSum + a.amount, 0)
+        reservation.bookings
+          .filter((booking) => ['approved', 'pending'].includes(booking.status))
+          .reduce((sum, booking) => sum + booking.paymentSummary.paid, 0)
       )
     case 'package':
-      return (
-        usePackageBookingPrice(reservation) >
-        reservation.payments
-          .filter((p) => p.status !== 'refunded' && p.status !== 'pending')
-          .reduce((partialSum, a) => partialSum + a.amount, 0)
-      )
+      return usePackageBookingPrice(reservation) > reservation.paymentSummary.paid
   }
 }
 

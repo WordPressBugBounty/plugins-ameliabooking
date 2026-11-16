@@ -4,6 +4,8 @@ namespace AmeliaBooking\Infrastructure\Licence\Lite;
 
 use AmeliaBooking\Domain\Services as DomainServices;
 use AmeliaBooking\Infrastructure\Services as InfrastructureServices;
+use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService;
+use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\StarterWooCommerceService;
 use AmeliaBooking\Infrastructure\Common\Container;
 
 /**
@@ -201,5 +203,15 @@ class InfrastructureService
     public static function getQrCodeService($c)
     {
         return new InfrastructureServices\QrCode\StarterQrCodeInfrastructureService($c);
+    }
+
+    /**
+     * @param Container $c
+     *
+     * @return AbstractWooCommerceService
+     */
+    public static function getWooCommerceService($c)
+    {
+        return new StarterWooCommerceService();
     }
 }

@@ -290,7 +290,7 @@ class ProviderApplicationService
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function createProvider($fields, $bb = false)
+    public function createProvider($fields, $bb = false): CommandResult
     {
         /** @var UserApplicationService $userAS */
         $userAS = $this->container->get('application.user.service');
@@ -337,9 +337,13 @@ class ProviderApplicationService
         try {
             $userId = $this->add($user);
 
-            if ($fields['externalId'] === 0) {
-                $userAS->setWpUserIdForNewUser($userId, $user, Entities::PROVIDER, $fields['password']);
-            }
+            $userAS->createWpUserFromRequestIfAllowed(
+                isset($fields['externalId']) ? $fields['externalId'] : null,
+                $userId,
+                $user,
+                Entities::PROVIDER,
+                !empty($fields['password']) ? $fields['password'] : null
+            );
 
             if (!empty($fields['password'])) {
                 $newPassword = new Password($fields['password']);

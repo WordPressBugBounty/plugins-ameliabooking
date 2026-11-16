@@ -2,8 +2,10 @@
 
 namespace AmeliaBooking\Infrastructure\WP\UserRoles;
 
+use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Infrastructure\WP\config\Roles;
 use AmeliaBooking\Infrastructure\WP\InstallActions\ActivationRolesHook;
+use AmeliaBooking\Infrastructure\WP\SettingsService\SettingsStorage;
 
 /**
  * Class UserRoles
@@ -13,9 +15,24 @@ use AmeliaBooking\Infrastructure\WP\InstallActions\ActivationRolesHook;
 class UserRoles
 {
     /**
+     * Capabilities added to the configured roles after those roles first shipped, keyed by the id that is
+     * stored once the group has been granted. add_role() only runs for a role that does not exist yet, so a
+     * role created by an older version never receives them - but re-adding every configured capability on
+     * each activation (which runs on every plugin update) would also hand back whatever an administrator
+     * removed on purpose. Each group is therefore granted exactly once.
+     */
+    private const CAPABILITY_MIGRATIONS = [
+        'reviews' => [
+            'amelia_read_reviews',
+            'amelia_write_reviews',
+            'amelia_delete_reviews',
+        ],
+    ];
+
+    /**
      * @param $roles
      */
-    public static function init($roles)
+    public static function init($roles): void
     {
         /** @var array $roles */
         foreach ($roles as $role) {
@@ -25,18 +42,24 @@ class UserRoles
                 self::updateRoleLabel($role['name'], $role['label']);
             }
         }
+
+        self::migrateRoleCapabilities($roles);
     }
 
     /**
      * Re-apply Amelia role display names (white-label plugin name when enabled).
      */
-    public static function syncRoleLabels()
+    public static function syncRoleLabels(): void
     {
         self::syncSuperAdminRoleAvailability();
 
         $roles = new Roles();
 
-        self::init($roles());
+        foreach ($roles() as $role) {
+            if (\wp_roles()->is_role($role['name'])) {
+                self::updateRoleLabel($role['name'], $role['label']);
+            }
+        }
     }
 
     /**
@@ -77,6 +100,46 @@ class UserRoles
         }
 
         return $roles;
+    }
+
+    /**
+     * Grants each not yet applied CAPABILITY_MIGRATIONS group to the roles whose configuration enables it.
+     *
+     * @param array $roles
+     */
+    private static function migrateRoleCapabilities(array $roles): void
+    {
+        $settingsService = new SettingsService(new SettingsStorage());
+
+        $applied = (array)$settingsService->getSetting('migrations', 'roleCapabilities');
+
+        $pending = array_diff_key(self::CAPABILITY_MIGRATIONS, array_flip($applied));
+
+        if (!$pending) {
+            return;
+        }
+
+        foreach ($roles as $role) {
+            $wpRole = \get_role($role['name']);
+
+            if ($wpRole === null) {
+                continue;
+            }
+
+            foreach ($pending as $capabilities) {
+                foreach ($capabilities as $capability) {
+                    if (!empty($role['capabilities'][$capability])) {
+                        $wpRole->add_cap($capability);
+                    }
+                }
+            }
+        }
+
+        $settingsService->setSetting(
+            'migrations',
+            'roleCapabilities',
+            array_merge($applied, array_keys($pending))
+        );
     }
 
     /**

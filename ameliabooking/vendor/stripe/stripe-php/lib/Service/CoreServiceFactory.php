@@ -14,6 +14,7 @@ namespace AmeliaVendor\Stripe\Service;
  * @property ApplicationFeeService $applicationFees
  * @property Apps\AppsServiceFactory $apps
  * @property BalanceService $balance
+ * @property BalanceSettingsService $balanceSettings
  * @property BalanceTransactionService $balanceTransactions
  * @property Billing\BillingServiceFactory $billing
  * @property BillingPortal\BillingPortalServiceFactory $billingPortal
@@ -42,14 +43,17 @@ namespace AmeliaVendor\Stripe\Service;
  * @property InvoiceService $invoices
  * @property Issuing\IssuingServiceFactory $issuing
  * @property MandateService $mandates
+ * @property PaymentAttemptRecordService $paymentAttemptRecords
  * @property PaymentIntentService $paymentIntents
  * @property PaymentLinkService $paymentLinks
  * @property PaymentMethodConfigurationService $paymentMethodConfigurations
  * @property PaymentMethodDomainService $paymentMethodDomains
  * @property PaymentMethodService $paymentMethods
+ * @property PaymentRecordService $paymentRecords
  * @property PayoutService $payouts
  * @property PlanService $plans
  * @property PriceService $prices
+ * @property ProductCatalog\ProductCatalogServiceFactory $productCatalog
  * @property ProductService $products
  * @property PromotionCodeService $promotionCodes
  * @property QuoteService $quotes
@@ -71,6 +75,7 @@ namespace AmeliaVendor\Stripe\Service;
  * @property TaxRateService $taxRates
  * @property Terminal\TerminalServiceFactory $terminal
  * @property TestHelpers\TestHelpersServiceFactory $testHelpers
+ * @property ThreeDSecure\ThreeDSecureServiceFactory $threeDSecure
  * @property TokenService $tokens
  * @property TopupService $topups
  * @property TransferService $transfers
@@ -94,6 +99,7 @@ class CoreServiceFactory extends AbstractServiceFactory
         'applicationFees' => ApplicationFeeService::class,
         'apps' => \AmeliaVendor\Stripe\Service\Apps\AppsServiceFactory::class,
         'balance' => BalanceService::class,
+        'balanceSettings' => BalanceSettingsService::class,
         'balanceTransactions' => BalanceTransactionService::class,
         'billing' => \AmeliaVendor\Stripe\Service\Billing\BillingServiceFactory::class,
         'billingPortal' => \AmeliaVendor\Stripe\Service\BillingPortal\BillingPortalServiceFactory::class,
@@ -122,14 +128,17 @@ class CoreServiceFactory extends AbstractServiceFactory
         'invoices' => InvoiceService::class,
         'issuing' => \AmeliaVendor\Stripe\Service\Issuing\IssuingServiceFactory::class,
         'mandates' => MandateService::class,
+        'paymentAttemptRecords' => PaymentAttemptRecordService::class,
         'paymentIntents' => PaymentIntentService::class,
         'paymentLinks' => PaymentLinkService::class,
         'paymentMethodConfigurations' => PaymentMethodConfigurationService::class,
         'paymentMethodDomains' => PaymentMethodDomainService::class,
         'paymentMethods' => PaymentMethodService::class,
+        'paymentRecords' => PaymentRecordService::class,
         'payouts' => PayoutService::class,
         'plans' => PlanService::class,
         'prices' => PriceService::class,
+        'productCatalog' => \AmeliaVendor\Stripe\Service\ProductCatalog\ProductCatalogServiceFactory::class,
         'products' => ProductService::class,
         'promotionCodes' => PromotionCodeService::class,
         'quotes' => QuoteService::class,
@@ -151,6 +160,7 @@ class CoreServiceFactory extends AbstractServiceFactory
         'taxRates' => TaxRateService::class,
         'terminal' => \AmeliaVendor\Stripe\Service\Terminal\TerminalServiceFactory::class,
         'testHelpers' => \AmeliaVendor\Stripe\Service\TestHelpers\TestHelpersServiceFactory::class,
+        'threeDSecure' => \AmeliaVendor\Stripe\Service\ThreeDSecure\ThreeDSecureServiceFactory::class,
         'tokens' => TokenService::class,
         'topups' => TopupService::class,
         'transfers' => TransferService::class,

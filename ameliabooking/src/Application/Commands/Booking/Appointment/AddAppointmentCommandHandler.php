@@ -12,6 +12,7 @@ use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\BookingUnavailableException;
 use AmeliaBooking\Domain\Common\Exceptions\CustomerBookedException;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
+use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Service;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
@@ -83,15 +84,37 @@ class AddAppointmentCommandHandler extends CommandHandler
                 throw new AccessDeniedException('You are not allowed to add appointments');
             }
 
-            if (!$command->getPermissionService()->currentUserCanWrite(Entities::APPOINTMENTS)) {
-                throw new AccessDeniedException('You are not allowed to add appointments for this provider');
+            if (!$command->getPermissionService()->userCanWrite($user, Entities::APPOINTMENTS)) {
+                throw new AccessDeniedException('You are not allowed to write appointments');
+            }
+
+            // Without amelia_write_others_appointments a provider may only book for themselves,
+            // in the appointment itself and in every recurring occurrence it generates.
+            if (!$command->getPermissionService()->currentUserCanWriteOthers(Entities::APPOINTMENTS)) {
+                $providerIds = $command->getField('providerId') !== null
+                    ? [(int)$command->getField('providerId')]
+                    : [];
+
+                foreach ((array)$command->getField('recurring') as $recurringData) {
+                    if (!empty($recurringData['providerId'])) {
+                        $providerIds[] = (int)$recurringData['providerId'];
+                    }
+                }
+
+                foreach ($providerIds as $providerId) {
+                    if ($providerId !== $user->getId()->getValue()) {
+                        throw new AccessDeniedException(
+                            'You are not allowed to add appointments for this provider'
+                        );
+                    }
+                }
             }
         }
 
         $this->checkMandatoryFields($command);
 
-        /** @var AppointmentRepository $appointmentRepo */
-        $appointmentRepo = $this->container->get('domain.booking.appointment.repository');
+        /** @var AppointmentRepository $appointmentRepository */
+        $appointmentRepository = $this->container->get('domain.booking.appointment.repository');
         /** @var AppointmentApplicationService $appointmentAS */
         $appointmentAS = $this->container->get('application.booking.appointment.service');
         /** @var BookableApplicationService $bookableAS */
@@ -101,18 +124,30 @@ class AddAppointmentCommandHandler extends CommandHandler
         /** @var ReservationServiceInterface $reservationService */
         $reservationService = $this->container->get('application.reservation.service')->get(Entities::APPOINTMENT);
 
-        if ($missingEntity = $entityService->getMissingEntityForAppointment($command->getFields())) {
+        $appointmentData = $command->getFields();
+
+        if ($missingEntity = $entityService->getMissingEntityForAppointment($appointmentData)) {
             return $entityService->getMissingEntityResponse($missingEntity);
         }
 
-        if (
-            ($userAS->isProvider($user) &&
-            (int)$command->getField('providerId') !== $user->getId()->getValue())
-        ) {
-            throw new AccessDeniedException('You are not allowed to add appointments for this provider');
-        }
+        foreach ($command->getField('recurring') as $recurringData) {
+            // Generated occurrences omit bookings, serviceId, and providerId and inherit them below.
+            $recurringData = array_merge(
+                $recurringData,
+                [
+                    'bookings'   => !empty($recurringData['bookings']) ?
+                        $recurringData['bookings'] : $appointmentData['bookings'],
+                    'providerId' => !empty($recurringData['providerId']) ?
+                        $recurringData['providerId'] : $appointmentData['providerId'],
+                    'serviceId'  => !empty($recurringData['serviceId']) ?
+                        $recurringData['serviceId'] : $appointmentData['serviceId'],
+                ]
+            );
 
-        $appointmentData = $command->getFields();
+            if ($missingEntity = $entityService->getMissingEntityForAppointment($recurringData)) {
+                return $entityService->getMissingEntityResponse($missingEntity);
+            }
+        }
 
         $paymentData = !empty($command->getField('payment')) ? array_merge($command->getField('payment'), ['isBackendBooking' => true]) :
             ['amount' => 0, 'gateway' => 'onSite', 'isBackendBooking' => true];
@@ -124,39 +159,16 @@ class AddAppointmentCommandHandler extends CommandHandler
 
         do_action('amelia_before_appointment_added', $appointmentData, $service ? $service->toArray() : null, $paymentData);
 
-        $maxDuration = 0;
-
-        foreach ($appointmentData['bookings'] as $key => $booking) {
-            if ($booking['duration'] > $maxDuration && ($booking['status'] === BookingStatus::APPROVED || BookingStatus::PENDING)) {
-                $maxDuration = $booking['duration'];
-            }
-
-            $couponId = !empty($booking['coupon']['id'])
-                ? $booking['coupon']['id']
-                : (!empty($booking['couponId']) ? $booking['couponId'] : null);
-
-            if ($couponId) {
-                /** @var CouponRepository $couponRepository */
-                $couponRepository = $this->getContainer()->get('domain.coupon.repository');
-
-                /** @var Coupon $coupon */
-                $coupon = $couponRepository->getById($couponId);
-
-                $appointmentData['bookings'][$key]['coupon'] = $coupon ? $coupon->toArray() : null;
-            }
-        }
-
-        if ($maxDuration) {
-            $service->setDuration(new PositiveDuration($maxDuration));
-        }
-
         $appointmentAS->convertTime($appointmentData);
 
         $reservationService->manageTaxes($appointmentData);
 
-        $appointmentRepo->beginTransaction();
+        $appointmentRepository->beginTransaction();
 
         $ignoredData = [];
+
+        /** @var Collection $recurringAppointments */
+        $recurringAppointments = new Collection();
 
         /** @var Appointment $existingAppointment */
         $existingAppointment = $appointmentAS->getAlreadyBookedAppointment($appointmentData, false, $service);
@@ -167,58 +179,19 @@ class AddAppointmentCommandHandler extends CommandHandler
             $service
         );
 
-        if ($existingAppointment && !empty($appointmentData['internalNotes'])) {
-            if (
-                $existingAppointment->getInternalNotes() &&
-                $existingAppointment->getInternalNotes()->getValue()
-            ) {
-                $appointment->setInternalNotes(
-                    new Description(
-                        $existingAppointment->getInternalNotes()->getValue() .
-                        PHP_EOL .
-                        PHP_EOL .
-                        $appointmentData['internalNotes']
-                    )
-                );
-            } else {
-                $appointment->setInternalNotes(
-                    new Description(
-                        $appointmentData['internalNotes']
-                    )
-                );
-            }
-        }
+        $result = $this->bookAppointment(
+            $appointment,
+            $existingAppointment,
+            $service,
+            $appointmentData,
+            $paymentData,
+            $ignoredData
+        );
 
-        try {
-            $appointmentAS->addOrEditAppointment(
-                $appointment,
-                $existingAppointment,
-                $service,
-                $appointmentData,
-                $paymentData
-            );
-        } catch (CustomerBookedException $e) {
-            $appointmentRepo->rollback();
+        if ($result->getResult() === CommandResult::RESULT_ERROR) {
+            $appointmentRepository->rollback();
 
-            $result->setResult(CommandResult::RESULT_ERROR);
-            $result->setMessage($e->getMessage());
-            $result->setData(
-                [
-                    'customerAlreadyBooked' => true
-                ]
-            );
-
-            return $result;
-        } catch (BookingUnavailableException $e) {
-            $appointmentRepo->rollback();
-
-            $result->setResult(CommandResult::RESULT_ERROR);
-            $result->setMessage($e->getMessage());
-            $result->setData(
-                [
-                    'timeSlotUnavailable' => true
-                ]
-            );
+            $this->restoreAppointment($appointment, $ignoredData);
 
             return $result;
         }
@@ -251,6 +224,217 @@ class AddAppointmentCommandHandler extends CommandHandler
             }
         }
 
+        $recurringResults = [];
+
+        foreach ($command->getField('recurring') as $recurringData) {
+            $recurringAppointmentData = array_merge(
+                $appointmentData,
+                [
+                    'bookingStart'       => $recurringData['bookingStart'],
+                    'locationId'         => !empty($recurringData['locationId']) ?
+                        $recurringData['locationId'] : ($appointmentData['locationId'] ?? null),
+                    'providerId'         => !empty($recurringData['providerId']) ?
+                        $recurringData['providerId'] : $appointmentData['providerId'],
+                    'serviceId'          => !empty($recurringData['serviceId']) ?
+                        $recurringData['serviceId'] : $appointmentData['serviceId'],
+                    'bookings'           => !empty($recurringData['bookings']) ?
+                        $recurringData['bookings'] : $appointmentData['bookings'],
+                    'timeZone'           => !empty($recurringData['timeZone']) ?
+                        $recurringData['timeZone'] : ($appointmentData['timeZone'] ?? null),
+                    // Cart appointments carry their own values, generated recurring occurrences
+                    // omit the keys and keep the ones from the appointment they repeat
+                    'internalNotes'      => array_key_exists('internalNotes', $recurringData) ?
+                        $recurringData['internalNotes'] : ($appointmentData['internalNotes'] ?? null),
+                    'notifyParticipants' => array_key_exists('notifyParticipants', $recurringData) ?
+                        $recurringData['notifyParticipants'] : $appointmentData['notifyParticipants'],
+                    'lessonSpace'        => array_key_exists('lessonSpace', $recurringData) ?
+                        $recurringData['lessonSpace'] : ($appointmentData['lessonSpace'] ?? null),
+                    'parentId'           => $appointment->getId()->getValue(),
+                ]
+            );
+
+            $appointmentAS->convertTime($recurringAppointmentData);
+
+            $reservationService->manageTaxes($recurringAppointmentData);
+
+            /** @var Service $recurringService */
+            $recurringService = $bookableAS->getAppointmentService(
+                $recurringAppointmentData['serviceId'],
+                $recurringAppointmentData['providerId']
+            );
+
+            /** @var Appointment $existingRecurringAppointment */
+            $existingRecurringAppointment = $appointmentAS->getAlreadyBookedAppointment(
+                $recurringAppointmentData,
+                false,
+                $recurringService
+            );
+
+            /** @var Appointment $recurringAppointment */
+            $recurringAppointment = $appointmentAS->build(
+                $existingRecurringAppointment ? $existingRecurringAppointment->toArray() : $recurringAppointmentData,
+                $recurringService
+            );
+
+            $result = $this->bookAppointment(
+                $recurringAppointment,
+                $existingRecurringAppointment,
+                $recurringService,
+                $recurringAppointmentData,
+                $paymentData,
+                $ignoredData
+            );
+
+            if ($result->getResult() === CommandResult::RESULT_ERROR) {
+                $appointmentRepository->rollback();
+
+                $this->restoreAppointment($appointment, $ignoredData);
+
+                $this->restoreAppointment($recurringAppointment, $ignoredData);
+
+                /** @var Appointment $savedRecurringAppointment */
+                foreach ($recurringAppointments->getItems() as $savedRecurringAppointment) {
+                    $this->restoreAppointment($savedRecurringAppointment, $ignoredData);
+                }
+
+                return $result;
+            }
+
+            $recurringAppointments->addItem($recurringAppointment);
+        }
+
+        /** @var Appointment $recurringAppointment */
+        foreach ($recurringAppointments->getItems() as $recurringAppointment) {
+            $recurringResults[] = [
+                Entities::APPOINTMENT => $recurringAppointment->toArray(),
+            ];
+        }
+
+        $result->setResult(CommandResult::RESULT_SUCCESS);
+        $result->setMessage('Successfully added new appointment');
+        $result->setData(
+            [
+                Entities::APPOINTMENT => $appointment->toArray(),
+                'recurring'           => $recurringResults,
+                'isCart'              => $command->getField('isCart'),
+            ]
+        );
+
+        $appointmentRepository->commit();
+
+        do_action('amelia_after_appointment_added', $appointment ? $appointment->toArray() : null, $service ? $service->toArray() : null, $paymentData);
+
+        return $result;
+    }
+
+    /**
+     * @param Appointment $appointment
+     * @param array       $ignoredData
+     *
+     * @return void
+     * @throws QueryExecutionException
+     */
+    private function restoreAppointment($appointment, $ignoredData): void
+    {
+        /** @var AppointmentApplicationService $appointmentAS */
+        $appointmentAS = $this->container->get('application.booking.appointment.service');
+
+        /** @var AppointmentRepository $appointmentRepository */
+        $appointmentRepository = $this->container->get('domain.booking.appointment.repository');
+
+        $appointmentId = $appointment->getId() ? $appointment->getId()->getValue() : null;
+
+        // Fallback cleanup: rollback() is a no-op on non-InnoDB tables and when a nested
+        // transaction in the booking flow has already committed the outer one. If the row
+        // is gone the rollback did its job and there is nothing left to clean up.
+        if ($appointmentId && !$appointmentRepository->getIds(['id' => [$appointmentId]])) {
+            return;
+        }
+
+        $appointmentAS->delete($appointment, $ignoredData);
+
+        if ($appointmentId && !empty($ignoredData[$appointmentId])) {
+            $appointmentRepository->updateFieldById(
+                $appointmentId,
+                $ignoredData[$appointmentId]['status'],
+                'status'
+            );
+        }
+    }
+
+    /**
+     * @param Appointment $appointment
+     * @param Appointment $existingAppointment
+     * @param Service     $service
+     * @param array       $appointmentData
+     * @param array       $paymentData
+     * @param array       $ignoredData
+     *
+     * @return CommandResult
+     */
+    private function bookAppointment(
+        $appointment,
+        $existingAppointment,
+        $service,
+        $appointmentData,
+        $paymentData,
+        &$ignoredData
+    ): CommandResult {
+        $result = new CommandResult();
+
+        /** @var AppointmentApplicationService $appointmentAS */
+        $appointmentAS = $this->container->get('application.booking.appointment.service');
+
+        /** @var CouponRepository $couponRepository */
+        $couponRepository = $this->getContainer()->get('domain.coupon.repository');
+
+        $maxDuration = 0;
+
+        /** @var CustomerBooking $booking */
+        foreach ($appointment->getBookings()->getItems() as $booking) {
+            if (
+                $booking->getDuration() &&
+                $booking->getStatus() &&
+                $booking->getDuration()->getValue() > $maxDuration &&
+                (
+                    $booking->getStatus()->getValue() === BookingStatus::APPROVED ||
+                    $booking->getStatus()->getValue() === BookingStatus::PENDING
+                )
+            ) {
+                $maxDuration = $booking->getDuration()->getValue();
+            }
+
+            $couponId = $booking->getCoupon() && $booking->getCoupon()->getId() && $booking->getCoupon()->getId()->getValue()
+                ? $booking->getCoupon()->getId()->getValue()
+                : ($booking->getCouponId() && $booking->getCouponId()->getValue() ? $booking->getCouponId()->getValue() : null);
+
+            if ($couponId) {
+                /** @var Coupon $coupon */
+                $coupon = $couponRepository->getById($couponId);
+
+                $booking->setCoupon($coupon ? $coupon : null);
+            }
+        }
+
+        if ($maxDuration) {
+            $service->setDuration(new PositiveDuration($maxDuration));
+        }
+
+        if (
+            $existingAppointment &&
+            $existingAppointment->getInternalNotes() &&
+            $existingAppointment->getInternalNotes()->getValue()
+        ) {
+            $newNotes = $appointment->getInternalNotes() ? $appointment->getInternalNotes()->getValue() : '';
+
+            $appointment->setInternalNotes(
+                new Description(
+                    $existingAppointment->getInternalNotes()->getValue() .
+                    ($newNotes !== '' ? PHP_EOL . PHP_EOL . $newNotes : '')
+                )
+            );
+        }
+
         if ($existingAppointment !== null) {
             $existingAppointmentId = $existingAppointment->getId()->getValue();
 
@@ -265,155 +449,45 @@ class AddAppointmentCommandHandler extends CommandHandler
             }
         }
 
-        $error = false;
-
-        $recurringAppointments = [];
-
-        foreach ($command->getField('recurring') as $recurringData) {
-            $recurringAppointmentData = array_merge(
+        try {
+            $appointmentAS->addOrEditAppointment(
+                $appointment,
+                $existingAppointment,
+                $service,
                 $appointmentData,
+                $paymentData
+            );
+        } catch (CustomerBookedException $e) {
+            $result->setResult(CommandResult::RESULT_ERROR);
+            $result->setMessage($e->getMessage());
+            $result->setData(
                 [
-                    'bookingStart' => $recurringData['bookingStart'],
-                    'locationId'   => $recurringData['locationId'],
-                    'parentId'     => $appointment->getId()->getValue()
+                    'customerAlreadyBooked' => true
                 ]
             );
 
-            $appointmentAS->convertTime($recurringAppointmentData);
-
-            /** @var Appointment $existingRecurringAppointment */
-            $existingRecurringAppointment = $appointmentAS->getAlreadyBookedAppointment(
-                $recurringAppointmentData,
-                false,
-                $service
+            return $result;
+        } catch (BookingUnavailableException $e) {
+            $result->setResult(CommandResult::RESULT_ERROR);
+            $result->setMessage($e->getMessage());
+            $result->setData(
+                [
+                    'timeSlotUnavailable' => true
+                ]
             );
 
-            /** @var Appointment $recurringAppointment */
-            $recurringAppointment = $appointmentAS->build(
-                $existingRecurringAppointment ? $existingRecurringAppointment->toArray() : $recurringAppointmentData,
-                $service
+            return $result;
+        } catch (Exception $e) {
+            $result->setResult(CommandResult::RESULT_ERROR);
+            $result->setMessage($e->getMessage());
+            $result->setData(
+                [
+                    'serverError' => true,
+                ]
             );
 
-            if ($existingRecurringAppointment && $recurringAppointmentData['internalNotes']) {
-                if (
-                    $existingRecurringAppointment->getInternalNotes() &&
-                    $existingRecurringAppointment->getInternalNotes()->getValue()
-                ) {
-                    $recurringAppointment->setInternalNotes(
-                        new Description(
-                            $existingRecurringAppointment->getInternalNotes()->getValue() .
-                            PHP_EOL .
-                            PHP_EOL .
-                            $recurringAppointmentData['internalNotes']
-                        )
-                    );
-                } else {
-                    $recurringAppointment->setInternalNotes(
-                        new Description(
-                            $recurringAppointmentData['internalNotes']
-                        )
-                    );
-                }
-            }
-
-            try {
-                $appointmentAS->addOrEditAppointment(
-                    $recurringAppointment,
-                    $existingRecurringAppointment,
-                    $service,
-                    $recurringAppointmentData,
-                    $paymentData
-                );
-            } catch (CustomerBookedException $e) {
-                $appointmentRepo->rollback();
-
-                $result->setResult(CommandResult::RESULT_ERROR);
-                $result->setMessage($e->getMessage());
-                $result->setData(
-                    [
-                        'customerAlreadyBooked' => true
-                    ]
-                );
-
-                $error = true;
-            } catch (BookingUnavailableException $e) {
-                $appointmentRepo->rollback();
-
-                $result->setResult(CommandResult::RESULT_ERROR);
-                $result->setMessage($e->getMessage());
-                $result->setData(
-                    [
-                        'timeSlotUnavailable' => true
-                    ]
-                );
-
-                $error = true;
-            }
-
-            if ($error) {
-                $appointmentAS->delete($appointment, $ignoredData);
-
-                if (
-                    $appointment->getId() &&
-                    $appointment->getId()->getValue() &&
-                    !empty($ignoredData[$appointment->getId()->getValue()])
-                ) {
-                    $appointmentRepo->updateFieldById(
-                        $appointment->getId()->getValue(),
-                        $ignoredData[$appointment->getId()->getValue()]['status'],
-                        'status'
-                    );
-                }
-
-                foreach ($recurringAppointments as $savedRecurringAppointment) {
-                    $appointmentAS->delete(
-                        $appointmentAS->build($savedRecurringAppointment[Entities::APPOINTMENT], $service),
-                        $ignoredData
-                    );
-
-                    if (!empty($ignoredData[$savedRecurringAppointment[Entities::APPOINTMENT]['id']])) {
-                        $appointmentRepo->updateFieldById(
-                            $savedRecurringAppointment[Entities::APPOINTMENT]['id'],
-                            $ignoredData[$savedRecurringAppointment[Entities::APPOINTMENT]['id']]['status'],
-                            'status'
-                        );
-                    }
-                }
-
-                return $result;
-            }
-
-            if ($existingRecurringAppointment !== null) {
-                $existingAppointmentId = $existingRecurringAppointment->getId()->getValue();
-
-                $ignoredData[$existingAppointmentId] = [
-                    'status'      => $existingRecurringAppointment->getStatus()->getValue(),
-                    'bookingsIds' => [],
-                ];
-
-                /** @var CustomerBooking $booking */
-                foreach ($existingRecurringAppointment->getBookings()->getItems() as $booking) {
-                    $ignoredData[$existingAppointmentId]['bookingsIds'][$booking->getId()->getValue()] = true;
-                }
-            }
-
-            $recurringAppointments[] = [
-                Entities::APPOINTMENT => $recurringAppointment->toArray()
-            ];
+            return $result;
         }
-
-        $result->setResult(CommandResult::RESULT_SUCCESS);
-        $result->setMessage('Successfully added new appointment');
-        $result->setData(
-            [
-                Entities::APPOINTMENT => $appointment->toArray(),
-                'recurring'           => $recurringAppointments
-            ]
-        );
-
-        $appointmentRepo->commit();
-
-        do_action('amelia_after_appointment_added', $appointment ? $appointment->toArray() : null, $service ? $service->toArray() : null, $paymentData);
 
         return $result;
     }

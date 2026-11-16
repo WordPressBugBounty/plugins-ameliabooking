@@ -40,7 +40,7 @@ class GetServicesCommandHandler extends CommandHandler
      * @throws AccessDeniedException
      * @throws ContainerException
      */
-    public function handle(GetServicesCommand $command)
+    public function handle(GetServicesCommand $command): CommandResult
     {
         /** @var AbstractUser|null $currentUser */
         $currentUser = $this->container->get('logged.in.user');
@@ -69,6 +69,10 @@ class GetServicesCommandHandler extends CommandHandler
             $currentUser &&
             $currentUser->getType() === AbstractUser::USER_ROLE_PROVIDER
         ) {
+            if (!$currentUser->getId()) {
+                throw new AccessDeniedException('You are not allowed to read services.');
+            }
+
             $params['providers'] = [$currentUser->getId()->getValue()];
         }
 

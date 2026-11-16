@@ -7,6 +7,7 @@ use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\DB\WPDB\Statement;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
@@ -297,10 +298,10 @@ class CustomerBookingRepository extends AbstractRepository
         return $rows;
     }
 
-    public function getQrTicketNumber($ticketNo)
+    public function getQrTicketNumber($ticketNo): ?array
     {
         try {
-            $params[':ticketNo'] = '%' . $ticketNo . '%';
+            $params[':ticketNo'] = LikeSearchHelper::contains($ticketNo);
 
             $statement = $this->connection->prepare(
                 "SELECT
@@ -572,7 +573,7 @@ class CustomerBookingRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getEventBookingIdsByCriteria($criteria = [], $limitPerPage = null)
+    public function getEventBookingIdsByCriteria($criteria = [], $limitPerPage = null): array
     {
         $eventsPeriodsTable            = EventsPeriodsTable::getTableName();
         $customerBookingsEventsPeriods = CustomerBookingsToEventsPeriodsTable::getTableName();
@@ -615,7 +616,7 @@ class CustomerBookingRepository extends AbstractRepository
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         e.name LIKE {$param}

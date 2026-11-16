@@ -159,13 +159,14 @@ if ($eventData && $ameliaEventId > 0) {
     </div>
 </div>
 <?php if ($eventData && $ameliaEventId > 0) : ?>
+    <?php $ameliaMountId = \AmeliaBooking\Infrastructure\WP\ShortcodeService\AmeliaBookingShortcodeService::generateMountId(); ?>
     <div
         id="amelia-v2-booking-<?php echo esc_attr((string)$ameliaWpaBookingCounter); ?>"
         class="amelia-v2-booking amelia-wpa-booking-root"
         style="position:absolute; width:0; height:0; overflow:hidden; pointer-events:none;"
         aria-hidden="true"
+        data-amelia-mount="<?php echo esc_attr($ameliaMountId); ?>"
     >
-        <wpa-events-landing-form-wrapper></wpa-events-landing-form-wrapper>
     </div>
     <script>
       window.ameliaShortcodeData = window.ameliaShortcodeData || [];
@@ -177,6 +178,8 @@ if ($eventData && $ameliaEventId > 0) {
                 'trigger' => '',
                 'trigger_type' => '',
                 'triggered_form' => 'ecf',
+                'rootForm' => 'wpaEventsLandingForm',
+                'mountId' => $ameliaMountId,
                 'in_dialog' => '',
                 'counter' => (string)$ameliaWpaBookingCounter,
                 'employee' => '',

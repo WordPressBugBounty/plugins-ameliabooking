@@ -48,7 +48,8 @@ class AppointmentsTable extends AbstractDatabaseTable
                    `lessonSpace` TEXT({$description}) NULL,
                    `parentId` INT(11) NULL,
                    `error` TEXT({$description}) DEFAULT NULL,
-                    PRIMARY KEY (`id`)
+                    PRIMARY KEY (`id`),
+                    KEY `bookingStart` (`bookingStart`)
                 ) {$charsetCollate};";
     }
 }

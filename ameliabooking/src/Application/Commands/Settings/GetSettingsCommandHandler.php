@@ -5,6 +5,7 @@ namespace AmeliaBooking\Application\Commands\Settings;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Infrastructure\Services\Mailchimp\AbstractMailchimpService;
@@ -26,7 +27,7 @@ class GetSettingsCommandHandler extends CommandHandler
      * @throws ContainerException
      * @throws AccessDeniedException
      */
-    public function handle(GetSettingsCommand $command)
+    public function handle(GetSettingsCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -38,6 +39,14 @@ class GetSettingsCommandHandler extends CommandHandler
         $settingsService = $this->getContainer()->get('domain.settings.service');
 
         $settings = $settingsService->getAllSettingsCategorized();
+
+        $reviewsDefaults = ReviewNotificationSettingsService::DEFAULT_SETTINGS;
+
+        if (!isset($settings['reviews']) || !is_array($settings['reviews'])) {
+            $settings['reviews'] = $reviewsDefaults;
+        } else {
+            $settings['reviews'] = array_replace_recursive($reviewsDefaults, $settings['reviews']);
+        }
 
         $superAdminService = new SuperAdminRoleService($settingsService);
         $settings['isSuperAdmin'] = $superAdminService->isCurrentUserSuperAdmin();
@@ -57,6 +66,9 @@ class GetSettingsCommandHandler extends CommandHandler
 
         if (!empty($settings['payments']['square'])) {
             $settings['payments']['square']['phpVersion'] = phpversion();
+            $accessToken = $settings['payments']['square']['accessToken'] ?? null;
+            $settings['payments']['square']['isConnected'] = is_array($accessToken) && !empty($accessToken['access_token']);
+            $settings['payments']['square']['accessToken'] = null;
         }
 
         $mailchimpLists = [];

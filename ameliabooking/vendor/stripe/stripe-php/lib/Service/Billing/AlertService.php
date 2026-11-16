@@ -62,7 +62,7 @@ class AlertService extends \AmeliaVendor\Stripe\Service\AbstractService
     /**
      * Creates a billing alert.
      *
-     * @param null|array{alert_type: string, expand?: string[], title: string, usage_threshold?: array{filters?: array{customer?: string, type: string}[], gte: int, meter?: string, recurrence: string}} $params
+     * @param null|array{alert_type: string, expand?: string[], title: string, usage_threshold?: array{filters?: array{customer?: string, type: string}[], gte: int, meter: string, recurrence: string}} $params
      * @param null|RequestOptionsArray|\AmeliaVendor\Stripe\Util\RequestOptions $opts
      *
      * @return \AmeliaVendor\Stripe\Billing\Alert

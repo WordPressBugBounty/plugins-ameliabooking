@@ -51,6 +51,7 @@ use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Notification\Notifications
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Notification\NotificationsTableInsertRows;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Notification\NotificationsToEntitiesTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Payment\PaymentsTable;
+use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Review\ReviewsTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Tax\TaxesTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Tax\TaxesToEntitiesTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\User\Provider\ProvidersGoogleCalendarTable;
@@ -207,5 +208,7 @@ class DeleteDatabaseHook
         TaxesToEntitiesTable::delete();
 
         TaxesTable::delete();
+
+        ReviewsTable::delete();
     }
 }

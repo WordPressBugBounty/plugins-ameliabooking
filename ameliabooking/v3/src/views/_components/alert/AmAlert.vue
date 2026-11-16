@@ -15,6 +15,9 @@
       :style="cssVars"
       @close="() => $emit('close')"
     >
+      <template v-if="slots.icon" #icon>
+        <slot name="icon"></slot>
+      </template>
       <template v-if="slots.title" #title>
         <slot name="title"></slot>
       </template>

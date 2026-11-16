@@ -1,4 +1,5 @@
-import { createApp, defineAsyncComponent } from 'vue/dist/vue.esm-bundler'
+// Runtime-only build: the page is never compiled as a Vue template (see createAmelia)
+import { createApp, defineAsyncComponent, h } from 'vue'
 import { createStore } from 'vuex'
 import entities from './../../../store/modules/entities'
 import booking from './../../../store/modules/booking'
@@ -75,6 +76,35 @@ const DialogForms = defineAsyncComponent({
 const CustomerPanelWrapper = defineAsyncComponent({
   loader: () => import('../../../views/public/Cabinet/CustomerPanel/CustomerPanel.vue'),
 })
+
+const ReviewFormWrapper = defineAsyncComponent({
+  loader: () => import('../../../views/public/ReviewForm/ReviewFormWrapper.vue'),
+})
+
+// * Root component per shortcode, keyed by the rootForm value the shortcode view outputs
+const rootForms = {
+  stepForm: StepFormWrapper,
+  catalogForm: CatalogFormWrapper,
+  eventsListForm: EventsListFormWrapper,
+  eventsCalendarForm: EventsCalendarFormWrapper,
+  wpaEventsLandingForm: WpaEventsLandingFormWrapper,
+  dialogForms: DialogForms,
+  customerPanel: CustomerPanelWrapper,
+}
+
+// * Container rendered by the shortcode, matched by its per-render mount id. The element id is
+// * derived from the shortcode counter, which post content can duplicate, so it is not used here.
+function getMountElement(shortcodeData) {
+  if (!shortcodeData.mountId) {
+    return null
+  }
+
+  return (
+    [...document.querySelectorAll('[data-amelia-mount]')].find(
+      (el) => el.dataset.ameliaMount === shortcodeData.mountId,
+    ) || null
+  )
+}
 
 if (typeof window.ameliaShortcodeData === 'undefined') {
   window.ameliaShortcodeData = [{ counter: null }]
@@ -238,20 +268,16 @@ if (window.ameliaShortcodeDataTriggered !== undefined) {
           ameliaPopUpButtons.forEach((ameliaPopUpButton) => {
             ameliaPopUpButton.onclick = function () {
               let ameliaBookingFormLoadInterval = setInterval(function () {
-                let ameliaPopUpForms = document.getElementsByClassName(
-                  'amelia-skip-load-' + shortCodeData.counter,
-                )
+                let ameliaPopUpForm = getMountElement(shortCodeData)
 
-                if (ameliaPopUpForms.length) {
+                if (ameliaPopUpForm) {
                   clearInterval(ameliaBookingFormLoadInterval)
-                  for (let i = 0; i < ameliaPopUpForms.length; i++) {
-                    if (
-                      !ameliaPopUpForms[i].classList.contains(
-                        'amelia-v2-booking-' + shortCodeData.counter + '-loaded',
-                      )
-                    ) {
-                      createAmelia(shortCodeData)
-                    }
+                  if (
+                    !ameliaPopUpForm.classList.contains(
+                      'amelia-v2-booking-' + shortCodeData.counter + '-loaded',
+                    )
+                  ) {
+                    createAmelia(shortCodeData)
                   }
                 }
               }, 1000)
@@ -301,7 +327,43 @@ window.ameliaShortcodeData.forEach((item) => {
   createAmelia(item)
 })
 
+function createReviewForm(reviewFormData) {
+  const mountElement = getMountElement(reviewFormData)
+
+  if (!mountElement) {
+    return
+  }
+
+  let wpAmeliaSettings = JSON.parse(JSON.stringify(window.wpAmeliaSettings))
+  const settings = reactive(wpAmeliaSettings)
+
+  let app = createApp({
+    setup() {
+      const baseURLs = reactive(window.wpAmeliaUrls)
+      const labels = reactive(window.wpAmeliaLabels)
+      provide('settings', readonly(settings))
+      provide('baseUrls', readonly(baseURLs))
+      provide('labels', readonly(labels))
+    },
+    // * Explicit render, so Vue never uses the container's innerHTML as the root template
+    render: () => h(ReviewFormWrapper),
+  })
+
+  app.mount(mountElement)
+}
+
+if (window.ameliaReviewFormData && window.ameliaReviewFormData.token) {
+  createReviewForm(window.ameliaReviewFormData)
+}
+
 function createAmelia(shortcodeData) {
+  const rootForm = rootForms[shortcodeData.rootForm]
+  const mountElement = getMountElement(shortcodeData)
+
+  if (!rootForm || !mountElement) {
+    return
+  }
+
   let wpAmeliaSettings = JSON.parse(JSON.stringify(window.wpAmeliaSettings))
 
   if (window?.ameliaActions?.init) {
@@ -329,7 +391,10 @@ function createAmelia(shortcodeData) {
       provide('shortcodeData', readonly(ref(shortcodeData)))
       provide('licence', licence)
       provide('isMounted', isMounted)
+      provide('ameliaMountElement', mountElement)
     },
+    // * Explicit render, so Vue never uses the container's innerHTML as the root template
+    render: () => h(rootForm),
   })
 
   if (settings.featuresIntegrations.googleAnalytics.enabled && settings.googleTag.id) {
@@ -368,13 +433,6 @@ function createAmelia(shortcodeData) {
   })
 
   app
-    .component('StepFormWrapper', StepFormWrapper)
-    .component('CatalogFormWrapper', CatalogFormWrapper)
-    .component('EventsListFormWrapper', EventsListFormWrapper)
-    .component('EventsCalendarFormWrapper', EventsCalendarFormWrapper)
-    .component('WpaEventsLandingFormWrapper', WpaEventsLandingFormWrapper)
-    .component('DialogForms', DialogForms)
-    .component('CustomerPanelWrapper', CustomerPanelWrapper)
     .use(
       createStore({
         namespaced: true,
@@ -499,7 +557,7 @@ function createAmelia(shortcodeData) {
         },
       }),
     )
-    .mount(`#amelia-v2-booking${shortcodeData.counter !== null ? '-' + shortcodeData.counter : ''}`)
+    .mount(mountElement)
 }
 
 window.amelia = { load: createAmelia }

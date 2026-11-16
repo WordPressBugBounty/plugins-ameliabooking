@@ -552,6 +552,7 @@ class PaymentRepository extends AbstractRepository
                 p.status AS status,
                 p.amount AS amount,
                 p.invoiceNumber AS invoiceNumber,
+                a.bookingStart AS bookingStart,
                 'appointment' AS type
             FROM {$this->table} p
             INNER JOIN {$this->bookingsTable} cb ON cb.id = p.customerBookingId
@@ -565,6 +566,7 @@ class PaymentRepository extends AbstractRepository
                 p.status AS status,
                 p.amount AS amount,
                 p.invoiceNumber AS invoiceNumber,
+                p.dateTime AS bookingStart,
                 'package' AS type
             FROM {$this->table} p
             INNER JOIN {$this->packagesCustomersTable} pc ON p.packageCustomerId = pc.id
@@ -578,6 +580,10 @@ class PaymentRepository extends AbstractRepository
                 p.status AS status,
                 p.amount AS amount,
                 p.invoiceNumber AS invoiceNumber,
+                (SELECT MIN(sep.periodStart)
+                    FROM {$this->eventsPeriodsTable} sep
+                    INNER JOIN {$this->eventsPeriodsTable} bep ON bep.eventId = sep.eventId
+                    WHERE bep.id = cbe.eventPeriodId) AS bookingStart,
                 'event' AS type
             FROM {$this->table} p
             INNER JOIN {$this->bookingsTable} cb ON cb.id = p.customerBookingId
@@ -614,6 +620,10 @@ class PaymentRepository extends AbstractRepository
             $order = "ORDER BY id, {$basedOnDate}";
             if (!empty($criteria['sort'])) {
                 $order = "ORDER BY {$criteria['sort']['field']} {$criteria['sort']['order']}";
+
+                if ($criteria['sort']['field'] !== 'id') {
+                    $order .= ", id {$criteria['sort']['order']}";
+                }
             }
 
             $statement = $this->connection->prepare(
@@ -1177,6 +1187,88 @@ class PaymentRepository extends AbstractRepository
         } catch (\Exception $e) {
             throw new QueryExecutionException(
                 'Unable to claim post-booking actions in ' . __CLASS__ . '. ' . $e->getMessage(),
+                $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    /**
+     * Update a payment row only while it still holds the Square Terminal checkout ID the caller read,
+     * so a terminal charge and the release of a canceled checkout can't overwrite each other's rows.
+     *
+     * @param int         $paymentId
+     * @param string|null $expectedTransactionId Checkout ID the row must still hold, or null for none
+     * @param array       $fields                Column => value; only transactionId, gateway, amount, data
+     *
+     * @return bool True when the row still matched and was updated
+     * @throws QueryExecutionException
+     */
+    public function updateFieldsIfTransactionId(int $paymentId, ?string $expectedTransactionId, array $fields): bool
+    {
+        $fields = array_intersect_key($fields, array_flip(['transactionId', 'gateway', 'amount', 'data']));
+
+        if (!$fields) {
+            return false;
+        }
+
+        $params = [
+            ':paymentId'             => $paymentId,
+            ':expectedTransactionId' => $expectedTransactionId,
+        ];
+
+        $set = [];
+
+        foreach ($fields as $column => $value) {
+            $set[]                       = "`{$column}` = :new_{$column}";
+            $params[":new_{$column}"] = $value;
+        }
+
+        try {
+            $statement = $this->connection->prepare(
+                "UPDATE {$this->table}
+                SET " . implode(', ', $set) . "
+                WHERE id = :paymentId
+                  AND `transactionId` <=> :expectedTransactionId"
+            );
+
+            $statement->execute($params);
+
+            return $statement->rowCount() > 0;
+        } catch (\Exception $e) {
+            throw new QueryExecutionException(
+                'Unable to update payment by transaction ID in ' . __CLASS__ . '. ' . $e->getMessage(),
+                $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    /**
+     * Delete a payment row only while it still holds the given Square Terminal checkout ID, so a
+     * canceled checkout's release never removes a row a new terminal charge has taken over.
+     *
+     * @param int    $paymentId
+     * @param string $transactionId
+     *
+     * @return bool True when the row still matched and was deleted
+     * @throws QueryExecutionException
+     */
+    public function deleteIfTransactionId(int $paymentId, string $transactionId): bool
+    {
+        try {
+            $statement = $this->connection->prepare(
+                "DELETE FROM {$this->table}
+                WHERE id = :paymentId
+                  AND `transactionId` = :transactionId"
+            );
+
+            $statement->execute([':paymentId' => $paymentId, ':transactionId' => $transactionId]);
+
+            return $statement->rowCount() > 0;
+        } catch (\Exception $e) {
+            throw new QueryExecutionException(
+                'Unable to delete payment by transaction ID in ' . __CLASS__ . '. ' . $e->getMessage(),
                 $e->getCode(),
                 $e
             );

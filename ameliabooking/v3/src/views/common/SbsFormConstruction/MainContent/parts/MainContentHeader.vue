@@ -13,10 +13,7 @@
         v-if="stepIndex > 0"
         ref="backButtonRef"
         class="am-heading-prev"
-        :icon="{
-          components: { IconComponent },
-          template: `<IconComponent icon=${isRtl ? 'arrow-right' : 'arrow-left'} />`,
-        }"
+        :icon="prevIcon"
         :icon-only="true"
         aria-label="previous step"
         size="micro"
@@ -66,7 +63,7 @@ import AmButton from '../../../../_components/button/AmButton.vue'
 import IconComponent from '../../../../_components/icons/IconComponent.vue'
 
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation'
-import { ref, computed, inject, watch, nextTick } from 'vue'
+import { ref, computed, inject, watch, nextTick, h } from 'vue'
 import { useStore } from 'vuex'
 
 const store = useStore()
@@ -85,6 +82,10 @@ defineProps({
 let loading = computed(() => store.getters['booking/getLoading'])
 
 let isRtl = computed(() => store.getters['getIsRtl'])
+
+let prevIcon = computed(() => ({
+  render: () => h(IconComponent, { icon: isRtl.value ? 'arrow-right' : 'arrow-left' }),
+}))
 
 // * Step Index
 const stepIndex = inject('stepIndex', ref(0))

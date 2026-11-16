@@ -5,7 +5,7 @@ namespace AmeliaBooking\Infrastructure\WP\WPMenu;
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
-use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\StarterWooCommerceService;
+use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService;
 use AmeliaBooking\Infrastructure\WP\Translations\BackendStrings;
 use AmeliaBooking\Infrastructure\Licence\Licence;
 
@@ -32,10 +32,10 @@ class SubmenuPageHandler
      *
      * @param $page
      */
-    public function render($page)
+    public function render($page): void
     {
-
-        $this->renderRedesign($page);
+        // White Label can rename the visible slug, so always work with the canonical one here.
+        $this->renderRedesign(PageSlugService::normalize($page));
     }
 
     // TODO - Redesign: Finish & Refactor method
@@ -92,11 +92,13 @@ class SubmenuPageHandler
 
         $wcSettings = $this->settingsService->getSetting('payments', 'wc');
 
-        if ($wcSettings['enabled'] && StarterWooCommerceService::isEnabled()) {
+        if ($wcSettings['enabled'] && AbstractWooCommerceService::isEnabled()) {
+            AbstractWooCommerceService::$settingsService = $this->settingsService;
+
             wp_localize_script(
                 $scriptId,
                 'wpAmeliaWcProducts',
-                StarterWooCommerceService::getInitialProducts()
+                AbstractWooCommerceService::getInitialProducts()
             );
         }
 

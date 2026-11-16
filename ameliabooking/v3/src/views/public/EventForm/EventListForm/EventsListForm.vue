@@ -46,6 +46,7 @@ provide('popupVisible', popupVisible)
 
 const amSettings = inject('settings')
 const shortcodeData = inject('shortcodeData')
+const ameliaMountElement = inject('ameliaMountElement', null)
 
 const customizedDataForm = computed(() => {
   return amSettings.customizedData && 'elf' in amSettings.customizedData
@@ -94,9 +95,8 @@ watch(loadDialogCounter, () => {
 })
 
 onMounted(() => {
-  const wrapper = document.getElementById('amelia-v2-booking-' + shortcodeData.value.counter)
-  if (wrapper) {
-    wrapper.classList.add('amelia-v2-booking-' + shortcodeData.value.counter + '-loaded')
+  if (ameliaMountElement) {
+    ameliaMountElement.classList.add('amelia-v2-booking-' + shortcodeData.value.counter + '-loaded')
   }
 
   watch(ready, (current) => {

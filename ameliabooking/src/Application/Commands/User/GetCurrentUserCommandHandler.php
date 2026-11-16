@@ -47,12 +47,20 @@ class GetCurrentUserCommandHandler extends CommandHandler
             $user = $this->getContainer()->get('logged.in.user');
         }
 
+        if ($user && $user->getEmail() && (!$user->getId() || $user->getType() !== AbstractUser::USER_ROLE_CUSTOMER)) {
+            $customer = $this->getContainer()->get('domain.users.repository')->getByEmail($user->getEmail()->getValue());
+
+            if ($customer && $customer->getType() === AbstractUser::USER_ROLE_CUSTOMER) {
+                $user = $customer;
+            }
+        }
+
         if ($user && $user->getType() === 'customer' && !!$user->getExternalId() && !$user->getEmail()->getValue()) {
             $wpUser = wp_get_current_user();
             $user->setEmail(new Email($wpUser->user_email));
         }
 
-        $userArray = $user ? $user->toArray()  : null;
+        $userArray = $user ? $user->toArray() : null;
 
         $userArray = apply_filters('amelia_get_current_user_filter', $userArray);
 

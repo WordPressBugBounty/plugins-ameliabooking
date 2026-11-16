@@ -8,6 +8,7 @@ use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Booking\EventApplicationService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
+use AmeliaBooking\Application\Services\Reservation\EventReservationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\AuthorizationException;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
@@ -17,6 +18,7 @@ use AmeliaBooking\Domain\Entity\Booking\Event\EventPeriod;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Factory\Booking\Event\EventPeriodFactory;
+use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\WP\CustomPostTypes\Events\WpaEventsSync;
@@ -56,6 +58,8 @@ class GetEventsCommandHandler extends CommandHandler
         $eventAS = $this->container->get('application.booking.event.service');
         /** @var ProviderApplicationService $providerAS */
         $providerAS = $this->container->get('application.user.provider.service');
+        /** @var EventReservationService $reservationService */
+        $reservationService = $this->container->get('application.reservation.event.service');
 
 
         $params = $command->getField('params');
@@ -397,6 +401,10 @@ class GetEventsCommandHandler extends CommandHandler
                     return $picture1['position'] <=> $picture2['position'];
                 }
             );
+
+            foreach ($eventArray['bookings'] as $key => $booking) {
+                $eventArray['bookings'][$key]['paymentSummary'] = $reservationService->getBookingPaymentSummary(CustomerBookingFactory::create($booking));
+            }
 
             $eventsArray[] = array_merge($eventArray, $eventsInfo);
         }

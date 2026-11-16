@@ -5,7 +5,22 @@
         <template #label>
           <span>{{ `${amLabels.coupon}:` }}</span>
         </template>
+        <!-- Applied Coupon -->
+        <div v-if="couponApplied" class="am-fs__coupon-tag">
+          <IconComponent icon="coupon" />
+          <span class="am-fs__coupon-tag-code">{{ coupon.code }}</span>
+          <AmButton
+            type="text"
+            size="micro"
+            icon-only
+            icon="close"
+            :aria-label="amLabels.remove_coupon"
+            @click="removeCoupon"
+          />
+        </div>
+        <!-- /Applied Coupon -->
         <AmInput
+          v-else
           v-model="couponFormData.coupon"
           size="small"
           :class="{ 'am-fs__coupon-invalid': coupon.limit === 0 }"
@@ -19,7 +34,7 @@
           "
         />
       </el-form-item>
-      <AmButton size="small" @click="validate">
+      <AmButton v-if="!couponApplied" size="small" @click="validate">
         {{ amLabels.add_coupon_btn }}
       </AmButton>
     </div>
@@ -53,7 +68,7 @@ import AmButton from '../../../../_components/button/AmButton.vue'
 import IconComponent from '../../../../_components/icons/IconComponent.vue'
 
 // * Import from Vue
-import { inject, computed, onMounted, ref } from 'vue'
+import { inject, computed, onMounted, ref, h } from 'vue'
 
 // * Composables
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation.js'
@@ -61,7 +76,7 @@ import { useColorTransparency } from '../../../../../assets/js/common/colorManip
 // * Import from Store
 import { useStore } from 'vuex'
 import { defaultCustomizeSettings } from '../../../../../assets/js/common/defaultCustomize'
-import { validateCoupon } from '../../../../../assets/js/public/coupon'
+import { validateCoupon, clearCoupon, invalidateCouponValidation } from '../../../../../assets/js/public/coupon'
 const store = useStore()
 
 let props = defineProps({
@@ -81,10 +96,18 @@ let props = defineProps({
 
 let coupon = computed(() => store.getters['coupon/getCoupon'])
 
+// A validated coupon becomes a removable tag. A limit of 0 stays an input (invalid coupon).
+// null means the coupon has no usage cap and is still applied.
+let couponApplied = computed(
+  () =>
+    !!coupon.value.code &&
+    !!(coupon.value.discount || coupon.value.deduction) &&
+    (coupon.value.limit == null || coupon.value.limit > 0),
+)
+
 // * Coupon icon
 let couponIcon = {
-  components: { IconComponent },
-  template: `<IconComponent icon="coupon" />`,
+  render: () => h(IconComponent, { icon: 'coupon' }),
 }
 
 // * Computed labels
@@ -99,6 +122,10 @@ let couponFormData = ref({
   coupon: computed({
     get: () => store.getters['coupon/getCoupon'].code,
     set: (val) => {
+      if (val !== store.getters['coupon/getCoupon'].code) {
+        invalidateCouponValidation(store)
+      }
+
       store.commit('coupon/setCode', val)
     },
   }),
@@ -144,12 +171,8 @@ function clearValidation() {
 function validate() {
   validateCoupon(store, () => {
     let couponNew = store.getters['coupon/getCoupon']
-    if (couponNew.code && (couponNew.discount || couponNew.deduction)) {
-      if (couponNew.limit === 0) {
-        validateIcon.value = 'info-reverse'
-      } else {
-        validateIcon.value = 'check'
-      }
+    if (couponNew.code && (couponNew.discount || couponNew.deduction) && couponNew.limit === 0) {
+      validateIcon.value = 'info-reverse'
     } else {
       validateIcon.value = ''
     }
@@ -158,8 +181,22 @@ function validate() {
   })
 }
 
-let cWidth = inject('containerWidth', 0)
-let mobileS = computed(() => cWidth.value < 340)
+function removeCoupon() {
+  clearValidation()
+  clearCoupon(store, () => {
+    emits('couponApplied')
+  })
+}
+
+let cWidth = inject('containerWidth', ref(0))
+let dWidth = inject('dialogWidth', ref(0))
+let mobileS = computed(() => {
+  const width = dWidth.value || cWidth.value || 0
+  if (!width) {
+    return false
+  }
+  return width < 340
+})
 
 // * Global colors
 let amColors = inject('amColors')
@@ -292,11 +329,37 @@ export default {
         }
       }
 
+      &-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
+        height: 32px;
+        padding: 0 4px 0 8px;
+        border: 1px solid var(--am-c-coupon-primary-op40);
+        border-radius: 6px;
+        background-color: var(--am-c-coupon-primary-op10);
+
+        .am-icon-coupon {
+          font-size: 24px;
+          color: var(--am-c-coupon-primary);
+        }
+
+        &-code {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          font-weight: 500;
+          color: var(--am-c-ps-text);
+        }
+      }
+
       &-mobile-s {
         display: flex;
         flex-direction: column;
 
-        .am-button {
+        > .am-button {
           width: 100%;
         }
       }

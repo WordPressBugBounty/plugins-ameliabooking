@@ -9,7 +9,7 @@
         `am-time-select--${size}`,
         { 'am-time-select--disabled': disabled },
         { 'am-time-select--prefix': props.prefixIcon },
-        { 'am-time-select--suffix': props.suffixIcon || (props.clearIcon && pross.clearable) },
+        { 'am-time-select--suffix': props.suffixIcon || (props.clearIcon && props.clearable) },
         props.class,
       ]"
       :disabled="props.disabled"
@@ -21,6 +21,7 @@
       :popper-class="`am-time-select__popper${
         props.popperClass ? ' ' + props.popperClass : props.popperClass
       }`"
+      :popper-style="props.popperStyle"
       :prefix-icon="props.prefixIcon"
       :suffix-icon="props.suffixIcon"
       :end="props.end"
@@ -31,13 +32,19 @@
       :format="props.format"
       :include-end-time="props.includeEndTime"
       :effect="props.effect"
+      :empty-values="props.emptyValues"
+      :value-on-clear="props.valueOnClear"
+      @clear="(e) => emits('clear', e)"
+      @blur="(e) => emits('blur', e)"
+      @change="(val) => emits('change', val)"
+      @focus="(e) => emits('focus', e)"
     />
   </div>
 </template>
 
 <script setup>
 // * Import from Vue
-import { ref, toRefs, computed, markRaw, inject, onMounted } from 'vue'
+import { ref, toRefs, computed, markRaw, inject, onMounted, h } from 'vue'
 
 // * Dedicated components
 import IconComponent from '../icons/IconComponent.vue'
@@ -97,22 +104,19 @@ const props = defineProps({
   prefixIcon: {
     type: [String, Object, Function],
     default: markRaw({
-      components: { IconComponent },
-      template: `<IconComponent icon="clock"/>`,
+      render: () => h(IconComponent, { icon: 'clock' }),
     }),
   },
   suffixIcon: {
     type: [String, Object, Function],
     default: markRaw({
-      components: { IconComponent },
-      template: `<IconComponent icon="arrow-up"/>`,
+      render: () => h(IconComponent, { icon: 'arrow-up' }),
     }),
   },
   clearIcon: {
     type: [String, Object, Function],
     default: markRaw({
-      components: { IconComponent },
-      template: `<IconComponent icon="close"/>`,
+      render: () => h(IconComponent, { icon: 'close' }),
     }),
   },
   start: {
@@ -143,6 +147,19 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  popperStyle: {
+    type: [String, Object, Array],
+  },
+  emptyValues: {
+    type: Array,
+  },
+  valueOnClear: {
+    // * value when time select input is cleared
+    // * explicit undefined default prevents Vue Boolean casting to false
+    // * and lets Element Plus fall back to ConfigProvider value-on-clear
+    type: [String, Number, Boolean, Function],
+    default: undefined,
+  },
   class: {
     type: String,
     default: '',
@@ -156,7 +173,7 @@ const props = defineProps({
 /**
  * Component Emits
  * */
-const emits = defineEmits(['update:modelValue'])
+const emits = defineEmits(['update:modelValue', 'clear', 'blur', 'change', 'focus'])
 
 /**
  * Component Model

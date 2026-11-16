@@ -144,7 +144,7 @@ class WaitingListService
         }
 
         $waitingSettings = $decoded['waitingList'] ?? [];
-        $waitingEnabled = !empty($waitingSettings['enabled']) && $settingsDS->isFeatureEnabled('waitingList');
+        $waitingEnabled = !empty($waitingSettings['enabled']) && $settingsDS->isFeatureEnabled('waitingListAppointments');
         $waitingCapacity = isset($waitingSettings['maxCapacity']) ? (int)$waitingSettings['maxCapacity'] : 0;
 
         if (!$waitingEnabled || $waitingCapacity <= 0) {

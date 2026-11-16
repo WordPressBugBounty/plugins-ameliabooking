@@ -28,9 +28,7 @@ use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Event\CustomerBookingEventTicketRepository;
-use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\StarterWooCommerceService;
-use Interop\Container\Exception\ContainerException;
-use Slim\Exception\ContainerValueNotFoundException;
+use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService;
 
 /**
  * Class UpdateEventBookingCommandHandler
@@ -43,10 +41,8 @@ class UpdateEventBookingCommandHandler extends CommandHandler
      * @param UpdateEventBookingCommand $command
      *
      * @return CommandResult
-     * @throws ContainerValueNotFoundException
      * @throws AccessDeniedException
      * @throws QueryExecutionException
-     * @throws ContainerException
      * @throws InvalidArgumentException
      */
     public function handle(UpdateEventBookingCommand $command)
@@ -258,8 +254,11 @@ class UpdateEventBookingCommandHandler extends CommandHandler
                     }
                 }
 
-                if (StarterWooCommerceService::isEnabled()) {
-                    StarterWooCommerceService::updateItemMetaData(
+                if (AbstractWooCommerceService::isEnabled()) {
+                    /** @var AbstractWooCommerceService $wooCommerceService */
+                    $wooCommerceService = $this->container->get('infrastructure.woocommerce.service');
+
+                    $wooCommerceService::updateItemMetaData(
                         $payment->getWcOrderId()->getValue(),
                         $payment->getWcOrderItemId() ? $payment->getWcOrderItemId()->getValue() : null,
                         $eventArray

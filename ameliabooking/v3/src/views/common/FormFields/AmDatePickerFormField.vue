@@ -17,6 +17,7 @@
       :week-starts-from-day="props.weekStartsFromDay"
       :input-placeholder="props.placeholder"
       :refresh-value="props.refreshValue"
+      :calendar-maximum-date="props.calendarMaximumDate"
       @selected-date="
         (dateString) => {
           selectedDatePickerValue(dateString)
@@ -78,6 +79,10 @@ let props = defineProps({
     type: Boolean,
     default: false,
   },
+  calendarMaximumDate: {
+    type: String,
+    default: '',
+  },
 })
 
 // * Define Emits
@@ -113,3 +118,15 @@ export default {
   name: 'DatePickerFormField',
 }
 </script>
+
+<style lang="scss">
+.amelia-v2-booking {
+  #amelia-container {
+    .am-ff__item {
+      .el-tooltip__trigger {
+        width: 100%;
+      }
+    }
+  }
+}
+</style>

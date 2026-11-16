@@ -16,6 +16,7 @@ export default {
             id: null,
             lastName: '',
             phone: '',
+            birthday: '',
             countryPhoneIso: '',
             translations: null,
             customFields: null,
@@ -88,6 +89,8 @@ export default {
     loading: false,
     booked: null,
     ready: false,
+    paymentAmount: null,
+    paymentAmountData: null,
     packageId: null,
     error: '',
     lastBookedProviderId: null,
@@ -272,6 +275,10 @@ export default {
       return state.appointment.bookings[0].customer.phone
     },
 
+    getCustomerBirthday(state) {
+      return state.appointment.bookings[0].customer.birthday
+    },
+
     getCustomerCountryPhoneIso(state) {
       return state.appointment.bookings[0].customer.countryPhoneIso
     },
@@ -346,6 +353,14 @@ export default {
 
     getPaymentDeposit(state) {
       return state.appointment.payment.deposit
+    },
+
+    getPaymentAmount(state) {
+      return state.paymentAmount
+    },
+
+    getPaymentAmountData(state) {
+      return state.paymentAmountData
     },
 
     getLoading(state) {
@@ -600,6 +615,10 @@ export default {
       state.appointment.bookings[0].customer.phone = payload
     },
 
+    setCustomerBirthday(state, payload) {
+      state.appointment.bookings[0].customer.birthday = payload
+    },
+
     setCustomerCountryPhoneIso(state, payload) {
       state.appointment.bookings[0].customer.countryPhoneIso = payload
     },
@@ -658,6 +677,15 @@ export default {
     },
 
     setCouponCode(state, payload) {
+      // A validated discount belongs to the code it was validated for, otherwise the
+      // summary keeps pricing a coupon that the booking request no longer sends
+      if (payload !== state.coupon.code && (state.coupon.discount || state.coupon.deduction)) {
+        state.coupon.discount = ''
+        state.coupon.deduction = ''
+        state.coupon.limit = ''
+        state.coupon.servicesIds = []
+      }
+
       state.coupon.code = payload
     },
 
@@ -675,6 +703,14 @@ export default {
 
     setPaymentDeposit(state, payload) {
       state.appointment.payment.deposit = payload
+    },
+
+    setPaymentAmount(state, payload) {
+      state.paymentAmount = payload
+    },
+
+    setPaymentAmountData(state, payload) {
+      state.paymentAmountData = payload
     },
 
     setLoading(state, payload) {

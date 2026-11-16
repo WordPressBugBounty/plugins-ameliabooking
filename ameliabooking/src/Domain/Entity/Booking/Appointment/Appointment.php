@@ -97,6 +97,9 @@ class Appointment extends AbstractBooking
     /** @var  BooleanValueObject */
     protected $isFull;
 
+    /** @var  BooleanValueObject */
+    protected $unavailable;
+
     /** @var  bool */
     protected $createPaymentLinks;
 
@@ -490,6 +493,24 @@ class Appointment extends AbstractBooking
     }
 
     /**
+     * Appointment that only blocks the time it takes, and can never be booked into
+     *
+     * @return BooleanValueObject
+     */
+    public function isUnavailable()
+    {
+        return $this->unavailable;
+    }
+
+    /**
+     * @param BooleanValueObject $unavailable
+     */
+    public function setUnavailable(BooleanValueObject $unavailable)
+    {
+        $this->unavailable = $unavailable;
+    }
+
+    /**
      * @return Collection
      */
     public function getResources()
@@ -547,6 +568,7 @@ class Appointment extends AbstractBooking
                 'isRescheduled'          => $this->isRescheduled() ? $this->isRescheduled()->getValue() : null,
                 'isChangedStatus'        => $this->isChangedStatus() ? $this->isChangedStatus()->getValue() : null,
                 'isFull'                 => $this->isFull() ? $this->isFull()->getValue() : null,
+                'unavailable'            => $this->isUnavailable() ? $this->isUnavailable()->getValue() : null,
                 'resources'              => $this->getResources()->toArray(),
                 'initialAppointmentDateTime' => $this->getInitialBookingStart() && $this->getInitialBookingEnd()
                     ? [

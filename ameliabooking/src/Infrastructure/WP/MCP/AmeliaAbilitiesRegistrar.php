@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * @copyright © Melograno Ventures. All rights reserved.
+ * @licence   See LICENCE.md for license details.
+ */
+
 namespace AmeliaBooking\Infrastructure\WP\MCP;
 
 use AmeliaBooking\Application\Controller\Bookable\Service\AddServiceController;
@@ -15,27 +20,42 @@ use AmeliaBooking\Application\Controller\Booking\Event\UpdateEventBookingControl
 use AmeliaBooking\Application\Controller\User\Customer\AddCustomerController;
 use AmeliaBooking\Application\Controller\User\Customer\GetCustomersController;
 use AmeliaBooking\Application\Controller\User\Provider\GetProvidersController;
+use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
-use AmeliaVendor\Psr\Http\Message\ServerRequestInterface as Request;
 use AmeliaVendor\Psr\Http\Message\ResponseInterface as Response;
+use DateTimeImmutable;
+use DateTimeZone;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Throwable;
 use WP_Error;
 
 class AmeliaAbilitiesRegistrar
 {
-    private const MCP_LIST_DEFAULT_LIMIT = 25;
+    protected const MCP_LIST_DEFAULT_LIMIT = 25;
 
-    private const MCP_LIST_MAX_LIMIT = 500;
+    protected const MCP_LIST_MAX_LIMIT = 500;
 
-    private const MCP_DEFAULT_DATE_RANGE_DAYS = 90;
+    protected const MCP_DEFAULT_DATE_RANGE_DAYS = 90;
+
+    protected const MCP_MAX_DATE_RANGE_DAYS = 180;
+
+    protected const MCP_AVAILABILITY_DEFAULT_DAYS = 7;
+
+    protected const MCP_AVAILABILITY_MAX_DAYS = 14;
+
+    protected const MCP_MAX_PAYLOAD_BYTES = 819200;
 
     /**
      * Register Amelia ability categories.
      */
     public static function registerCategories(): void
     {
+        if (!class_exists('WP_Ability')) {
+            return;
+        }
+
         wp_register_ability_category('amelia-read', array(
             'label'       => __('Amelia – Read', 'wpamelia'),
             'description' => __(
@@ -67,6 +87,10 @@ class AmeliaAbilitiesRegistrar
      */
     public static function registerAbilities(): void
     {
+        if (!class_exists('WP_Ability')) {
+            return;
+        }
+
         static::registerListServicesAbility();
         static::registerListEmployeesAbility();
         static::registerListCustomersAbility();
@@ -99,47 +123,60 @@ class AmeliaAbilitiesRegistrar
      * @param array  $params          Request params: body for POST, query string for GET.
      * @param array  $args            Route arguments (e.g. ['id' => 123] for path parameters).
      * @param string $method          HTTP method ('POST' or 'GET'). Defaults to 'POST'.
-     * @return mixed|\WP_Error The 'data' payload from the JSON response, or WP_Error on failure.
+     * @return mixed|WP_Error The 'data' payload from the JSON response, or WP_Error on failure.
      */
     protected static function invokeApplication(string $controllerClass, array $params, array $args = [], string $method = 'POST')
     {
-        $container = static::getContainer();
+        try {
+            $container = static::getContainer();
 
-        $serverRequestFactory = new ServerRequestFactory();
-        $uri = 'http://127.0.0.1/';
-        if ($method === 'GET' && $params !== []) {
-            $uri .= '?' . http_build_query($params);
+            $serverRequestFactory = new ServerRequestFactory();
+            $uri = 'http://127.0.0.1/';
+            if ($method === 'GET' && $params !== []) {
+                $uri .= '?' . http_build_query($params);
+            }
+
+            $request = $serverRequestFactory->createServerRequest($method, $uri)
+                ->withHeader('Content-Type', 'application/json');
+
+            if ($method !== 'GET') {
+                $request = $request->withParsedBody($params);
+            }
+
+            $response = (new ResponseFactory())->createResponse();
+
+            $controller = new $controllerClass($container);
+
+            /** @var Response $result */
+            $result = $controller(
+                $request,
+                $response,
+                $args,
+                true  // $validApiCall = true → skips nonce validation
+            );
+
+            $statusCode = $result->getStatusCode();
+            $decoded    = json_decode((string) $result->getBody(), true);
+
+            if ($statusCode >= 400) {
+                $message = isset($decoded['message']) ? $decoded['message'] : __('Command failed.', 'wpamelia');
+                $code    = $statusCode === 403 ? 'amelia_access_denied' : 'amelia_command_error';
+                return new WP_Error($code, $message, array('status' => $statusCode));
+            }
+
+            return isset($decoded['data']) ? $decoded['data'] : $decoded;
+        } catch (InvalidArgumentException $e) {
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            error_log('Amelia MCP command failed: ' . $e->getMessage());
+
+            return new WP_Error(
+                'amelia_invalid_request',
+                __('Invalid request. Check the IDs and try again.', 'wpamelia'),
+                array('status' => 400)
+            );
+        } catch (Throwable $e) {
+            return self::mcpCommandFailed($e);
         }
-
-        $request = $serverRequestFactory->createServerRequest($method, $uri)
-            ->withHeader('Content-Type', 'application/json');
-
-        if ($method !== 'GET') {
-            $request = $request->withParsedBody($params);
-        }
-
-        $response = (new ResponseFactory())->createResponse();
-
-        $controller = new $controllerClass($container);
-
-        /** @var Response $result */
-        $result = $controller(
-            $request,
-            $response,
-            $args,
-            true  // $validApiCall = true → skips nonce validation
-        );
-
-        $statusCode = $result->getStatusCode();
-        $decoded    = json_decode((string) $result->getBody(), true);
-
-        if ($statusCode >= 400) {
-            $message = isset($decoded['message']) ? $decoded['message'] : __('Command failed.', 'wpamelia');
-            $code    = $statusCode === 403 ? 'amelia_access_denied' : 'amelia_command_error';
-            return new WP_Error($code, $message, array('status' => $statusCode));
-        }
-
-        return isset($decoded['data']) ? $decoded['data'] : $decoded;
     }
 
     // ---------------------------------------------------------------------------
@@ -199,7 +236,18 @@ class AmeliaAbilitiesRegistrar
                             'categoryId'  => array('type' => 'integer'),
                             'status'      => array('type' => 'string', 'description' => '"visible" or "hidden"'),
                             'show'        => array('type' => 'boolean'),
-                            'extras'      => array('type' => 'array', 'items' => array('type' => 'object')),
+                            'extras'      => array(
+                                'type'  => 'array',
+                                'items' => array(
+                                    'type'       => 'object',
+                                    'properties' => array(
+                                        'id'       => array('type' => 'integer'),
+                                        'name'     => array('type' => 'string'),
+                                        'price'    => array('type' => 'number'),
+                                        'duration' => array('type' => 'integer'),
+                                    ),
+                                ),
+                            ),
                        ),
                    ),
                ),
@@ -209,17 +257,39 @@ class AmeliaAbilitiesRegistrar
            ),
         ),
         'execute_callback' => function ($input) {
-            $input  = is_array($input) ? $input : array();
-            $params = array_merge(
-                array('sort' => 'idAsc'),
-                AmeliaAbilitiesRegistrar::getMcpListPaginationParams($input)
-            );
+            return AmeliaAbilitiesRegistrar::runMcpReadCallback(function () use ($input) {
+                $input      = is_array($input) ? $input : array();
+                $pagination = AmeliaAbilitiesRegistrar::getMcpListPaginationParams($input);
+                $params     = array_merge(array('sort' => 'idAsc'), $pagination);
 
-            if (!empty($input['search'])) {
-                $params['search'] = sanitize_text_field($input['search']);
-            }
+                if (!empty($input['search'])) {
+                    $params['search'] = sanitize_text_field($input['search']);
+                }
 
-            return AmeliaAbilitiesRegistrar::invokeApplication(GetServicesController::class, $params, [], 'GET');
+                $data = AmeliaAbilitiesRegistrar::invokeApplication(
+                    GetServicesController::class,
+                    $params,
+                    [],
+                    'GET'
+                );
+
+                if ($data instanceof WP_Error) {
+                    return $data;
+                }
+
+                $data     = is_array($data) ? $data : array();
+                $services = AmeliaAbilitiesRegistrar::projectMcpServices(
+                    isset($data['services']) ? $data['services'] : array(),
+                    $pagination
+                );
+
+                return array(
+                    'services'             => $services,
+                    'countFiltered'        => isset($data['countFiltered']) ? (int) $data['countFiltered'] : count($services),
+                    'countTotalByCategory' => isset($data['countTotalByCategory']) ? (int) $data['countTotalByCategory'] : 0,
+                    'countTotal'           => isset($data['countTotal']) ? (int) $data['countTotal'] : 0,
+                );
+            });
         },
         'permission_callback' => function () {
             return AmeliaAbilitiesRegistrar::canListServices();
@@ -229,8 +299,8 @@ class AmeliaAbilitiesRegistrar
                 'readonly'    => true,
                 'destructive' => false,
            ),
-            'show_in_rest' => AmeliaAbilitiesRegistrar::canListServices(),
-            'mcp'          => array('public' => AmeliaAbilitiesRegistrar::canListServices()),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -316,8 +386,8 @@ class AmeliaAbilitiesRegistrar
                 'readonly'    => true,
                 'destructive' => false,
            ),
-            'show_in_rest' => current_user_can('amelia_read_employees'),
-            'mcp'          => array('public' => current_user_can('amelia_read_employees')),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -397,8 +467,8 @@ class AmeliaAbilitiesRegistrar
                 'readonly'    => true,
                 'destructive' => false,
            ),
-            'show_in_rest' => AmeliaAbilitiesRegistrar::canListCustomers(),
-            'mcp'          => array('public' => AmeliaAbilitiesRegistrar::canListCustomers()),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -509,8 +579,8 @@ class AmeliaAbilitiesRegistrar
                 'readonly'    => true,
                 'destructive' => false,
            ),
-            'show_in_rest' => current_user_can('amelia_read_events') && !AmeliaAbilitiesRegistrar::isCustomer(),
-            'mcp'          => array('public' => current_user_can('amelia_read_events') && !AmeliaAbilitiesRegistrar::isCustomer()),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -521,10 +591,11 @@ class AmeliaAbilitiesRegistrar
             'label'       => __('List Appointments', 'wpamelia'),
             'description' => __(
                 'Use when the user asks about existing appointments, upcoming bookings, or wants to find' .
-                ' a specific appointment to reschedule or cancel. Returns appointments with IDs, dates,' .
-                ' service, provider, customer, and status. Supports filtering by date range, provider,' .
+                ' a specific appointment to reschedule or cancel. Returns a compact appointment list with IDs, dates,' .
+                ' service, provider, customer booking IDs, and status. Supports filtering by date range, provider,' .
                 ' service, customer, and status. Results are paginated (use page and limit; default 25 per page).' .
-                ' When dates are omitted, only appointments from today through the next 90 days are returned.',
+                ' When dates are omitted, only appointments from today through the next 90 days are returned.' .
+                ' Date ranges longer than 180 days are automatically shortened.',
                 'wpamelia'
             ),
             'category'    => 'amelia-read',
@@ -536,7 +607,8 @@ class AmeliaAbilitiesRegistrar
                         'type'        => 'array',
                         'items'       => array('type' => 'string'),
                         'maxItems'    => 2,
-                        'description' => 'Optional date range as [startDate, endDate] in YYYY-MM-DD format. Defaults to today through 90 days ahead.',
+                        'description' => 'Optional date range as [startDate, endDate] in YYYY-MM-DD format. ' .
+                            'Defaults to today through 90 days ahead. Maximum span is 180 days.',
                     ),
                     'limit' => array(
                         'type'        => 'integer',
@@ -633,45 +705,71 @@ class AmeliaAbilitiesRegistrar
                 ),
             ),
             'execute_callback' => function ($input) {
-                $input  = is_array($input) ? $input : array();
-                $params = array_merge(
-                    array('asArray' => false),
-                    AmeliaAbilitiesRegistrar::getMcpListPaginationParams($input)
-                );
+                return AmeliaAbilitiesRegistrar::runMcpReadCallback(function () use ($input) {
+                    $input  = is_array($input) ? $input : array();
+                    $params = array_merge(
+                        array('asArray' => false),
+                        AmeliaAbilitiesRegistrar::getMcpListPaginationParams($input)
+                    );
 
-                if (!empty($input['dates']) && is_array($input['dates'])) {
-                    $params['dates'] = array_map('sanitize_text_field', $input['dates']);
-                } else {
-                    $params['dates'] = AmeliaAbilitiesRegistrar::getDefaultMcpDateRange();
-                }
-                if (!empty($input['providers'])) {
-                    $params['providers'] = array_map('intval', (array) $input['providers']);
-                }
-                if (!empty($input['services'])) {
-                    $params['services'] = array_map('intval', (array) $input['services']);
-                }
-                if (!empty($input['customers'])) {
-                    $params['customers'] = array_map('intval', (array) $input['customers']);
-                }
-                if (!empty($input['status'])) {
-                    $params['status'] = sanitize_text_field($input['status']);
-                }
-                if (!empty($input['search'])) {
-                    $params['search'] = sanitize_text_field($input['search']);
-                }
+                    $dates = !empty($input['dates']) && is_array($input['dates']) ? $input['dates'] : array();
+                    $params['dates'] = AmeliaAbilitiesRegistrar::clampMcpRange(
+                        isset($dates[0]) ? $dates[0] : null,
+                        isset($dates[1]) ? $dates[1] : null,
+                        AmeliaAbilitiesRegistrar::MCP_DEFAULT_DATE_RANGE_DAYS,
+                        AmeliaAbilitiesRegistrar::MCP_MAX_DATE_RANGE_DAYS,
+                        false
+                    );
+                    if (!empty($input['providers'])) {
+                        $params['providers'] = array_map('intval', (array) $input['providers']);
+                    }
+                    if (!empty($input['services'])) {
+                        $params['services'] = array_map('intval', (array) $input['services']);
+                    }
+                    if (!empty($input['customers'])) {
+                        $params['customers'] = array_map('intval', (array) $input['customers']);
+                    }
+                    if (!empty($input['status'])) {
+                        $params['status'] = sanitize_text_field($input['status']);
+                    }
+                    if (!empty($input['search'])) {
+                        $params['search'] = sanitize_text_field($input['search']);
+                    }
 
-                return AmeliaAbilitiesRegistrar::invokeApplication(GetAppointmentsController::class, $params, [], 'GET');
+                    $data = AmeliaAbilitiesRegistrar::invokeApplication(
+                        GetAppointmentsController::class,
+                        $params,
+                        [],
+                        'GET'
+                    );
+
+                    if ($data instanceof WP_Error) {
+                        return $data;
+                    }
+
+                    $data = is_array($data) ? $data : array();
+
+                    return array(
+                        'appointments'  => AmeliaAbilitiesRegistrar::projectMcpAppointments(
+                            isset($data['appointments']) ? $data['appointments'] : array()
+                        ),
+                        'filteredCount' => isset($data['filteredCount']) ? (int) $data['filteredCount'] : 0,
+                        'totalCount'    => isset($data['totalCount']) ? (int) $data['totalCount'] : 0,
+                        'totalApproved' => isset($data['totalApproved']) ? (int) $data['totalApproved'] : 0,
+                        'totalPending'  => isset($data['totalPending']) ? (int) $data['totalPending'] : 0,
+                    );
+                });
             },
             'permission_callback' => function () {
-                return current_user_can('amelia_read_appointments') && !AmeliaAbilitiesRegistrar::isCustomer();
+                return current_user_can('amelia_read_appointments');
             },
             'meta' => array(
                 'annotations' => array(
                     'readonly'    => true,
                     'destructive' => false,
                 ),
-                'show_in_rest' => current_user_can('amelia_read_appointments') && !AmeliaAbilitiesRegistrar::isCustomer(),
-                'mcp'          => array('public' => current_user_can('amelia_read_appointments') && !AmeliaAbilitiesRegistrar::isCustomer()),
+                'show_in_rest' => true,
+                'mcp'          => array('public' => true),
             ),
         ));
     }
@@ -682,7 +780,9 @@ class AmeliaAbilitiesRegistrar
         'label'       => __('Check Availability', 'wpamelia'),
         'description' => __(
             'Use when the user asks when they can book, what slots are free, or what times are available' .
-            ' for a service. Returns available datetimes grouped by date. Requires serviceId from amelia/list-services.',
+            ' for a service. Returns a compact list of available datetimes. Requires serviceId from amelia/list-services.' .
+            ' Defaults to the next 7 days. Ranges longer than 14 days are automatically shortened — pass a specific' .
+            ' startDateTime and endDateTime for the window you need.',
             'wpamelia'
         ),
         'category'    => 'amelia-read',
@@ -696,15 +796,16 @@ class AmeliaAbilitiesRegistrar
                 'persons' => array(
                     'type'        => 'integer',
                     'minimum'     => 1,
-                    'description' => 'Number of persons (required). Default: 1',
+                    'description' => 'Number of persons. Default: 1',
                ),
                 'startDateTime' => array(
                     'type'        => 'string',
-                    'description' => 'From which date/time to retrieve slots, in YYYY-MM-DD HH:mm format. Defaults to now.',
+                    'description' => 'From which date/time to retrieve slots, in YYYY-MM-DD or YYYY-MM-DD HH:mm format. Defaults to now.',
                ),
                 'endDateTime' => array(
                     'type'        => 'string',
-                    'description' => 'Up until which date/time to retrieve slots, in YYYY-MM-DD HH:mm format.',
+                    'description' => 'Up until which date/time to retrieve slots, in YYYY-MM-DD or YYYY-MM-DD HH:mm format. ' .
+                        'Defaults to 7 days after startDateTime. Maximum span is 14 days.',
                ),
                 'providerIds' => array(
                     'type'        => 'array',
@@ -736,7 +837,7 @@ class AmeliaAbilitiesRegistrar
                     'description' => 'Extras to include in slot calculation.',
                ),
            ),
-            'required'             => array('serviceId', 'persons'),
+            'required'             => array('serviceId'),
             'additionalProperties' => false,
         ),
         'output_schema' => array(
@@ -746,50 +847,97 @@ class AmeliaAbilitiesRegistrar
                 'maximum'  => array('type' => 'string', 'description' => 'Latest bookable datetime in YYYY-MM-DD HH:mm format'),
                 'duration' => array('type' => 'integer', 'description' => 'Computed service duration in seconds'),
                 'slots'    => array(
-                    'type'        => 'object',
-                    'description' => 'Available slots keyed by date (YYYY-MM-DD), then by time (HH:mm),' .
-                        ' each value is an array of provider ID arrays, e.g. { "2025-06-01": { "09:00": [[3]] } }',
-               ),
-                'occupied' => array(
-                    'type'        => 'object',
-                    'description' => 'Same structure as slots but for unavailable times',
-               ),
-                'busyness' => array(
-                    'type'        => 'object',
-                    'description' => 'Per-day occupancy percentage (0-100) keyed by date (YYYY-MM-DD)',
+                    'type'        => 'array',
+                    'description' => 'Available slots as a flat list of date, time, and provider IDs.',
+                    'items'       => array(
+                        'type'       => 'object',
+                        'properties' => array(
+                            'date'        => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
+                            'time'        => array('type' => 'string', 'description' => 'HH:mm'),
+                            'providerIds' => array(
+                                'type'  => 'array',
+                                'items' => array('type' => 'integer'),
+                            ),
+                        ),
+                    ),
                ),
            ),
         ),
         'execute_callback' => function ($input) {
-            $input  = is_array($input) ? $input : array();
-            $params = array(
-                'serviceId' => (int) $input['serviceId'],
-                'persons'   => isset($input['persons']) ? max(1, (int) $input['persons']) : 1,
-            );
+            return AmeliaAbilitiesRegistrar::runMcpReadCallback(function () use ($input) {
+                $input     = is_array($input) ? $input : array();
+                $serviceId = isset($input['serviceId']) ? (int) $input['serviceId'] : 0;
+                if ($serviceId <= 0) {
+                    return new WP_Error(
+                        'amelia_invalid_request',
+                        __('serviceId is required.', 'wpamelia'),
+                        array('status' => 400)
+                    );
+                }
 
-            if (!empty($input['startDateTime'])) {
-                $params['startDateTime'] = sanitize_text_field($input['startDateTime']);
-            }
-            if (!empty($input['endDateTime'])) {
-                $params['endDateTime'] = sanitize_text_field($input['endDateTime']);
-            }
-            if (!empty($input['providerIds'])) {
-                $params['providerIds'] = array_map('intval', (array) $input['providerIds']);
-            }
-            if (!empty($input['locationId'])) {
-                $params['locationId'] = (int) $input['locationId'];
-            }
-            if (!empty($input['serviceDuration'])) {
-                $params['serviceDuration'] = (int) $input['serviceDuration'];
-            }
-            if (!empty($input['excludeAppointmentId'])) {
-                $params['excludeAppointmentId'] = (int) $input['excludeAppointmentId'];
-            }
-            if (!empty($input['extras'])) {
-                $params['extras'] = json_encode($input['extras']);
-            }
+                $services = AmeliaAbilitiesRegistrar::getContainer()
+                    ->get('domain.bookable.service.repository')
+                    ->getAllArrayIndexedById(array($serviceId));
+                if (!$services->keyExists($serviceId)) {
+                    return new WP_Error(
+                        'amelia_not_found',
+                        __('Service not found. Use amelia/list-services to find valid IDs.', 'wpamelia'),
+                        array('status' => 404)
+                    );
+                }
 
-            return AmeliaAbilitiesRegistrar::invokeApplication(GetTimeSlotsController::class, $params, [], 'GET');
+                $range  = AmeliaAbilitiesRegistrar::clampMcpRange(
+                    !empty($input['startDateTime']) ? $input['startDateTime'] : null,
+                    !empty($input['endDateTime']) ? $input['endDateTime'] : null,
+                    AmeliaAbilitiesRegistrar::MCP_AVAILABILITY_DEFAULT_DAYS,
+                    AmeliaAbilitiesRegistrar::MCP_AVAILABILITY_MAX_DAYS,
+                    true
+                );
+                $params = array(
+                    'serviceId'      => $serviceId,
+                    'persons'        => isset($input['persons']) ? max(1, (int) $input['persons']) : 1,
+                    'startDateTime'  => $range[0],
+                    'endDateTime'    => $range[1],
+                );
+
+                if (!empty($input['providerIds'])) {
+                    $params['providerIds'] = array_map('intval', (array) $input['providerIds']);
+                }
+                if (!empty($input['locationId'])) {
+                    $params['locationId'] = (int) $input['locationId'];
+                }
+                if (!empty($input['serviceDuration'])) {
+                    $params['serviceDuration'] = (int) $input['serviceDuration'];
+                }
+                if (!empty($input['excludeAppointmentId'])) {
+                    $params['excludeAppointmentId'] = (int) $input['excludeAppointmentId'];
+                }
+                if (!empty($input['extras'])) {
+                    $params['extras'] = json_encode($input['extras']);
+                }
+
+                $data = AmeliaAbilitiesRegistrar::invokeApplication(
+                    GetTimeSlotsController::class,
+                    $params,
+                    [],
+                    'GET'
+                );
+
+                if ($data instanceof WP_Error) {
+                    return $data;
+                }
+
+                $data = is_array($data) ? $data : array();
+
+                return array(
+                    'minimum'  => isset($data['minimum']) ? (string) $data['minimum'] : $range[0],
+                    'maximum'  => isset($data['maximum']) ? (string) $data['maximum'] : $range[1],
+                    'duration' => isset($data['duration']) ? (int) $data['duration'] : 0,
+                    'slots'    => AmeliaAbilitiesRegistrar::flattenAvailabilitySlots(
+                        isset($data['slots']) ? $data['slots'] : array()
+                    ),
+                );
+            });
         },
         'permission_callback' => function () {
             return AmeliaAbilitiesRegistrar::canListServices();
@@ -799,8 +947,8 @@ class AmeliaAbilitiesRegistrar
                 'readonly'    => true,
                 'destructive' => false,
            ),
-            'show_in_rest' => AmeliaAbilitiesRegistrar::canListServices(),
-            'mcp'          => array('public' => AmeliaAbilitiesRegistrar::canListServices()),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -894,8 +1042,8 @@ class AmeliaAbilitiesRegistrar
                 'destructive' => true,
                 'idempotent'  => false,
            ),
-            'show_in_rest' => current_user_can('amelia_write_services'),
-            'mcp'          => array('public' => current_user_can('amelia_write_services')),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -976,8 +1124,8 @@ class AmeliaAbilitiesRegistrar
                 'destructive' => true,
                 'idempotent'  => false,
            ),
-            'show_in_rest' => current_user_can('amelia_write_customers'),
-            'mcp'          => array('public' => current_user_can('amelia_write_customers')),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -1088,8 +1236,8 @@ class AmeliaAbilitiesRegistrar
                 'destructive' => true,
                 'idempotent'  => false,
            ),
-            'show_in_rest' => current_user_can('amelia_write_appointments'),
-            'mcp'          => array('public' => current_user_can('amelia_write_appointments')),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -1196,8 +1344,8 @@ class AmeliaAbilitiesRegistrar
                 'destructive' => true,
                 'idempotent'  => false,
            ),
-            'show_in_rest' => current_user_can('amelia_write_events'),
-            'mcp'          => array('public' => current_user_can('amelia_write_events')),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -1298,8 +1446,8 @@ class AmeliaAbilitiesRegistrar
                 'destructive' => true,
                 'idempotent'  => false,
            ),
-            'show_in_rest' => current_user_can('amelia_write_events'),
-            'mcp'          => array('public' => current_user_can('amelia_write_events')),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
@@ -1419,15 +1567,13 @@ class AmeliaAbilitiesRegistrar
                 'destructive' => true,
                 'idempotent'  => false,
            ),
-            'show_in_rest' => current_user_can('amelia_write_appointments') || current_user_can('amelia_write_events'),
-            'mcp'          => array('public' => current_user_can('amelia_write_appointments') || current_user_can('amelia_write_events')),
+            'show_in_rest' => true,
+            'mcp'          => array('public' => true),
         ),
         ));
     }
 
     /**
-     * Default page/limit query params for MCP list abilities.
-     *
      * @param array $input
      * @return array<string, int>
      */
@@ -1442,19 +1588,285 @@ class AmeliaAbilitiesRegistrar
     }
 
     /**
-     * Default date range for MCP list abilities: today through N days ahead (site timezone).
-     *
+     * @param callable $callback
+     * @return array|WP_Error
+     */
+    protected static function runMcpReadCallback(callable $callback)
+    {
+        try {
+            $result = $callback();
+            if ($result instanceof WP_Error) {
+                return $result;
+            }
+
+            $encoded = wp_json_encode($result);
+            if ($encoded === false) {
+                return new WP_Error('amelia_payload_error', __('Unable to encode MCP response.', 'wpamelia'));
+            }
+
+            if (strlen($encoded) > self::MCP_MAX_PAYLOAD_BYTES) {
+                return new WP_Error(
+                    'amelia_payload_too_large',
+                    __('Result is too large for the AI client. Narrow the date range and try again.', 'wpamelia')
+                );
+            }
+
+            return $result;
+        } catch (Throwable $e) {
+            return self::mcpCommandFailed($e);
+        }
+    }
+
+    /**
      * @return array{0: string, 1: string}
      */
     protected static function getDefaultMcpDateRange(): array
     {
-        $start = current_time('Y-m-d');
-        $end   = wp_date(
-            'Y-m-d',
-            strtotime('+' . self::MCP_DEFAULT_DATE_RANGE_DAYS . ' days', current_time('timestamp'))
-        );
+        return self::clampMcpRange(null, null, self::MCP_DEFAULT_DATE_RANGE_DAYS, self::MCP_MAX_DATE_RANGE_DAYS, false);
+    }
+
+    /**
+     * @return WP_Error
+     */
+    protected static function mcpCommandFailed(Throwable $e): WP_Error
+    {
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+        error_log('Amelia MCP command failed: ' . $e->getMessage());
+
+        return new WP_Error('amelia_command_error', __('Command failed.', 'wpamelia'));
+    }
+
+    /**
+     * @param string|null $start
+     * @param string|null $end
+     * @return array{0: string, 1: string}
+     */
+    protected static function clampMcpRange($start, $end, int $defaultDays, int $maxDays, bool $withTime): array
+    {
+        $format = $withTime ? 'Y-m-d H:i' : 'Y-m-d';
+        $tz     = wp_timezone();
+        $now    = (new DateTimeImmutable('now', $tz))->format($format);
+
+        $start   = self::parseMcpDate($start, $now, false, $withTime);
+        $startDt = self::mcpDateTime($start, $format, $tz);
+        if ($startDt === null) {
+            $start   = $now;
+            $startDt = new DateTimeImmutable($now, $tz);
+        }
+
+        $defaultEndDt = $startDt->modify('+' . $defaultDays . ' days');
+        $defaultEnd   = $defaultEndDt->format($format);
+        $end          = self::parseMcpDate($end, $defaultEnd, true, $withTime);
+        $endDt        = self::mcpDateTime($end, $format, $tz);
+
+        if ($endDt === null || $endDt < $startDt) {
+            $end   = $defaultEnd;
+            $endDt = $defaultEndDt;
+        }
+
+        $maxEndDt = $startDt->modify('+' . $maxDays . ' days');
+        if ($endDt > $maxEndDt) {
+            $end = $maxEndDt->format($format);
+        }
 
         return array($start, $end);
+    }
+
+    /**
+     * @return DateTimeImmutable|null
+     */
+    protected static function mcpDateTime(string $value, string $format, DateTimeZone $timezone): ?DateTimeImmutable
+    {
+        $date   = DateTimeImmutable::createFromFormat('!' . $format, $value, $timezone);
+        $errors = DateTimeImmutable::getLastErrors();
+
+        if (
+            !$date instanceof DateTimeImmutable
+            || (is_array($errors) && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+            || $date->format($format) !== $value
+        ) {
+            return null;
+        }
+
+        return $date;
+    }
+
+    /**
+     * @param string|null $value
+     */
+    protected static function parseMcpDate($value, string $fallback, bool $endOfDay, bool $withTime): string
+    {
+        if (!is_string($value) || $value === '') {
+            return $fallback;
+        }
+
+        $value = sanitize_text_field($value);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return $withTime ? $value . ($endOfDay ? ' 23:59' : ' 00:00') : $value;
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/', $value)) {
+            return $withTime ? str_replace('T', ' ', substr($value, 0, 16)) : substr($value, 0, 10);
+        }
+
+        return $fallback;
+    }
+
+    /**
+     * @param mixed $items
+     */
+    protected static function mapMcpList($items, callable $mapper): array
+    {
+        $mapped = array();
+        if (!is_array($items)) {
+            return $mapped;
+        }
+
+        foreach ($items as $item) {
+            if (is_array($item)) {
+                $mapped[] = $mapper($item);
+            }
+        }
+
+        return $mapped;
+    }
+
+    /**
+     * @param mixed $services
+     * @param array<string, int> $pagination
+     */
+    protected static function projectMcpServices($services, array $pagination): array
+    {
+        $projected = self::mapMcpList($services, function ($service) {
+            return array(
+                'id'          => isset($service['id']) ? (int) $service['id'] : 0,
+                'name'        => isset($service['name']) ? (string) $service['name'] : '',
+                'description' => !empty($service['description']) ? (string) $service['description'] : null,
+                'color'       => isset($service['color']) ? (string) $service['color'] : '',
+                'price'       => isset($service['price']) ? (float) $service['price'] : 0,
+                'duration'    => isset($service['duration']) ? (int) $service['duration'] : 0,
+                'minCapacity' => isset($service['minCapacity']) ? (int) $service['minCapacity'] : 1,
+                'maxCapacity' => isset($service['maxCapacity']) ? (int) $service['maxCapacity'] : 1,
+                'categoryId'  => isset($service['categoryId']) ? (int) $service['categoryId'] : 0,
+                'status'      => isset($service['status']) ? (string) $service['status'] : '',
+                'show'        => !empty($service['show']),
+                'extras'      => AmeliaAbilitiesRegistrar::mapMcpList(
+                    isset($service['extras']) ? $service['extras'] : array(),
+                    function ($extra) {
+                        return array(
+                            'id'       => isset($extra['id']) ? (int) $extra['id'] : 0,
+                            'name'     => isset($extra['name']) ? (string) $extra['name'] : '',
+                            'price'    => isset($extra['price']) ? (float) $extra['price'] : 0,
+                            'duration' => isset($extra['duration']) ? (int) $extra['duration'] : 0,
+                        );
+                    }
+                ),
+            );
+        });
+
+        if (count($projected) <= $pagination['limit']) {
+            return $projected;
+        }
+
+        $offset = ($pagination['page'] - 1) * $pagination['limit'];
+
+        return array_values(array_slice($projected, $offset, $pagination['limit']));
+    }
+
+    /**
+     * @param mixed $slots
+     */
+    protected static function flattenAvailabilitySlots($slots): array
+    {
+        $flat = array();
+        if (!is_array($slots)) {
+            return $flat;
+        }
+
+        foreach ($slots as $date => $times) {
+            if (!is_array($times)) {
+                continue;
+            }
+
+            foreach ($times as $time => $groups) {
+                $ids = array();
+                foreach ((array) $groups as $group) {
+                    if (is_array($group) && isset($group[0])) {
+                        $ids[] = (int) $group[0];
+                    } elseif (is_numeric($group)) {
+                        $ids[] = (int) $group;
+                    }
+                }
+
+                $flat[] = array(
+                    'date'        => (string) $date,
+                    'time'        => (string) $time,
+                    'providerIds' => array_values(array_unique($ids)),
+                );
+            }
+        }
+
+        return $flat;
+    }
+
+    /**
+     * @param mixed $grouped
+     */
+    protected static function projectMcpAppointments($grouped): object
+    {
+        $out = array();
+        if (!is_array($grouped)) {
+            return (object) $out;
+        }
+
+        foreach ($grouped as $date => $group) {
+            if (!is_array($group)) {
+                continue;
+            }
+
+            $out[(string) $date] = array(
+                'date'         => isset($group['date']) ? (string) $group['date'] : (string) $date,
+                'appointments' => self::mapMcpList(
+                    isset($group['appointments']) ? $group['appointments'] : array(),
+                    function ($appointment) {
+                        return array(
+                            'id'            => isset($appointment['id']) ? (int) $appointment['id'] : 0,
+                            'serviceId'     => isset($appointment['serviceId']) ? (int) $appointment['serviceId'] : 0,
+                            'providerId'    => isset($appointment['providerId']) ? (int) $appointment['providerId'] : 0,
+                            'locationId'    => !empty($appointment['locationId']) ? (int) $appointment['locationId'] : null,
+                            'bookingStart'  => isset($appointment['bookingStart']) ? (string) $appointment['bookingStart'] : '',
+                            'bookingEnd'    => isset($appointment['bookingEnd']) ? (string) $appointment['bookingEnd'] : '',
+                            'status'        => isset($appointment['status']) ? (string) $appointment['status'] : '',
+                            'internalNotes' => !empty($appointment['internalNotes']) ? (string) $appointment['internalNotes'] : null,
+                            'cancelable'    => !empty($appointment['cancelable']),
+                            'reschedulable' => !empty($appointment['reschedulable']),
+                            'bookings'      => AmeliaAbilitiesRegistrar::mapMcpList(
+                                isset($appointment['bookings']) ? $appointment['bookings'] : array(),
+                                function ($booking) {
+                                    return array(
+                                        'id'         => isset($booking['id']) ? (int) $booking['id'] : 0,
+                                        'customerId' => isset($booking['customerId']) ? (int) $booking['customerId'] : 0,
+                                        'persons'    => isset($booking['persons']) ? (int) $booking['persons'] : 1,
+                                        'status'     => isset($booking['status']) ? (string) $booking['status'] : '',
+                                        'price'      => isset($booking['price']) ? (float) $booking['price'] : 0,
+                                    );
+                                }
+                            ),
+                        );
+                    }
+                ),
+            );
+        }
+
+        return (object) $out;
+    }
+
+    protected static function isCustomer(): bool
+    {
+        $container = static::getContainer();
+        $currentUser = $container->get('logged.in.user');
+
+        return $currentUser && $currentUser->getType() === AbstractUser::USER_ROLE_CUSTOMER;
     }
 
     protected static function canListCustomers(): bool
@@ -1464,18 +1876,6 @@ class AmeliaAbilitiesRegistrar
 
         return $container->getPermissionsService()->currentUserCanRead(Entities::CUSTOMERS)
             || ($currentUser && $currentUser->getType() === AbstractUser::USER_ROLE_PROVIDER);
-    }
-
-    /**
-     * MCP management tools are not intended for the Customer role, even when a coarse
-     * Amelia capability (e.g. amelia_read_events, amelia_read_appointments) happens to be true for it.
-     */
-    protected static function isCustomer(): bool
-    {
-        $container = static::getContainer();
-        $currentUser = $container->get('logged.in.user');
-
-        return $currentUser && $currentUser->getType() === AbstractUser::USER_ROLE_CUSTOMER;
     }
 
     protected static function canListServices(): bool

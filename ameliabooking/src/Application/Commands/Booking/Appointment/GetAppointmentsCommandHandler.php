@@ -11,11 +11,13 @@ use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
+use AmeliaBooking\Application\Services\Reservation\AppointmentReservationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Service;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
+use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
@@ -76,6 +78,9 @@ class GetAppointmentsCommandHandler extends CommandHandler
 
         /** @var ProviderApplicationService $providerAS */
         $providerAS = $this->container->get('application.user.provider.service');
+
+        /** @var AppointmentReservationService $reservationService */
+        $reservationService = $this->container->get('application.reservation.appointment.service');
 
         $params = $command->getField('params');
 
@@ -352,8 +357,14 @@ class GetAppointmentsCommandHandler extends CommandHandler
 
             $groupedAppointments[$date]['date'] = $date;
 
+            $appointmentArray = $appointment->toArray();
+
+            foreach ($appointmentArray['bookings'] as $key => $booking) {
+                $appointmentArray['bookings'][$key]['paymentSummary'] = $reservationService->getBookingPaymentSummary(CustomerBookingFactory::create($booking));
+            }
+
             $groupedAppointments[$date]['appointments'][] = array_merge(
-                $appointment->toArray(),
+                $appointmentArray,
                 [
                     'cancelable'    => $cancelable,
                     'reschedulable' => $reschedulable,

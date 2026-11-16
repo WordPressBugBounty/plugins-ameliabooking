@@ -7,6 +7,7 @@ use AmeliaBooking\Domain\Entity\Bookable\Service\Package;
 use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomer;
 use AmeliaBooking\Domain\Factory\Bookable\Service\PackageCustomerFactory;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Bookable\PackagesCustomersServicesTable;
@@ -198,7 +199,7 @@ class PackageCustomerRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getFilteredIds($criteria = [], $itemsPerPage = null)
+    public function getFilteredIds($criteria = [], $itemsPerPage = null): array
     {
         $bookingsTable     = CustomerBookingsTable::getTableName();
         $appointmentsTable = AppointmentsTable::getTableName();
@@ -254,7 +255,7 @@ class PackageCustomerRepository extends AbstractRepository
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         p.name LIKE {$param}
@@ -486,7 +487,7 @@ class PackageCustomerRepository extends AbstractRepository
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function getFiltered($ids, $options = [], $sort = null)
+    public function getFiltered($ids, $options = [], $sort = null): Collection
     {
         $bookingsTable = CustomerBookingsTable::getTableName();
 
@@ -630,6 +631,7 @@ class PackageCustomerRepository extends AbstractRepository
             p.created AS payment_created,
             
             c.id AS coupon_id,
+            c.code AS coupon_code,
             c.discount AS coupon_discount,
             c.deduction AS coupon_deduction,
             c.status AS coupon_status

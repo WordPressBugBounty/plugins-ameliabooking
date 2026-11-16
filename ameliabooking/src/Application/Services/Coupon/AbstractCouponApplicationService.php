@@ -10,7 +10,6 @@ use AmeliaBooking\Domain\Entity\Coupon\Coupon;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Infrastructure\Common\Container;
-use Slim\Exception\ContainerValueNotFoundException;
 
 /**
  * Class AbstractCouponApplicationService
@@ -39,7 +38,6 @@ abstract class AbstractCouponApplicationService
      *
      * @return int
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     abstract public function add($coupon);
@@ -50,7 +48,6 @@ abstract class AbstractCouponApplicationService
      *
      * @return boolean
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     abstract public function update($oldCoupon, $newCoupon);
@@ -60,7 +57,6 @@ abstract class AbstractCouponApplicationService
      *
      * @return boolean
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     abstract public function delete($coupon);
@@ -75,7 +71,6 @@ abstract class AbstractCouponApplicationService
      *
      * @return Coupon|null
      *
-     * @throws ContainerValueNotFoundException
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      * @throws CouponUnknownException
@@ -92,7 +87,6 @@ abstract class AbstractCouponApplicationService
      *
      * @return boolean
      *
-     * @throws ContainerValueNotFoundException
      * @throws CouponInvalidException
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
@@ -101,16 +95,18 @@ abstract class AbstractCouponApplicationService
     abstract public function inspectCoupon($coupon, $userId, $inspectCoupon, $isPlaceholder = false);
 
     /**
+     * Remaining uses that can still receive this coupon.
+     * null means the coupon has no usage cap.
+     *
      * @param Coupon   $coupon
      * @param int|null $userId
      *
-     * @return int
+     * @return int|null
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    abstract public function getAllowedCouponLimit($coupon, $userId);
+    abstract public function getAllowedCouponLimit($coupon, $userId): ?int;
 
     /**
      * @return Collection

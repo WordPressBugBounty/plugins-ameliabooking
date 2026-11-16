@@ -14,6 +14,7 @@ namespace AmeliaVendor\Stripe;
  * @property Service\ApplicationFeeService $applicationFees
  * @property Service\Apps\AppsServiceFactory $apps
  * @property Service\BalanceService $balance
+ * @property Service\BalanceSettingsService $balanceSettings
  * @property Service\BalanceTransactionService $balanceTransactions
  * @property Service\Billing\BillingServiceFactory $billing
  * @property Service\BillingPortal\BillingPortalServiceFactory $billingPortal
@@ -42,14 +43,17 @@ namespace AmeliaVendor\Stripe;
  * @property Service\InvoiceService $invoices
  * @property Service\Issuing\IssuingServiceFactory $issuing
  * @property Service\MandateService $mandates
+ * @property Service\PaymentAttemptRecordService $paymentAttemptRecords
  * @property Service\PaymentIntentService $paymentIntents
  * @property Service\PaymentLinkService $paymentLinks
  * @property Service\PaymentMethodConfigurationService $paymentMethodConfigurations
  * @property Service\PaymentMethodDomainService $paymentMethodDomains
  * @property Service\PaymentMethodService $paymentMethods
+ * @property Service\PaymentRecordService $paymentRecords
  * @property Service\PayoutService $payouts
  * @property Service\PlanService $plans
  * @property Service\PriceService $prices
+ * @property Service\ProductCatalog\ProductCatalogServiceFactory $productCatalog
  * @property Service\ProductService $products
  * @property Service\PromotionCodeService $promotionCodes
  * @property Service\QuoteService $quotes
@@ -71,6 +75,7 @@ namespace AmeliaVendor\Stripe;
  * @property Service\TaxRateService $taxRates
  * @property Service\Terminal\TerminalServiceFactory $terminal
  * @property Service\TestHelpers\TestHelpersServiceFactory $testHelpers
+ * @property Service\ThreeDSecure\ThreeDSecureServiceFactory $threeDSecure
  * @property Service\TokenService $tokens
  * @property Service\TopupService $topups
  * @property Service\TransferService $transfers

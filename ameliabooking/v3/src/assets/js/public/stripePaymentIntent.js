@@ -284,9 +284,12 @@ function isStripeCompletionPending(data) {
     return false
   }
 
+  // requires_capture: the payment is authorized and not captured yet; the server captures it on a
+  // later poll or webhook.
   const pendingStatuses = [
     'processing',
     'requires_action',
+    'requires_capture',
     'requires_confirmation',
     'requires_source_action',
   ]

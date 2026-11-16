@@ -425,6 +425,9 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                 case 'square':
                     $paymentType = BackendStrings::get('square');
                     break;
+                case 'squarePos':
+                    $paymentType = BackendStrings::get('square_pos');
+                    break;
                 default:
                     $paymentType = BackendStrings::get($payment['gateway']);
                     break;
@@ -766,8 +769,10 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                 (array_key_exists('sendCF', $appointment) && $appointment['sendCF']) ||
                 (array_key_exists('sendForAllBookings', $appointment) && $appointment['sendForAllBookings']);
             foreach ($appointment['bookings'] as $booking) {
+                $isCreatedBooking = !empty($booking['isLastBooking']) || !empty($booking['isNew']);
+
                 if (
-                    (!$booking['isChangedStatus'] || (array_key_exists('isLastBooking', $booking) && !$booking['isLastBooking']))
+                    (!$booking['isChangedStatus'] || !$isCreatedBooking)
                     && !(isset($appointment['isRescheduled']) ? $appointment['isRescheduled'] : false) && !$sendAllCustomFields
                 ) {
                     continue;
@@ -1321,7 +1326,11 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
             }
         }
 
-        if (!empty($appointment['isRescheduled']) && $appointment['isRescheduled']) {
+        if (
+            !empty($appointment['isRescheduled']) &&
+            $appointment['isRescheduled'] &&
+            !empty($appointment['bookings'][0]['id'])
+        ) {
             return $appointment['bookings'][0]['id'];
         }
 

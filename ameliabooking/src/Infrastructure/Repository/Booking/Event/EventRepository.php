@@ -10,6 +10,7 @@ use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Factory\Booking\Event\EventFactory;
 use AmeliaBooking\Domain\Repository\Booking\Event\EventRepositoryInterface;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Licence;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
@@ -396,7 +397,7 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getFilteredIds($criteria, $itemsPerPage)
+    public function getFilteredIds($criteria, $itemsPerPage): array
     {
         $eventsPeriodsTable    = EventsPeriodsTable::getTableName();
         $eventsTagsTable       = EventsTagsTable::getTableName();
@@ -461,11 +462,13 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
                 $p4 = ":search{$termIndex}_4";
                 $p5 = ":search{$termIndex}_5";
 
-                $params[$p1] = "%{$term}%";
-                $params[$p2] = "{\"name\":{%{$term}%\"description\":{%";
-                $params[$p3] = "{\"description\":{%\"name\":{%{$term}%";
-                $params[$p4] = "{\"name\":{%{$term}%";
-                $params[$p5] = "%{$term}%";
+                $escapedTerm = LikeSearchHelper::escape($term);
+
+                $params[$p1] = LikeSearchHelper::contains($term);
+                $params[$p2] = '{"name":{%' . $escapedTerm . '%"description":{%';
+                $params[$p3] = '{"description":{%"name":{%' . $escapedTerm . '%';
+                $params[$p4] = '{"name":{%' . $escapedTerm . '%';
+                $params[$p5] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                     e.name LIKE {$p1}

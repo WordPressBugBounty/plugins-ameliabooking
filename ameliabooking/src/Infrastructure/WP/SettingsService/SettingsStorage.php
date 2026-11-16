@@ -3,13 +3,16 @@
 namespace AmeliaBooking\Infrastructure\WP\SettingsService;
 
 use AmeliaBooking\Application\Services\Location\AbstractCurrentLocation;
+use AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\Services\Settings\SettingsStorageInterface;
 use AmeliaBooking\Infrastructure\Licence;
 use AmeliaBooking\Plugin;
 use AmeliaBooking\Infrastructure\WP\Integrations\PluginInstaller;
+use AmeliaBooking\Infrastructure\WP\Upgrade\UpgradeUrlService;
 use AmeliaBooking\Infrastructure\WP\UserRoles\SuperAdminRoleService;
+use AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService;
 
 /**
  * Class SettingsStorage
@@ -115,9 +118,9 @@ class SettingsStorage implements SettingsStorageInterface
     /**
      * Return settings for frontend
      *
-     * @return array|mixed
+     * @return array
      */
-    public function getFrontendSettings()
+    public function getFrontendSettings(): array
     {
         $phoneCountryCode = $this->getSetting('general', 'phoneDefaultCountryCode');
         $ipLocateApyKey   = $this->getSetting('general', 'ipLocateApiKey');
@@ -438,7 +441,7 @@ class SettingsStorage implements SettingsStorageInterface
                     'clientLiveId'   => $this->getSetting('payments', 'square')['clientLiveId'],
                     'clientTestId'   => $this->getSetting('payments', 'square')['clientTestId'],
                     'testMode'       => $this->getSetting('payments', 'square')['testMode'],
-                    'locationId'     => $this->getSetting('payments', 'square')['locationId']
+                    'locationId'     => $this->getSetting('payments', 'square')['locationId'],
                 ],
                 'razorpay'                   => [
                     'enabled' => $this->getSetting('payments', 'razorpay')['enabled'],
@@ -545,10 +548,14 @@ class SettingsStorage implements SettingsStorageInterface
             'featuresIntegrations'   => Licence\Licence::filterFeaturesByLicense(
                 $this->getCategorySettings('featuresIntegrations')
             ),
+            'reviews'                => Licence\Licence::isFeatureEnabledWithLicense(
+                'ratingsReviews',
+                $this->getSetting('featuresIntegrations', 'ratingsReviews')
+            ) ? $this->getCategorySettings('reviews') : ReviewNotificationSettingsService::DEFAULT_SETTINGS,
         ];
     }
 
-    public function getBackendSettings()
+    public function getBackendSettings(): array
     {
         $capabilities = [];
 
@@ -563,6 +570,7 @@ class SettingsStorage implements SettingsStorageInterface
                 'resources',
                 'finance',
                 'coupons',
+                'reviews',
                 'taxes',
                 'locations',
                 'custom_fields',
@@ -613,6 +621,9 @@ class SettingsStorage implements SettingsStorageInterface
             'isSuperAdmin'         => $isCurrentUserSuperAdmin,
             'isSuperAdminRoleAvailable' => SuperAdminRoleService::isAvailable(),
             'superAdminCount'      => $superAdminService->countSuperAdmins(),
+            'upgradeUrl'           => Licence\Licence::isPremium()
+                ? ''
+                : UpgradeUrlService::get(UpgradeUrlService::CONTEXT_DASHBOARD),
             'activation'           => [
                 'active'  => (bool)$this->getSetting('activation', 'active'),
                 'licence' => $canAccessActivation ? $this->getSetting('activation', 'licence') : null,
@@ -624,7 +635,15 @@ class SettingsStorage implements SettingsStorageInterface
             ],
             'whiteLabel'           => [
                 'pluginName'        => $this->getSetting('whiteLabel', 'pluginName'),
+                // Prefix the admin pages are actually registered under, so the app can build
+                // wp-admin URLs without leaking the plugin name.
+                'menuSlugPrefix'    => PageSlugService::getPrefix(),
+                'menuParentSlug'    => PageSlugService::getParentSlug(),
+                // Label the menu falls back to when no plugin name is configured, so the app
+                // re-renders the same neutral name PHP already painted.
+                'menuNameDefault'   => PageSlugService::getDefaultBrandedName(),
                 'hideExternalLinks' => $this->getSetting('whiteLabel', 'hideExternalLinks'),
+                'hideLogo'          => (bool)$this->getSetting('whiteLabel', 'hideLogo'),
                 'pictureFullPath'   => $this->getSetting('whiteLabel', 'pictureFullPath'),
                 'pictureThumbPath'  => $this->getSetting('whiteLabel', 'pictureThumbPath'),
             ],
@@ -925,6 +944,11 @@ class SettingsStorage implements SettingsStorageInterface
                 ]
             ],
 
+            'reviews'      => Licence\Licence::isFeatureEnabledWithLicense(
+                'ratingsReviews',
+                $this->getSetting('featuresIntegrations', 'ratingsReviews')
+            ) ? $this->getCategorySettings('reviews') : ReviewNotificationSettingsService::DEFAULT_SETTINGS,
+
             'role'         => $userType,
             'roles'        => [
                 'providerBadges'          => Licence\Licence::isFeatureEnabledWithLicense(
@@ -1000,9 +1024,9 @@ class SettingsStorage implements SettingsStorageInterface
     /**
      * @param array $settings
      *
-     * @return mixed|void
+     * @return bool
      */
-    public function setAllSettings($settings)
+    public function setAllSettings($settings): bool
     {
         foreach ($settings as $settingCategoryKey => $settingValues) {
             $this->settingsCache[$settingCategoryKey] = $settingValues;
@@ -1016,6 +1040,17 @@ class SettingsStorage implements SettingsStorageInterface
         }
 
         unset($settingsCopy['wordpress']);
-        update_option('amelia_settings', json_encode($settingsCopy));
+        $encoded = json_encode($settingsCopy);
+
+        if ($encoded === false) {
+            return false;
+        }
+
+        if (update_option('amelia_settings', $encoded)) {
+            return true;
+        }
+
+        // update_option() returns false when the value is unchanged or when the write fails.
+        return get_option('amelia_settings') === $encoded;
     }
 }

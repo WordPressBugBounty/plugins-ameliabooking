@@ -11,7 +11,6 @@ use AmeliaBooking\Application\Services\Stash\StashApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\ForbiddenFileUploadException;
 use AmeliaBooking\Domain\Entity\Entities;
-use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Services\Api\BasicApiService;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Infrastructure\Services\Apple\AbstractAppleCalendarService;
@@ -19,7 +18,7 @@ use AmeliaBooking\Infrastructure\Licence\Licence;
 use AmeliaBooking\Infrastructure\Licence\LicenceConstants;
 use AmeliaBooking\Infrastructure\Services\LessonSpace\AbstractLessonSpaceService;
 use AmeliaBooking\Infrastructure\Services\Outlook\AbstractOutlookCalendarService;
-use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\StarterWooCommerceService;
+use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService;
 use AmeliaBooking\Infrastructure\WP\UserRoles\SuperAdminRoleService;
 use AmeliaBooking\Infrastructure\WP\UserRoles\UserRoles;
 use AmeliaVendor\Melograno\UsageTracker\Core\UsageTracker;
@@ -49,17 +48,45 @@ class UpdateSettingsCommandHandler extends CommandHandler
         $result = new CommandResult();
 
         if (!$this->getContainer()->getPermissionsService()->currentUserCanWrite(Entities::SETTINGS)) {
-            /** @var AbstractUser $loggedInUser */
-            $loggedInUser = $this->container->get('logged.in.user');
+            $reviews = $command->getField('reviews');
 
             if (
-                !$loggedInUser || !(
-                    $loggedInUser->getType() === AbstractUser::USER_ROLE_ADMIN ||
-                    $loggedInUser->getType() === AbstractUser::USER_ROLE_MANAGER
-                )
+                !$command->getPermissionService()->currentUserCanWrite(Entities::REVIEWS) ||
+                !is_array($reviews) ||
+                count($command->getFields()) !== 1
             ) {
                 throw new AccessDeniedException('You are not allowed to write settings.');
             }
+
+            /** @var SettingsService $settingsService */
+            $settingsService = $this->getContainer()->get('domain.settings.service');
+
+            /** @var \AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService $reviewNotificationSettingsService */
+            $reviewNotificationSettingsService = $this->container->get('application.reviewNotificationSettings.service');
+
+            if (
+                $reviewNotificationSettingsService->hasNotificationSettingsChanged(
+                    $settingsService->getCategorySettings('reviews'),
+                    $reviews
+                )
+            ) {
+                try {
+                    $reviewNotificationSettingsService->syncFromSettings($reviews);
+                } catch (Exception $e) {
+                    $result->setResult(CommandResult::RESULT_ERROR);
+                    $result->setMessage('Unable to synchronize review notification settings.');
+
+                    return $result;
+                }
+            }
+
+            $settingsService->setCategorySettings('reviews', $reviews);
+
+            $result->setResult(CommandResult::RESULT_SUCCESS);
+            $result->setMessage('Successfully updated settings.');
+            $result->setData(['reviews' => $settingsService->getCategorySettings('reviews')]);
+
+            return $result;
         }
 
         /** @var SettingsService $settingsService */
@@ -82,11 +109,14 @@ class UpdateSettingsCommandHandler extends CommandHandler
         }
 
         if (
-            StarterWooCommerceService::isEnabled() &&
+            AbstractWooCommerceService::isEnabled() &&
             $command->getField('payments') &&
             $command->getField('payments')['wc']['enabled']
         ) {
-            $settingsFields['payments']['wc']['productId'] = StarterWooCommerceService::getIdForExistingOrNewProduct(
+            /** @var AbstractWooCommerceService $wooCommerceService */
+            $wooCommerceService = $this->getContainer()->get('infrastructure.woocommerce.service');
+
+            $settingsFields['payments']['wc']['productId'] = $wooCommerceService::getIdForExistingOrNewProduct(
                 $settingsService->getCategorySettings('payments')['wc']['productId']
             );
         }
@@ -297,7 +327,20 @@ class UpdateSettingsCommandHandler extends CommandHandler
         }
 
         if ($command->getField('payments') && !empty($command->getField('payments')['square'])) {
-            $settingsFields['payments']['square']['accessToken'] = $settingsService->getCategorySettings('payments')['square']['accessToken'];
+            $savedSquareSettings    = $settingsService->getCategorySettings('payments')['square'];
+            $incomingSquareSettings = $command->getField('payments')['square'];
+
+            $settingsFields['payments']['square']['accessToken'] = $savedSquareSettings['accessToken'];
+            // Device membership may come from the client (e.g. delete), but lifecycle fields are
+            // server-owned via webhooks / SquareService::saveDevice and must not be overwritten.
+            $settingsFields['payments']['square']['devices'] = array_key_exists('devices', $incomingSquareSettings)
+                ? $this->mergeSquareDevices(
+                    $savedSquareSettings['devices'] ?? [],
+                    is_array($incomingSquareSettings['devices']) ? $incomingSquareSettings['devices'] : []
+                )
+                : array_values($savedSquareSettings['devices'] ?? []);
+            // Client-only connectedness flag — never persist.
+            unset($settingsFields['payments']['square']['isConnected']);
         }
 
         if (isset($settingsFields['apiKeys']) && isset($settingsFields['apiKeys']['apiKeys'])) {
@@ -348,18 +391,25 @@ class UpdateSettingsCommandHandler extends CommandHandler
         if ($command->getField('whiteLabel') !== null) {
             $savedWhiteLabelSettings = $settingsService->getCategorySettings('whiteLabel');
 
+            $defaultWhiteLabelSettings = [
+                'pluginName'        => '',
+                'hideExternalLinks' => false,
+                'hideLogo'          => false,
+                'pictureFullPath'   => '',
+                'pictureThumbPath'  => '',
+            ];
+
             // Older installs may lack the whiteLabel category; create defaults so the
             // unchanged-payload check below does not treat empty frontend values as a change.
             if (!is_array($savedWhiteLabelSettings)) {
-                $savedWhiteLabelSettings = [
-                    'pluginName'        => '',
-                    'hideExternalLinks' => false,
-                    'pictureFullPath'   => '',
-                    'pictureThumbPath'  => '',
-                ];
+                $savedWhiteLabelSettings = $defaultWhiteLabelSettings;
 
                 $settingsService->setCategorySettings('whiteLabel', $savedWhiteLabelSettings);
             }
+
+            // Keys added after the category was first saved (e.g. hideLogo) are missing until the
+            // plugin is re-activated; fill them so their default values do not count as a change.
+            $savedWhiteLabelSettings = array_replace($defaultWhiteLabelSettings, $savedWhiteLabelSettings);
 
             $canManageWhiteLabel = $superAdminService->isCurrentUserSuperAdmin() &&
                 Licence::getLicence() === LicenceConstants::DEVELOPER;
@@ -397,6 +447,34 @@ class UpdateSettingsCommandHandler extends CommandHandler
 
         do_action('amelia_before_settings_updated', $settingsFields);
 
+        $reviewNotificationSettingsService = null;
+        $previousReviewsSettings = null;
+        $reviewNotificationSynced = false;
+
+        if (!empty($settingsFields['reviews'])) {
+            /** @var \AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService $reviewNotificationSettingsService */
+            $reviewNotificationSettingsService = $this->container->get('application.reviewNotificationSettings.service');
+            $previousReviewsSettings = $settingsService->getCategorySettings('reviews');
+
+            if (
+                $reviewNotificationSettingsService->hasNotificationSettingsChanged(
+                    $previousReviewsSettings,
+                    $settingsFields['reviews']
+                )
+            ) {
+                try {
+                    $reviewNotificationSettingsService->syncFromSettings($settingsFields['reviews']);
+                } catch (Exception $e) {
+                    $result->setResult(CommandResult::RESULT_ERROR);
+                    $result->setMessage('Unable to synchronize review notification settings.');
+
+                    return $result;
+                }
+
+                $reviewNotificationSynced = true;
+            }
+        }
+
         // The Stripe webhook fields are written by the server when the endpoint is registered
         // and are not editable anywhere, so whatever the settings form sends back for them is
         // a copy from page load; the stored values are put back before the save.
@@ -407,7 +485,26 @@ class UpdateSettingsCommandHandler extends CommandHandler
 
         $settingsFields = $stripeWebhookRegistrationService->withServerOwnedSettings($settingsFields);
 
-        $settingsService->setAllSettings($settingsFields);
+        $settingsUpdated = $settingsService->setAllSettings($settingsFields);
+
+        if ($settingsUpdated === false) {
+            if (
+                $reviewNotificationSettingsService !== null &&
+                $reviewNotificationSynced &&
+                is_array($previousReviewsSettings)
+            ) {
+                try {
+                    $reviewNotificationSettingsService->syncFromSettings($previousReviewsSettings);
+                } catch (Exception $e) {
+                    // Settings write already failed; still report that error below.
+                }
+            }
+
+            $result->setResult(CommandResult::RESULT_ERROR);
+            $result->setMessage('Unable to update settings.');
+
+            return $result;
+        }
 
         // Armed with the keys the admin just entered, rather than on the first payment that
         // needs it - a customer mid-checkout should not wait for Stripe's webhook API. Runs
@@ -445,6 +542,11 @@ class UpdateSettingsCommandHandler extends CommandHandler
 
         $settings['general'] = array_merge($settings['general'], UsageTracker::getSettings(new AmeliaCollector()));
 
+        if (!empty($settings['payments']['square'])) {
+            $accessToken = $settings['payments']['square']['accessToken'] ?? null;
+            $settings['payments']['square']['isConnected'] = is_array($accessToken) && !empty($accessToken['access_token']);
+        }
+
         do_action('amelia_after_settings_updated', $settingsFields);
 
         $result->setResult(CommandResult::RESULT_SUCCESS);
@@ -456,6 +558,54 @@ class UpdateSettingsCommandHandler extends CommandHandler
         );
 
         return $result;
+    }
+
+    /**
+     * Merge client Square device membership with server-owned lifecycle fields.
+     *
+     * Incoming list controls which devices are kept (allows delete). Matching records
+     * retain status/deviceId/pairedAt/pairBy/code from storage so a stale settings save
+     * cannot undo SquareDevicePairedWebhookCommandHandler / SquareService::saveDevice.
+     *
+     * @param array $savedDevices
+     * @param array $incomingDevices
+     *
+     * @return array
+     */
+    private function mergeSquareDevices(array $savedDevices, array $incomingDevices)
+    {
+        $savedById = [];
+
+        foreach ($savedDevices as $device) {
+            if (!empty($device['id'])) {
+                $savedById[$device['id']] = $device;
+            }
+        }
+
+        $merged = [];
+
+        foreach ($incomingDevices as $device) {
+            if (!is_array($device)) {
+                continue;
+            }
+
+            $id = $device['id'] ?? null;
+
+            if ($id && isset($savedById[$id])) {
+                $saved = $savedById[$id];
+
+                foreach (['status', 'deviceId', 'pairedAt', 'pairBy', 'code'] as $field) {
+                    if (array_key_exists($field, $saved)) {
+                        $device[$field] = $saved[$field];
+                    }
+                }
+            }
+
+            unset($device['locationId']);
+            $merged[] = $device;
+        }
+
+        return array_values($merged);
     }
 
     /**

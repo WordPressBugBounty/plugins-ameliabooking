@@ -447,37 +447,6 @@ class GetEntitiesCommandHandler extends CommandHandler
 
                 $employee['outlookCalendarList'] = $calendarList;
             }
-
-            if (
-                $currentUser === null ||
-                $currentUser->getType() === AbstractUser::USER_ROLE_CUSTOMER ||
-                !$command->getPermissionService()->currentUserCanRead(Entities::EMPLOYEES)
-            ) {
-                foreach ($resultData['employees'] as &$employee) {
-                    unset(
-                        $employee['appleCalendarId'],
-                        $employee['googleCalendarId'],
-                        $employee['googleCalendar'],
-                        $employee['outlookCalendar'],
-                        $employee['outlookCalendarId'],
-                        $employee['stripeConnect'],
-                        $employee['birthday'],
-                        $employee['email'],
-                        $employee['externalId'],
-                        $employee['phone'],
-                        $employee['note'],
-                        $employee['employeeAppleCalendar'],
-                    );
-
-                    if (isset($params['page']) && $params['page'] !== Entities::CALENDAR) {
-                        unset(
-                            $employee['weekDayList'],
-                            $employee['specialDayList'],
-                            $employee['dayOffList']
-                        );
-                    }
-                }
-            }
         }
 
         $resultData[Entities::APPOINTMENTS] = [

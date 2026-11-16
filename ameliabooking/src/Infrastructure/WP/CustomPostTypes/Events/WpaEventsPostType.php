@@ -10,6 +10,7 @@
 namespace AmeliaBooking\Infrastructure\WP\CustomPostTypes\Events;
 
 use AmeliaBooking\Infrastructure\WP\Translations\LiteBackendStrings;
+use AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService;
 
 /**
  * Class WpaEventsPostType
@@ -122,7 +123,7 @@ class WpaEventsPostType
 
     private static function ameliaEventsAdminUrl(): string
     {
-        return admin_url('admin.php?page=wpamelia-events');
+        return PageSlugService::url('wpamelia-events');
     }
 
     public static function renderAmeliaManageEventLink($post)

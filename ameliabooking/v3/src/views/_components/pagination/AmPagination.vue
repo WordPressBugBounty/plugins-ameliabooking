@@ -1,10 +1,10 @@
 <template>
   <el-pagination
     v-model:current-page="currentPage"
+    v-model:page-size="pageSize"
     class="am-pagination"
-    :small="props.small"
+    :size="props.size"
     :background="props.background"
-    :page-size="props.pageSize"
     :default-page-size="props.defaultPageSize"
     :total="props.total"
     :page-count="props.pageCount"
@@ -19,11 +19,15 @@
     :disabled="props.disabled"
     :hide-on-single-page="props.hideOnSinglePage"
     :popper-class="props.popperClass"
+    :popper-style="props.popperStyle"
+    :teleported="props.teleported"
+    :append-size-to="props.appendSizeTo"
     :style="{ ...cssVars }"
     @size-change="(val) => emits('size-change', val)"
     @current-change="(val) => emits('current-change', val)"
     @prev-click="(val) => emits('prev-click', val)"
     @next-click="(val) => emits('next-click', val)"
+    @change="(current, size) => emits('change', current, size)"
   />
 </template>
 
@@ -35,9 +39,12 @@ import IconArrowRight from '../icons/IconArrowRight.vue'
 
 // * Component Props
 const props = defineProps({
-  small: {
-    type: Boolean,
-    default: false,
+  size: {
+    // * Element Plus size: '' / default / small / large (not Amelia CSS size tiers)
+    type: String,
+    validator(value) {
+      return ['', 'default', 'small', 'large'].includes(value)
+    },
   },
   background: {
     type: Boolean,
@@ -77,6 +84,16 @@ const props = defineProps({
   popperClass: {
     type: String,
   },
+  popperStyle: {
+    type: [String, Object, Array],
+  },
+  teleported: {
+    type: Boolean,
+    default: true,
+  },
+  appendSizeTo: {
+    type: String,
+  },
   prevText: {
     type: String,
   },
@@ -107,7 +124,9 @@ const emits = defineEmits([
   'current-change',
   'prev-click',
   'next-click',
+  'change',
   'update:current-page',
+  'update:page-size',
 ])
 
 let currentPage = computed({
@@ -116,6 +135,15 @@ let currentPage = computed({
   },
   set: (val) => {
     emits('update:current-page', val)
+  },
+})
+
+let pageSize = computed({
+  get: () => {
+    return props.pageSize
+  },
+  set: (val) => {
+    emits('update:page-size', val)
   },
 })
 

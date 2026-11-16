@@ -14,6 +14,7 @@ use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Factory\Coupon\CouponFactory;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\WholeNumber;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Connection;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
@@ -301,7 +302,7 @@ class CouponRepository extends AbstractRepository implements CouponRepositoryInt
      * @return Collection
      * @throws QueryExecutionException
      */
-    public function getFiltered($criteria, $itemsPerPage)
+    public function getFiltered($criteria, $itemsPerPage): Collection
     {
         try {
             $params = [];
@@ -309,7 +310,7 @@ class CouponRepository extends AbstractRepository implements CouponRepositoryInt
             $where = [];
 
             if (!empty($criteria['search'])) {
-                $params[':search'] = "%{$criteria['search']}%";
+                $params[':search'] = LikeSearchHelper::contains($criteria['search']);
 
                 $where[] = 'UPPER(c.code) LIKE UPPER(:search)';
             }
@@ -431,10 +432,10 @@ class CouponRepository extends AbstractRepository implements CouponRepositoryInt
     /**
      * @param array $criteria
      *
-     * @return mixed
+     * @return int
      * @throws QueryExecutionException
      */
-    public function getCount($criteria)
+    public function getCount($criteria): int
     {
         try {
             $params = [];
@@ -442,7 +443,7 @@ class CouponRepository extends AbstractRepository implements CouponRepositoryInt
             $where = [];
 
             if (!empty($criteria['search'])) {
-                $params[':search'] = "%{$criteria['search']}%";
+                $params[':search'] = LikeSearchHelper::contains($criteria['search']);
 
                 $where[] = 'UPPER(c.code) LIKE UPPER(:search)';
             }

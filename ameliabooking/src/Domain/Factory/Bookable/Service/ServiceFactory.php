@@ -212,8 +212,28 @@ class ServiceFactory
         if (!empty($data['extras'])) {
             /** @var array $extrasList */
             $extrasList = $data['extras'];
+
+            $reservedIds = [];
+            foreach ($extrasList as $extra) {
+                if (!empty($extra['id'])) {
+                    $reservedIds[$extra['id']] = true;
+                }
+            }
+
             foreach ($extrasList as $extraKey => $extra) {
-                $extras->addItem(ExtraFactory::create($extra), $extraKey);
+                // Collection::toArray() drops id keys, and lookups use the extra id.
+                // An extra with no id keeps its list index unless that index is already an id.
+                if (!empty($extra['id'])) {
+                    $key = $extra['id'];
+                } else {
+                    $key = $extraKey;
+
+                    while ($extras->keyExists($key) || isset($reservedIds[$key])) {
+                        $key++;
+                    }
+                }
+
+                $extras->addItem(ExtraFactory::create($extra), $key);
             }
         }
         $service->setExtras($extras);

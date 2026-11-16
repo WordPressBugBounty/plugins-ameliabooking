@@ -197,11 +197,6 @@ import CancelPopup from '../../parts/CancelPopup.vue'
 
 import httpClient from '../../../../../../plugins/axios'
 import { useColorTransparency } from '../../../../../../assets/js/common/colorManipulation'
-import {
-  useAppointmentBookingAmountData,
-  useAppointmentServicePrice,
-  useChangedBookingPrice,
-} from '../../../../../../assets/js/common/appointments'
 
 // * Component properties
 let props = defineProps({
@@ -613,49 +608,6 @@ function closeAlert() {
 let loading = ref(false)
 
 let savedAppointment = ref(null)
-
-function getAmount(serviceId, bookings) {
-  let amount = 0
-
-  let employeeService = store.getters['entities/getEmployeeService'](
-    store.getters['appointment/getProviderId'],
-    store.getters['appointment/getServiceId'],
-  )
-
-  bookings
-    .filter((i) => i.status !== 'canceled' && i.status !== 'rejected')
-    .forEach((booking) => {
-      let changedBookingPrice = useChangedBookingPrice(
-        store.getters['appointment/getAppointmentData'],
-        savedAppointment.value,
-        booking,
-        service.value,
-      )
-
-      let data = {
-        id: 'id' in booking ? booking.id : null,
-        price: !changedBookingPrice
-          ? booking.price
-          : useAppointmentServicePrice(employeeService, booking.persons, booking.duration),
-        persons: booking.persons,
-        aggregatedPrice:
-          'aggregatedPrice' in booking ? booking.aggregatedPrice : employeeService.aggregatedPrice,
-        extras: booking.extras.filter((e) => 'id' in e && e.id),
-        serviceId: serviceId,
-        coupon: booking.coupon,
-      }
-
-      if ('tax' in booking) {
-        data.tax = booking.tax
-      }
-
-      let bookingAmountData = useAppointmentBookingAmountData(store, data, false)
-
-      amount += bookingAmountData.total - bookingAmountData.discount + bookingAmountData.tax
-    })
-
-  return amount
-}
 
 function validateSave() {
   // Create promises for each validation

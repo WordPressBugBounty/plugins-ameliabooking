@@ -83,6 +83,7 @@ import { formFieldsTemplates } from '../../../../../../../assets/js/common/formF
 import { useResponsiveClass } from '../../../../../../../assets/js/common/responsive'
 import { useReactiveCustomize } from '../../../../../../../assets/js/admin/useReactiveCustomize.js'
 import { getInternationalPhoneValue } from '../../../../../../../assets/js/common/phone'
+import moment from 'moment'
 
 // * Components
 let props = defineProps({
@@ -121,7 +122,7 @@ let customizeOrder = computed(() => {
 
 // * Options
 let customizeOptions = computed(() => {
-  return amCustomize.value[pageRenderKey.value].customerInfo.options
+  return { ...amCustomize.value[pageRenderKey.value].customerInfo.options }
 })
 
 // * Labels
@@ -145,6 +146,7 @@ let infoFormData = ref({
   lastName: '',
   email: '',
   phone: '',
+  birthday: '',
 })
 
 // * Form construction
@@ -206,6 +208,19 @@ let infoFormConstruction = ref({
       },
     },
   },
+  birthday: {
+    template: formFieldsTemplates.datepicker,
+    visibility: computed(() => customizeOptions.value.birthday?.visibility),
+    props: {
+      itemName: 'birthday',
+      label: computed(() => labelsDisplay('date_of_birth')),
+      placeholder: computed(() => labelsDisplay('enter_date_of_birth')),
+      clearable: true,
+      readonly: false,
+      class: 'am-elfci__item',
+      calendarMaximumDate: moment().add(1, 'day').startOf('day').format('YYYY-MM-DD HH:mm'),
+    },
+  },
 })
 
 // * Form validation rules
@@ -237,6 +252,13 @@ let infoFormRules = computed(() => {
       {
         required: customizeOptions.value.phone.required,
         message: labelsDisplay('enter_phone_warning'),
+        trigger: ['blur', 'submit'],
+      },
+    ],
+    birthday: [
+      {
+        required: customizeOptions.value.birthday?.required || false,
+        message: labelsDisplay('enter_date_of_birth_warning'),
         trigger: ['blur', 'submit'],
       },
     ],

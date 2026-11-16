@@ -142,6 +142,13 @@ $entries['domain.coupon.package.repository'] = function (Container $c) {
     );
 };
 
+$entries['domain.review.repository'] = function (Container $c) {
+    return new Repository\Review\ReviewRepository(
+        $c->getDatabaseConnection(),
+        DB\Review\ReviewsTable::getTableName()
+    );
+};
+
 $entries['domain.locations.repository'] = function (Container $c) {
     return new Repository\Location\LocationRepository(
         $c->getDatabaseConnection(),

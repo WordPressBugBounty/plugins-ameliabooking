@@ -974,6 +974,8 @@ export default {
             gap: 0 40px;
 
             &-wrap {
+              width: 100%;
+
               &:after {
                 background-color: var(--am-c-main-text-op10);
               }
@@ -984,7 +986,7 @@ export default {
             }
 
             &-scroll {
-              overflow: visible;
+              overflow: hidden;
             }
 
             &-next,
@@ -1014,7 +1016,7 @@ export default {
             }
 
             &:focus-visible {
-              box-shadow: 0 0 0 2px var(--am-c-primary) inset;
+              box-shadow: inset 0 0 0 2px var(--am-c-capi-primary);
             }
 
             &:hover {

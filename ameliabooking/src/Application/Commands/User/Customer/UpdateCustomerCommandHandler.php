@@ -40,7 +40,7 @@ class UpdateCustomerCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws AccessDeniedException
      */
-    public function handle(UpdateCustomerCommand $command)
+    public function handle(UpdateCustomerCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -175,17 +175,13 @@ class UpdateCustomerCommandHandler extends CommandHandler
         $newExternalId = $newUser->getExternalId() ? $newUser->getExternalId()->getValue() : null;
 
         if (
-            $oldExternalId !== $newExternalId &&
-            (
-                !$currentUser ||
-                !(
-                    $currentUser->getType() === AbstractUser::USER_ROLE_ADMIN ||
-                    $currentUser->getType() === AbstractUser::USER_ROLE_MANAGER
-                )
+            $userAS->isForbiddenWpUserLinkChange(
+                $command->getField('externalId'),
+                $oldExternalId,
+                $newExternalId,
+                $currentUser
             )
         ) {
-           // Non-admin/manager cannot change externalId at all
-
             $result->setResult(CommandResult::RESULT_ERROR);
             $result->setMessage('Could not update user.');
 
@@ -272,12 +268,16 @@ class UpdateCustomerCommandHandler extends CommandHandler
             return $result;
         }
 
-        if ($command->getField('externalId') === 0) {
-            /** @var UserApplicationService $userAS */
-            $userAS = $this->getContainer()->get('application.user.service');
+        $wpUserCreated = $userAS->createWpUserFromRequestIfAllowed(
+            $command->getField('externalId'),
+            (int)$command->getArg('id'),
+            $newUser,
+            Entities::CUSTOMER,
+            $command->getField('password'),
+            $currentUser
+        );
 
-            $userAS->setWpUserIdForNewUser($command->getArg('id'), $newUser, Entities::CUSTOMER);
-        } elseif ($linkedWpId) {
+        if (!$wpUserCreated && $linkedWpId) {
             $wpUserData = [
                 'ID'         => $linkedWpId,
                 'first_name' => $newUser->getFirstName() ? $newUser->getFirstName()->getValue() : '',

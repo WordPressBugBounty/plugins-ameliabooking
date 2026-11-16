@@ -40,7 +40,7 @@
             <div class="am-fs__payments-services-open">
               <div class="am-fs__payments-services-open-bordered">
                 <div
-                  v-for="(sNum, sPrice) in appointmentsAmount.servicesPrices"
+                  v-for="(sNum, sPrice) in servicesPrices"
                   :key="sPrice"
                   class="am-fs__payments-services-open-text"
                 >
@@ -57,7 +57,7 @@
 
               <div class="am-fs__payments-services-open-bordered">
                 <div
-                  v-for="(sNum, sPrice) in appointmentsAmount.servicesPrices"
+                  v-for="(sNum, sPrice) in servicesPrices"
                   v-show="isRecurring"
                   :key="sPrice"
                   class="am-fs__payments-services-open-total am-fs__payments-services-open-text"
@@ -97,7 +97,7 @@
         </div>
         <div class="am-fs__payments-services-open">
           <div
-            v-for="(sNum, sPrice) in appointmentsAmount.servicesPrices"
+            v-for="(sNum, sPrice) in servicesPrices"
             :key="sPrice"
             class="am-fs__payments-services-sub"
           >
@@ -362,10 +362,7 @@ import AmCollapseItem from '../../../../_components/collapse/AmCollapseItem'
 import { inject, provide, reactive, ref, computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
 import { useFormattedPrice } from '../../../../../assets/js/common/formatting.js'
-import {
-  useAppointmentExtraAmount,
-  useAppointmentsAmountInfo,
-} from '../../../../../assets/js/common/appointments.js'
+import { useAppointmentExtraAmount } from '../../../../../assets/js/common/appointments.js'
 import { useCartItem } from '../../../../../assets/js/public/cart'
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation.js'
 import { useTaxVisibility } from '../../../../../assets/js/common/pricing'
@@ -396,9 +393,9 @@ let isRecurring = ref(false)
 
 let hasDeposit = inject('hasDeposit')
 
-let appointmentsAmount = computed(() => {
-  let amountInfo = useAppointmentsAmountInfo(store)
+const paymentAmountData = computed(() => store.getters['booking/getPaymentAmountData'])
 
+let appointmentsAmount = computed(() => {
   let amount = {
     prepaid: {
       totalAmount: 0,
@@ -418,32 +415,41 @@ let appointmentsAmount = computed(() => {
     },
   }
 
-  amountInfo.forEach((item) => {
-    amount.prepaid.totalAmount += item.prepaid.totalAmount
-    amount.postpaid.totalAmount += item.postpaid.totalAmount
-
-    amount.prepaid.totalServiceAmount += item.prepaid.totalServiceAmount
-    amount.postpaid.totalServiceAmount += item.postpaid.totalServiceAmount
-
-    amount.prepaid.totalExtrasAmount += item.prepaid.totalExtrasAmount
-    amount.postpaid.totalExtrasAmount += item.postpaid.totalExtrasAmount
-
-    amount.prepaid.discountAmount += item.prepaid.discountAmount
-    amount.postpaid.discountAmount += item.postpaid.discountAmount
-
-    amount.prepaid.taxAmount += item.prepaid.taxAmount
-    amount.postpaid.taxAmount += item.postpaid.taxAmount
-
-    amount.prepaid.depositAmount += item.prepaid.depositAmount
-    amount.postpaid.depositAmount += item.postpaid.depositAmount
-
-    amount.servicesPrices = item.servicesPrices
-
-    amount.prepaid.count = item.prepaid.count
-    amount.postpaid.count = item.postpaid.count
+  paymentAmountData.value.forEach((item) => {
+    if (item.prepaid) {
+      amount.prepaid.totalAmount += item.subtotal
+      amount.prepaid.totalServiceAmount += item.bookable
+      amount.prepaid.totalExtrasAmount += item.subtotal - item.bookable
+      amount.prepaid.discountAmount += item.discount
+      amount.prepaid.taxAmount += item.tax
+      amount.prepaid.depositAmount += !store.getters['booking/getPaymentDeposit'] ? item.deposit : 0
+    } else {
+      amount.postpaid.totalAmount += item.subtotal
+      amount.postpaid.totalServiceAmount += item.bookable
+      amount.postpaid.totalExtrasAmount += item.subtotal - item.bookable
+      amount.postpaid.discountAmount += item.discount
+      amount.postpaid.taxAmount += item.tax
+      amount.postpaid.depositAmount += !store.getters['booking/getPaymentDeposit'] ? item.deposit : 0
+    }
   })
 
   return amount
+})
+
+const servicesPrices = computed(() => {
+  let result = {}
+
+  paymentAmountData.value.forEach((item) => {
+    // item.bookable is a per-booking amount that already includes the persons
+    // multiplier for aggregated-price services; the template re-applies it, so
+    // key the map by the unit price to avoid counting persons twice.
+    const unitPrice =
+      service.aggregatedPrice && persons.value ? item.bookable / persons.value : item.bookable
+
+    result[unitPrice] = !(unitPrice in result) ? 1 : result[unitPrice] + 1
+  })
+
+  return result
 })
 
 function getPrepaidAmount() {
@@ -496,12 +502,11 @@ function couponApplied() {
       0,
   )
 }
-onMounted(() => {
-  isRecurring.value =
-    appointmentsAmount.value.prepaid.count > 1 || appointmentsAmount.value.postpaid.count > 0
 
-  bookingsCount.value =
-    appointmentsAmount.value.prepaid.count + appointmentsAmount.value.postpaid.count
+onMounted(() => {
+  isRecurring.value = paymentAmountData.value.length > 1
+
+  bookingsCount.value = paymentAmountData.value.length
 
   store.commit('booking/setBookingsCount', bookingsCount.value)
 })

@@ -129,23 +129,31 @@
     return !!(attributes && attributes.ameliaInserterPreview)
   }
 
+  // Switches on the block's own width (container query), not the viewport,
+  // so narrow columns get the mobile image.
+  var blockPreviewStyles =
+    '.amelia-gutenberg-preview{container-type:inline-size;}' +
+    '.amelia-gutenberg-preview img{max-width:100%;height:auto;display:block;margin:0 auto;}' +
+    '.amelia-gutenberg-preview .amelia-gutenberg-preview__mobile{display:none;}' +
+    '@container (max-width: 479px){' +
+    '.amelia-gutenberg-preview .amelia-gutenberg-preview__desktop{display:none;}' +
+    '.amelia-gutenberg-preview .amelia-gutenberg-preview__mobile{display:block;}' +
+    '}'
+
   window.ameliaGutenbergShared.getBlockPreview = function (preview) {
     preview = preview || {}
 
-    return el('picture', {},
-      el('source', {
-        media: '(max-width: 479px)',
-        srcSet: preview.mobile || ''
+    return el('div', {className: 'amelia-gutenberg-preview'},
+      el('style', {}, blockPreviewStyles),
+      el('img', {
+        className: 'amelia-gutenberg-preview__desktop',
+        src: preview.desktop || '',
+        alt: ''
       }),
       el('img', {
-        src: preview.desktop || '',
-        alt: '',
-        style: {
-          maxWidth: '100%',
-          height: 'auto',
-          display: 'block',
-          margin: '0 auto'
-        }
+        className: 'amelia-gutenberg-preview__mobile',
+        src: preview.mobile || '',
+        alt: ''
       })
     )
   }

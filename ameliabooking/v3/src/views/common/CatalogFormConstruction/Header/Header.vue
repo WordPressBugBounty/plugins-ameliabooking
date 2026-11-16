@@ -36,7 +36,7 @@
 import AmButton from '../../../_components/button/AmButton.vue'
 import IconComponent from '../../../_components/icons/IconComponent.vue'
 
-import { defineComponent } from 'vue'
+import { defineComponent, h } from 'vue'
 import { useStore } from 'vuex'
 // * import composable
 import { useRemoveLastCartItem } from '../../../../assets/js/public/cart'
@@ -69,13 +69,11 @@ let props = defineProps({
 })
 
 let arrowLeft = defineComponent({
-  components: { IconComponent },
-  template: `<IconComponent icon="arrow-left"></IconComponent>`,
+  render: () => h(IconComponent, { icon: 'arrow-left' }),
 })
 
 let iconCart = defineComponent({
-  components: { IconComponent },
-  template: `<IconComponent icon="cart"/>`,
+  render: () => h(IconComponent, { icon: 'cart' }),
 })
 
 let emits = defineEmits(['goBack', 'goToCart'])

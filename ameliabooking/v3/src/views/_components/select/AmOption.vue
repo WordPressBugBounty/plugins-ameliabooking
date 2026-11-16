@@ -24,8 +24,9 @@ defineProps({
     required: true,
   },
   label: {
+    // * undefined lets el-option fall back to value as label
     type: [String, Number],
-    default: '',
+    default: undefined,
   },
   disabled: {
     type: Boolean,

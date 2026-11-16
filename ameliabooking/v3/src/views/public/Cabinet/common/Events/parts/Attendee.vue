@@ -96,7 +96,7 @@ import CancelPopup from '../../parts/CancelPopup.vue'
 import httpClient from '../../../../../../plugins/axios'
 
 import { useColorTransparency } from '../../../../../../assets/js/common/colorManipulation.js'
-import { useAttendeeAmount, useBackAttendee } from '../../../../../../assets/js/common/attendees'
+import { useBackAttendee } from '../../../../../../assets/js/common/attendees'
 
 // * Components props
 let props = defineProps({
@@ -170,10 +170,18 @@ let attendeeRef = ref()
 
 provide('formWrapper', attendeeRef)
 
-function getAmount() {
-  let amountData = useAttendeeAmount(store)
-
-  return amountData.price - amountData.discount + amountData.tax
+// Snapshot of everything the payable amount is derived from. Compared instead of a
+// headcount so a ticket swap at unchanged attendee count still regenerates payment
+// links; pricing itself stays server-side.
+function getPayableSignature() {
+  return JSON.stringify({
+    aggregated: !!store.getters['attendee/getAggregatedPrice'],
+    persons: store.getters['attendee/getPersons'],
+    price: store.getters['attendee/getPrice'],
+    tickets: store.getters['attendee/getTickets']
+      .map((ticket) => [ticket.eventTicketId, ticket.persons, ticket.price])
+      .sort(),
+  })
 }
 
 async function validateSave() {
@@ -214,7 +222,11 @@ async function validateSave() {
     paymentLinksEnabled = eventSettings.payments.paymentLinks.enabled
   }
 
-  if (paymentLinksEnabled && store.getters['attendee/getId'] && getAmount() > oldAmount.value) {
+  if (
+    paymentLinksEnabled &&
+    store.getters['attendee/getId'] &&
+    getPayableSignature() !== oldPayableSignature.value
+  ) {
     amountChanged.value = true
   } else {
     saveAttendee(false)
@@ -252,7 +264,7 @@ function saveAttendee(createPaymentLinks) {
     })
 }
 
-let oldAmount = ref(0)
+let oldPayableSignature = ref('')
 
 function close() {
   store.commit('attendee/setActive', false)
@@ -264,7 +276,7 @@ onMounted(() => {
   store.commit('attendee/setActive', true)
 
   if (store.getters['attendee/getId']) {
-    oldAmount.value = getAmount()
+    oldPayableSignature.value = getPayableSignature()
   }
 })
 

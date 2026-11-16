@@ -14,6 +14,7 @@ use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
+use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
 use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomer;
@@ -49,7 +50,7 @@ class GetAppointmentCommandHandler extends CommandHandler
      * @throws InvalidArgumentException
      * @throws NotFoundException
      */
-    public function handle(GetAppointmentCommand $command)
+    public function handle(GetAppointmentCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -83,8 +84,18 @@ class GetAppointmentCommandHandler extends CommandHandler
         /** @var CustomFieldRepository $customFieldRepository */
         $customFieldRepository = $this->container->get('domain.customField.repository');
 
-        /** @var Appointment $appointment */
-        $appointment = $appointmentRepo->getById((int)$command->getField('id'));
+        $appointmentId = (int)$command->getField('id');
+
+        try {
+            /** @var Appointment $appointment */
+            $appointment = $appointmentRepo->getById($appointmentId);
+        } catch (InvalidArgumentException $e) {
+            if ($appointmentRepo->getByIdWithoutBookings($appointmentId) === null) {
+                throw new NotFoundException('Appointment not found');
+            }
+
+            throw $e;
+        }
 
         if ($userAS->isProvider($user) && $user->getId()->getValue() !== $appointment->getProviderId()->getValue()) {
             throw new AccessDeniedException('You are not allowed to read appointment');
@@ -171,11 +182,18 @@ class GetAppointmentCommandHandler extends CommandHandler
             }
         }
 
+        $params = $command->getField('params');
+
+        // Customers only get their own recurring bookings, whatever customerId they send.
+        $recurringCustomerId = $userAS->isCustomer($user)
+            ? $user->getId()->getValue()
+            : (!empty($params['customerId']) ? $params['customerId'] : null);
+
         /** @var Collection $recurringAppointments */
         $recurringAppointments = $bookingIds ? $appointmentRepo->getFiltered(
             [
                 'bookingIds' => array_unique($bookingIds),
-                'customerId' => !empty($command->getField('params')['customerId']) ? $command->getField('params')['customerId'] : null
+                'customerId' => $recurringCustomerId
             ]
         ) : $appointmentRepo->getFiltered(
             [
@@ -186,6 +204,15 @@ class GetAppointmentCommandHandler extends CommandHandler
 
         if ($recurringAppointments->keyExists($appointment->getId()->getValue())) {
             $recurringAppointments->deleteItem($appointment->getId()->getValue());
+        }
+
+        // Recurring siblings can hold other customers' bookings, so strip everything that isn't the customer's own.
+        $customerAS->removeBookingsForOtherCustomers($user, $recurringAppointments);
+
+        foreach ($recurringAppointments->keys() as $key) {
+            if ($recurringAppointments->getItem($key)->getBookings()->length() === 0) {
+                $recurringAppointments->deleteItem($key);
+            }
         }
 
         $appointmentArray = $appointment->toArray();
@@ -213,6 +240,29 @@ class GetAppointmentCommandHandler extends CommandHandler
             $appointmentArray['createPaymentLinks'] = intval($appointmentArray['createPaymentLinks']);
         }
 
+        if (!empty($appointmentArray['bookings']) && is_array($appointmentArray['bookings'])) {
+            $bookingIds = [];
+
+            foreach ($appointmentArray['bookings'] as $booking) {
+                if (!empty($booking['id'])) {
+                    $bookingIds[] = (int)$booking['id'];
+                }
+            }
+
+            if ($bookingIds) {
+                /** @var \AmeliaBooking\Infrastructure\Repository\Review\ReviewRepository $reviewRepository */
+                $reviewRepository = $this->container->get('domain.review.repository');
+                $existingReviewBookingIds = array_flip(
+                    $reviewRepository->getExistingCustomerBookingIds($bookingIds)
+                );
+
+                foreach ($appointmentArray['bookings'] as $index => $booking) {
+                    $bookingId = !empty($booking['id']) ? (int)$booking['id'] : 0;
+                    $appointmentArray['bookings'][$index]['hasReview'] = isset($existingReviewBookingIds[$bookingId]);
+                }
+            }
+        }
+
         $service = $serviceRepository->getByCriteria(
             ['services' => [$appointment->getServiceId()->getValue()]]
         )->getItem($appointment->getServiceId()->getValue());
@@ -220,6 +270,15 @@ class GetAppointmentCommandHandler extends CommandHandler
         if ($getDrawerInfo) {
             $wcTax = 0;
             $wcDiscount = 0;
+            $hasReviewByBookingId = [];
+
+            if (!empty($appointmentArray['bookings']) && is_array($appointmentArray['bookings'])) {
+                foreach ($appointmentArray['bookings'] as $existingBooking) {
+                    if (!empty($existingBooking['id'])) {
+                        $hasReviewByBookingId[(int)$existingBooking['id']] = !empty($existingBooking['hasReview']);
+                    }
+                }
+            }
 
             /** @var CustomerBooking $booking */
             foreach ($appointment->getBookings()->getItems() as $booking) {
@@ -304,6 +363,9 @@ class GetAppointmentCommandHandler extends CommandHandler
                         'tax' => $bookingPaymentAmount['total_tax'],
                         'wcTax' => $wcTax,
                         'discount' => $bookingPaymentAmount['discount'] + $bookingPaymentAmount['deduction'],
+                        'couponCode' => $booking->getCoupon() && $booking->getCoupon()->getCode()
+                            ? $booking->getCoupon()->getCode()->getValue()
+                            : null,
                         'wcDiscount' => $wcDiscount,
                         'price' => $bookingPaymentAmount['bookable'],
                         'extras' => $bookingPaymentAmount['subtotal'] - $bookingPaymentAmount['bookable'],
@@ -311,12 +373,20 @@ class GetAppointmentCommandHandler extends CommandHandler
                         'paid' => $bookingPaidPrice,
                         'due' => max($total - $bookingPaidPrice, 0),
                         'id' => $booking->getPayments()->length() > 0 ? $booking->getPayments()->toArray()[0]['id'] : null,
+                        'squarePosCheckoutId' => $paymentAS->getPendingSquarePosCheckoutId(
+                            $booking->getPayments()->toArray()
+                        ),
+                        'squarePosAmount' => $paymentAS->getPendingSquarePosAmount(
+                            $booking->getPayments()->toArray()
+                        ),
                     ],
                     'bookedSpots' => $booking->getPersons()->getValue(),
                     'customFields' => $customFields,
                     'extras' => $booking->getExtras() ? array_map(
                         function ($extra) use ($service) {
-                            $serviceExtra = $service->getExtras()->getItem($extra['extraId']);
+                            $serviceExtra = $service->getExtras()->keyExists($extra['extraId'])
+                                ? $service->getExtras()->getItem($extra['extraId'])
+                                : null;
                             return array_merge(
                                 $extra,
                                 ['name' => $serviceExtra ? $serviceExtra->getName()->getValue() : null]
@@ -327,6 +397,7 @@ class GetAppointmentCommandHandler extends CommandHandler
                     'duration' => $booking->getDuration()
                         ? $booking->getDuration()->getValue()
                         : $service->getDuration()->getValue(),
+                    'hasReview' => !empty($hasReviewByBookingId[$booking->getId()->getValue()]),
                     'ivyEntryId' => $ivyEntryId,
                     'ivyEntryFields' => $ivyEntryId ? IvyFormsService::getEntryFields($ivyEntryId) : [],
                 ];
@@ -382,6 +453,10 @@ class GetAppointmentCommandHandler extends CommandHandler
                 'cancelable' => $appointmentAS->isCancelable($appointment, $service, $user),
                 'reschedulable' => $appointmentAS->isReschedulable($appointment, $service, $user),
             ];
+        } else {
+            foreach ($appointmentArray['bookings'] as $key => $booking) {
+                $appointmentArray['bookings'][$key]['paymentSummary'] = $reservationService->getBookingPaymentSummary(CustomerBookingFactory::create($booking));
+            }
         }
 
         $appointmentArray = apply_filters('amelia_get_appointment_filter', $appointmentArray);

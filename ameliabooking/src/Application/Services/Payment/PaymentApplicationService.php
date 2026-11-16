@@ -20,7 +20,6 @@ use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomerService;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Service;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
-use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBookingExtra;
 use AmeliaBooking\Domain\Entity\Booking\Event\CustomerBookingEventTicket;
 use AmeliaBooking\Domain\Entity\Booking\Event\Event;
 use AmeliaBooking\Domain\Entity\Booking\Reservation;
@@ -47,6 +46,7 @@ use AmeliaBooking\Domain\Services\Reservation\ReservationServiceInterface;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\ValueObjects\BooleanValueObject;
 use AmeliaBooking\Domain\ValueObjects\Json;
+use AmeliaBooking\Domain\ValueObjects\String\DepositType;
 use AmeliaBooking\Domain\ValueObjects\Number\Float\Price;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
@@ -76,7 +76,7 @@ use AmeliaBooking\Infrastructure\Services\Payment\RazorpayService;
 use AmeliaBooking\Infrastructure\Services\Payment\SquareService;
 use AmeliaBooking\Infrastructure\Services\Payment\StripeService;
 use AmeliaBooking\Infrastructure\WP\HelperService\HelperService;
-use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\StarterWooCommerceService;
+use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService;
 use AmeliaBooking\Infrastructure\WP\Translations\FrontendStrings;
 use Exception;
 use Throwable;
@@ -360,22 +360,33 @@ class PaymentApplicationService
      */
     public function addWcFields(&$item)
     {
-        if (
-            !empty($item['wcOrderId']) &&
-            StarterWooCommerceService::isEnabled()
-        ) {
-            $item['wcOrderUrl'] = HelperService::getWooCommerceOrderUrl($item['wcOrderId']);
+        if (empty($item['wcOrderId']) || !AbstractWooCommerceService::isEnabled()) {
+            return;
+        }
 
-            $wcOrderItemValues = HelperService::getWooCommerceOrderItemAmountValues($item['wcOrderId']);
+        $paymentId = !empty($item['id']) ? $item['id'] : null;
 
-            if ($wcOrderItemValues) {
-                $key = !empty($item['wcOrderItemId']) && !empty($wcOrderItemValues[$item['wcOrderItemId']]) ?
-                    $item['wcOrderItemId'] : array_keys($wcOrderItemValues)[0];
+        // An order that records its own Amelia payments can say that this is not one of them —
+        // then its totals are some other order's, and none of this belongs on the payment. The
+        // recorded id stays as it is; it is all that says where this payment came from. Only the
+        // url is emptied, which is the shape callers already get for an order that is gone.
+        if (!AbstractWooCommerceService::isPaymentLinkedToOrder($item['wcOrderId'], $paymentId)) {
+            $item['wcOrderUrl'] = null;
 
-                $item['wcItemCouponValue'] = $wcOrderItemValues[$key]['coupon'];
+            return;
+        }
 
-                $item['wcItemTaxValue'] = $wcOrderItemValues[$key]['tax'];
-            }
+        $item['wcOrderUrl'] = HelperService::getWooCommerceOrderUrl($item['wcOrderId']);
+
+        $wcOrderItemValues = HelperService::getWooCommerceOrderItemAmountValues($item['wcOrderId']);
+
+        if ($wcOrderItemValues) {
+            $key = !empty($item['wcOrderItemId']) && !empty($wcOrderItemValues[$item['wcOrderItemId']]) ?
+                $item['wcOrderItemId'] : array_keys($wcOrderItemValues)[0];
+
+            $item['wcItemCouponValue'] = $wcOrderItemValues[$key]['coupon'];
+
+            $item['wcItemTaxValue'] = $wcOrderItemValues[$key]['tax'];
         }
     }
 
@@ -522,10 +533,56 @@ class PaymentApplicationService
             throw new PaymentValidationException();
         }
 
-        // if the payment method is onSite, and this method is disabled, inspect amount of the reservation
+        // payment type is not on-site and is allowed, so the request is already valid
+        if (
+            $paymentData['gateway'] !== PaymentType::ON_SITE &&
+            $isAllowedPaymentMethod
+        ) {
+            return;
+        }
+
+        // a deposit of 0 means there is nothing to prepay, so on-site stays available even when it is
+        // disabled globally. A cart is treated the same way only when every item has a deposit of 0
+        $hasZeroDeposit = false;
+
+        if ($this->isCartRequest($data)) {
+            $hasZeroDeposit = true;
+
+            foreach (array_merge([$data], $data['recurring']) as $cartItem) {
+                try {
+                    $cartBookable = $reservationService->getBookableEntity(
+                        [
+                            'serviceId' => !empty($cartItem['serviceId']) ? $cartItem['serviceId'] : $data['serviceId'],
+                        ]
+                    );
+                } catch (Throwable $e) {
+                    // every entity type throws a different exception when its id is missing or unknown, and none
+                    // of them says which payment methods the request may use, so the request is refused here
+                    // instead of being let through - the booking that follows fails on the very same data
+                    $this->container->getLoggerService()->channel(LoggerInterface::CHANNEL_PAYMENT)->error(
+                        'Amelia: booked entity could not be looked up while validating payment data',
+                        ['exception' => $e->getMessage()]
+                    );
+
+                    throw new PaymentValidationException();
+                }
+
+                if (!$this->hasZeroDeposit($cartBookable)) {
+                    $hasZeroDeposit = false;
+
+                    break;
+                }
+            }
+        } else {
+            $hasZeroDeposit = $this->hasZeroDeposit($bookable);
+        }
+
+        // on-site was chosen but is disabled. A zero deposit may still be recorded on site; anything
+        // else is priced from the request, and only a reservation with nothing to pay now is allowed
         if (
             $paymentData['gateway'] === PaymentType::ON_SITE &&
-            !$isAllowedPaymentMethod
+            !$isAllowedPaymentMethod &&
+            !$hasZeroDeposit
         ) {
             /** @var AbstractUser|null $user */
             $user = $this->container->get('logged.in.user');
@@ -548,6 +605,7 @@ class PaymentApplicationService
                 }
 
                 $isWaitingListBooking =
+                    $reservation->getBooking() &&
                     $reservation->getBooking()->getStatus()->getValue() === BookingStatus::WAITING &&
                     $reservation->isAllowedWaiting()->getValue();
 
@@ -557,6 +615,21 @@ class PaymentApplicationService
                 }
             }
         }
+    }
+
+    /**
+     * A deposit type with a value of 0 means there is nothing to prepay, so on-site payment stays available
+     *
+     * @param AbstractBookable $bookable
+     *
+     * @return boolean
+     */
+    private function hasZeroDeposit($bookable)
+    {
+        return $bookable &&
+            $bookable->getDepositPayment() &&
+            $bookable->getDepositPayment()->getValue() !== DepositType::DISABLED &&
+            (!$bookable->getDeposit() || !(float)$bookable->getDeposit()->getValue());
     }
 
     /**
@@ -1356,7 +1429,7 @@ class PaymentApplicationService
 
                 $basePaymentLink = AMELIA_ACTION_URL . "/payments/link/$oldPaymentId&token=" . $token;
 
-                if (!empty($methods['wc'])  && StarterWooCommerceService::isEnabled()) {
+                if (!empty($methods['wc'])  && AbstractWooCommerceService::isEnabled()) {
                     $paymentLinks['payment_link_woocommerce'] = $basePaymentLink . '&paymentMethod=wc';
                 }
 
@@ -1395,7 +1468,7 @@ class PaymentApplicationService
 
             if (
                 !empty($methods['wc']) &&
-                StarterWooCommerceService::isEnabled()
+                AbstractWooCommerceService::isEnabled()
             ) {
                 /** @var ReservationServiceInterface $reservationService */
                 $reservationService = $this->container->get('application.reservation.service')->get($type);
@@ -1440,7 +1513,10 @@ class PaymentApplicationService
                 $appointmentData['payment']['fromPanel']  = !empty($data['fromPanel']);
                 $appointmentData['payment']['newPayment'] = $oldPayment['gateway'] !== 'onSite';
 
-                $paymentLink = StarterWooCommerceService::getPaymentLink($appointmentData, $amount, $oldPayment['wcOrderId'], $amount === $totalPrice);
+                /** @var AbstractWooCommerceService $wooCommerceService */
+                $wooCommerceService = $this->container->get('infrastructure.woocommerce.service');
+
+                $paymentLink = $wooCommerceService::getPaymentLink($appointmentData, $amount, $oldPayment['wcOrderId'], $amount === $totalPrice);
                 if (!empty($paymentLink['link'])) {
                     $paymentLinks['payment_link_woocommerce'] = $paymentLink['link'];
                 } else {
@@ -2113,7 +2189,7 @@ class PaymentApplicationService
      * @throws QueryExecutionException
      * @throws Exception
      */
-    public function updateCache($result, $appointmentData, $cache, $reservation, $squareData = null, $razorpayOrderId = null)
+    public function updateCache($result, $appointmentData, $cache, $reservation, $squareData = null, $razorpayOrderId = null): CommandResult
     {
         /** @var CacheRepository $cacheRepository */
         $cacheRepository = $this->container->get('domain.cache.repository');
@@ -2161,7 +2237,11 @@ class PaymentApplicationService
                                     : false,
                                 FILTER_VALIDATE_BOOLEAN,
                                 FILTER_NULL_ON_FAILURE
-                            ) === true
+                            ) === true,
+                            // saved to IvyForms once the payment is confirmed, see updateAppointmentAndCache
+                            'ivy' => !empty($appointmentData['ivy']) && is_array($appointmentData['ivy'])
+                                ? $appointmentData['ivy']
+                                : null,
                         ]
                     )
                 )
@@ -2177,13 +2257,17 @@ class PaymentApplicationService
     }
 
     /**
-     * Reconciles pending Razorpay bookings whose payment was captured on Razorpay's side but
-     * never finalized in Amelia (e.g. the customer's browser closed before the checkout
-     * callback or webhook reached this site). Intended to run on a schedule (WP-Cron).
+     * Reconciles pending Razorpay bookings whose checkout callback never reached this site (tab
+     * closed, request blocked, network gone). Razorpay decides, not the clock: an order it reports
+     * as paid is finalized, and a booking is released only once Razorpay confirms nothing was paid
+     * for it and the checkout is old enough that nothing still can be.
+     *
+     * Runs on WP-Cron and on every hit of the scheduled-notifications endpoint, so a site whose
+     * WP-Cron never fires (DISABLE_WP_CRON, little traffic) still gets it through its server cron.
      *
      * @return void
      */
-    public function reconcilePendingRazorpayPayments()
+    public function reconcilePendingRazorpayPayments(): void
     {
         /** @var CacheRepository $cacheRepository */
         $cacheRepository = $this->container->get('domain.cache.repository');
@@ -2194,13 +2278,38 @@ class PaymentApplicationService
         /** @var RazorpayService $paymentService */
         $paymentService = $this->container->get('infrastructure.payment.razorpay.service');
 
-        $cutoff = DateTimeService::getNowDateTimeObjectInUtc()->modify('-15 minutes')->format('Y-m-d H:i:s');
+        // The checkout callback lands within seconds of the payment; this only lets it go first.
+        $finalizeCutoff = DateTimeService::getNowDateTimeObjectInUtc()->modify('-2 minutes')->format('Y-m-d H:i:s');
 
-        $caches = $cacheRepository->getPendingByGatewayOlderThan(PaymentType::RAZORPAY, $cutoff);
+        // Longer than any checkout takes - the same window Stripe's reconciliation and the booking
+        // form's remote delete use.
+        $releaseCutoff = DateTimeService::getNowDateTimeObjectInUtc()->modify('-30 minutes')->format('Y-m-d H:i:s');
+
+        try {
+            $caches = $cacheRepository->getPendingByGatewayOlderThan(PaymentType::RAZORPAY, $finalizeCutoff);
+
+            $releasableCacheIds = array_map(
+                function (Cache $cache) {
+                    return $cache->getId()->getValue();
+                },
+                $cacheRepository->getPendingByGatewayOlderThan(PaymentType::RAZORPAY, $releaseCutoff)
+            );
+        } catch (Exception $e) {
+            $this->container->getLoggerService()->error(
+                'Razorpay reconciliation could not load pending payments: ' . $e->getMessage()
+            );
+
+            return;
+        }
 
         foreach ($caches as $cache) {
             try {
-                $this->reconcilePendingRazorpayCache($cache, $paymentRepository, $paymentService);
+                $this->reconcilePendingRazorpayCache(
+                    $cache,
+                    $paymentRepository,
+                    $paymentService,
+                    in_array($cache->getId()->getValue(), $releasableCacheIds, true)
+                );
             } catch (Exception $e) {
                 $this->container->getLoggerService()->error(
                     'Razorpay reconciliation failed for cache #' . $cache->getId()->getValue() . ': ' . $e->getMessage()
@@ -2210,17 +2319,87 @@ class PaymentApplicationService
     }
 
     /**
+     * Asks Razorpay about a payment that is still pending here before the booking holding it is
+     * released - the booking form deletes it when the checkout is dismissed or the customer navigates
+     * back. Pending only means the checkout callback has not arrived; the customer may have paid and
+     * lost it, so an order Razorpay reports as paid is finalized instead of released.
+     *
+     * @param Payment $payment
+     *
+     * @return bool true only when Razorpay confirms nothing was paid, or is being paid, for the booking
+     */
+    public function reconcileRazorpayPaymentBeforeRelease(Payment $payment): bool
+    {
+        /** @var CacheRepository $cacheRepository */
+        $cacheRepository = $this->container->get('domain.cache.repository');
+
+        /** @var PaymentRepository $paymentRepository */
+        $paymentRepository = $this->container->get('domain.payment.repository');
+
+        /** @var RazorpayService $paymentService */
+        $paymentService = $this->container->get('infrastructure.payment.razorpay.service');
+
+        // Recurring appointments are paid in the first one's checkout, and the cache holds its payment.
+        $cachePaymentId = $payment->getParentId()
+            ? $payment->getParentId()->getValue()
+            : $payment->getId()->getValue();
+
+        try {
+            /** @var Collection $caches */
+            $caches = $cacheRepository->getByEntityId($cachePaymentId, 'paymentId');
+
+            /** @var Cache $cache */
+            foreach ($caches->getItems() as $cache) {
+                $cacheData = json_decode($cache->getData()->getValue(), true);
+
+                // No order was created, so nothing can have been paid.
+                if (empty($cacheData['razorpayOrderId'])) {
+                    continue;
+                }
+
+                $orderPayments = $this->classifyRazorpayOrderPayments(
+                    $paymentService->fetchOrderPayments($cacheData['razorpayOrderId'])
+                );
+
+                if ($orderPayments['captured'] || $orderPayments['authorized']) {
+                    $this->reconcilePendingRazorpayCache($cache, $paymentRepository, $paymentService, false);
+
+                    return false;
+                }
+
+                if ($orderPayments['settling']) {
+                    return false;
+                }
+            }
+        } catch (Exception $e) {
+            $this->container->getLoggerService()->error(
+                'Razorpay payment #' . $payment->getId()->getValue() .
+                ' could not be checked before release - keeping the booking: ' . $e->getMessage()
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * @param Cache             $cache
      * @param PaymentRepository $paymentRepository
      * @param RazorpayService   $paymentService
+     * @param bool              $mayRelease whether a booking Razorpay reports as unpaid may be released
      *
      * @return void
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      * @throws Exception
      */
-    private function reconcilePendingRazorpayCache($cache, $paymentRepository, $paymentService)
-    {
+    private function reconcilePendingRazorpayCache(
+        Cache $cache,
+        PaymentRepository $paymentRepository,
+        RazorpayService $paymentService,
+        bool $mayRelease
+    ): void {
         $cacheData = json_decode($cache->getData()->getValue(), true);
 
         if (!empty($cacheData['status']) && $cacheData['status'] === PaymentStatus::PAID) {
@@ -2244,26 +2423,10 @@ class PaymentApplicationService
             return;
         }
 
-        $orderPayments = $paymentService->fetchOrderPayments($razorpayOrderId);
+        $orderPayments = $this->classifyRazorpayOrderPayments($paymentService->fetchOrderPayments($razorpayOrderId));
 
-        $captured = null;
-        $authorized = null;
-
-        foreach ($orderPayments as $orderPayment) {
-            if (empty($orderPayment['status'])) {
-                continue;
-            }
-
-            if ($orderPayment['status'] === 'captured') {
-                $captured = $orderPayment;
-
-                break;
-            }
-
-            if ($orderPayment['status'] === 'authorized' && $authorized === null) {
-                $authorized = $orderPayment;
-            }
-        }
+        $captured = $orderPayments['captured'];
+        $authorized = $orderPayments['authorized'];
 
         $paymentAmount = (float) $payment->getAmount()->getValue();
 
@@ -2297,13 +2460,14 @@ class PaymentApplicationService
                 (isset($response['error_code']) && (int) $response['error_code'] === 0)
             );
 
+            // The funds are still authorized and Razorpay may yet capture them, so the booking is never
+            // released here. Once Razorpay refunds the authorization the payment no longer shows as
+            // authorized, and the booking is released like any other unpaid one.
             if (!$captureSucceeded) {
                 $this->container->getLoggerService()->error(
                     'Razorpay reconciliation capture rejected for cache #' .
-                    $cache->getId()->getValue() . ', order ' . $razorpayOrderId . ' - marking payment as failed'
+                    $cache->getId()->getValue() . ', order ' . $razorpayOrderId . ' - retrying on the next run'
                 );
-
-                $this->updateAppointmentAndCache($payment->getEntity()->getValue(), 'failed', $cache, null);
 
                 return;
             }
@@ -2316,6 +2480,12 @@ class PaymentApplicationService
         }
 
         if (!$captured) {
+            // A payment Razorpay has not settled yet may still succeed; releasing the booking now would
+            // leave the customer paying for nothing.
+            if (!$mayRelease || $orderPayments['settling']) {
+                return;
+            }
+
             $this->container->getLoggerService()->info(
                 'Razorpay reconciliation found no successful payment for cache #' .
                 $cache->getId()->getValue() . ', order ' . $razorpayOrderId . ' - marking payment as failed'
@@ -2350,6 +2520,52 @@ class PaymentApplicationService
 
             $reservationService->runPostBookingActions($result);
         }
+    }
+
+    /**
+     * @param array $orderPayments payments of one Razorpay order
+     *
+     * @return array captured and authorized payment (or null), and whether one is still settling
+     */
+    private function classifyRazorpayOrderPayments(array $orderPayments): array
+    {
+        $classified = [
+            'captured'   => null,
+            'authorized' => null,
+            'settling'   => false,
+        ];
+
+        // Razorpay can leave an abandoned payment in "created" for hours (checkout stuck on the bank page,
+        // tab closed), and holding the booking until it gives up would block the slot all that time.
+        $abandonedBefore = DateTimeService::getNowDateTimeObjectInUtc()->modify('-30 minutes')->getTimestamp();
+
+        foreach ($orderPayments as $orderPayment) {
+            if (empty($orderPayment['status'])) {
+                continue;
+            }
+
+            switch ($orderPayment['status']) {
+                case 'captured':
+                    $classified['captured'] = $classified['captured'] ?: $orderPayment;
+
+                    break;
+
+                case 'authorized':
+                    $classified['authorized'] = $classified['authorized'] ?: $orderPayment;
+
+                    break;
+
+                // Started but not finished, e.g. a UPI request the customer has not approved yet.
+                case 'created':
+                    if (empty($orderPayment['created_at']) || (int) $orderPayment['created_at'] > $abandonedBefore) {
+                        $classified['settling'] = true;
+                    }
+
+                    break;
+            }
+        }
+
+        return $classified;
     }
 
     /** @noinspection MoreThanThreeArgumentsInspection */
@@ -2457,7 +2673,7 @@ class PaymentApplicationService
      * @throws QueryExecutionException
      * @throws Exception
      */
-    public function updateAppointmentAndCache($type, $status, $cache, $transactionId)
+    public function updateAppointmentAndCache($type, $status, $cache, $transactionId): CommandResult
     {
         /** @var CacheRepository $cacheRepository */
         $cacheRepository = $this->container->get('domain.cache.repository');
@@ -2495,6 +2711,8 @@ class PaymentApplicationService
         $reservationService = $this->container->get('application.reservation.service')->get($type);
 
         $mailchimpCustomerData = null;
+
+        $ivyEntry = null;
 
         $transactionOpen = false;
 
@@ -3080,6 +3298,30 @@ class PaymentApplicationService
                     $mailchimpCustomerData = !empty($resultData['customer']) ? $resultData['customer'] : [];
                 }
 
+                if (!empty($cacheData['ivy']) && is_array($cacheData['ivy'])) {
+                    $resultData = $result->getData();
+
+                    $ivyBookingIds = [];
+
+                    if (!empty($resultData[Entities::BOOKING]['id'])) {
+                        $ivyBookingIds[] = (int)$resultData[Entities::BOOKING]['id'];
+                    }
+
+                    foreach (!empty($resultData['recurring']) ? $resultData['recurring'] : [] as $recurringData) {
+                        if (!empty($recurringData[Entities::BOOKING]['id'])) {
+                            $ivyBookingIds[] = (int)$recurringData[Entities::BOOKING]['id'];
+                        }
+                    }
+
+                    $ivyEntry = [
+                        'data'              => $cacheData['ivy'],
+                        'bookingIds'        => $ivyBookingIds,
+                        'packageCustomerId' => !empty($resultData['packageCustomerId'])
+                            ? (int)$resultData['packageCustomerId']
+                            : null,
+                    ];
+                }
+
                 $cacheDataArray = json_decode($cache->getData()->getValue(), true);
 
                 $responseData = $result->getData();
@@ -3477,6 +3719,24 @@ class PaymentApplicationService
                 }
             }
 
+            // Saved here, once per payment, because the gateway only reserved the booking when the form was
+            // submitted - the claim on the cache row above lets a single finalizing request reach this point
+            if ($ivyEntry !== null) {
+                try {
+                    $reservationService->addIvyFormsEntry(
+                        $ivyEntry['data'],
+                        $type,
+                        $ivyEntry['bookingIds'],
+                        $ivyEntry['packageCustomerId']
+                    );
+                } catch (Exception $e) {
+                    $this->container->getLoggerService()->error(
+                        'Failed to save IvyForms entry after payment',
+                        ['error' => $e->getMessage()]
+                    );
+                }
+            }
+
             return $result;
         } catch (Exception $e) {
             if ($transactionOpen) {
@@ -3485,6 +3745,734 @@ class PaymentApplicationService
 
             throw $e;
         }
+    }
+
+    /**
+     * Ensure pending Square POS settlement payment rows exist for a booking (and linked cart siblings)
+     * or a package customer purchase.
+     * Used when creating a Terminal checkout; completion is handled by completeSquareTerminalPayment().
+     *
+     * @param int         $entityId   customerBookingId or packageCustomerId
+     * @param string|null $entityType Entities::PACKAGE for packages; otherwise booking/cart path
+     *
+     * @return array
+     * @throws Exception
+     */
+    public function prepareSquareTerminalSettlementPayments($entityId, $entityType = null): array
+    {
+        /** @var PaymentRepository $paymentRepository */
+        $paymentRepository = $this->container->get('domain.payment.repository');
+
+        if ($entityType === Entities::PACKAGE) {
+            $bookingPayments = $paymentRepository->getByEntityId($entityId, 'packageCustomerId')->toArray();
+
+            if (!$bookingPayments) {
+                return [
+                    'due'                  => 0.0,
+                    'lineItems'            => [],
+                    'settlementPaymentIds' => [],
+                    'ameliaPaymentId'      => null,
+                    'priorCheckoutId'      => null,
+                ];
+            }
+
+            /** @var PackageCustomerRepository $packageCustomerRepository */
+            $packageCustomerRepository = $this->container->get('domain.bookable.packageCustomer.repository');
+            $packageCustomers          = $packageCustomerRepository->getFiltered(
+                [$entityId],
+                ['fetchPackageServices' => true]
+            );
+
+            if ($packageCustomers->length() === 0) {
+                return [
+                    'due'                  => 0.0,
+                    'lineItems'            => [],
+                    'settlementPaymentIds' => [],
+                    'ameliaPaymentId'      => null,
+                    'priorCheckoutId'      => null,
+                ];
+            }
+
+            $packagePurchase = $packageCustomers->toArray()[0];
+            $reservationEntity = [
+                'packageCustomer' => $packagePurchase,
+                'price'           => $packagePurchase['price'],
+                'calculatedPrice' => $packagePurchase['package']['calculatedPrice'] ?? false,
+                'discount'        => 0,
+            ];
+
+            $itemDue = $this->getBookingPaymentBalance(
+                [],
+                Entities::PACKAGE,
+                $reservationEntity,
+                $bookingPayments
+            )['due'];
+
+            if ($itemDue <= 0) {
+                return [
+                    'due'                  => 0.0,
+                    'lineItems'            => [],
+                    'settlementPaymentIds' => [],
+                    'ameliaPaymentId'      => null,
+                    'priorCheckoutId'      => null,
+                ];
+            }
+
+            $settlementPayment = $this->updatePendingSquarePayment(
+                $bookingPayments,
+                $itemDue,
+                Entities::PACKAGE
+            );
+
+            $packageName = !empty($packagePurchase['package']['name'])
+                ? $packagePurchase['package']['name']
+                : ('Amelia - Package ' . $entityId);
+
+            return [
+                'due'                  => round($itemDue, 2),
+                'lineItems'            => [
+                    [
+                        'name'   => $packageName,
+                        'amount' => $itemDue,
+                    ],
+                ],
+                'settlementPaymentIds' => [$settlementPayment['paymentId']],
+                'ameliaPaymentId'      => $settlementPayment['paymentId'],
+                'priorCheckoutId'      => $settlementPayment['priorCheckoutId'],
+            ];
+        }
+
+        $bookingId = $entityId;
+        $payments  = $paymentRepository->getByEntityId($bookingId, 'customerBookingId');
+
+        if ($payments->length() === 0) {
+            return [
+                'due'                  => 0.0,
+                'lineItems'            => [],
+                'settlementPaymentIds' => [],
+                'ameliaPaymentId'      => null,
+                'priorCheckoutId'      => null,
+            ];
+        }
+
+        $seedPayment = $payments->getItem($payments->keys()[0]);
+        foreach ($payments->getItems() as $paymentItem) {
+            if ($paymentItem->getParentId()) {
+                $seedPayment = $paymentItem;
+                break;
+            }
+        }
+
+        // Same parentId grouping used elsewhere for cart / multi-appointment payments.
+        $rootPaymentId = $seedPayment->getParentId()
+            ? $seedPayment->getParentId()->getValue()
+            : $seedPayment->getId()->getValue();
+        $linkedPayments = $paymentRepository->getByEntityId($rootPaymentId, 'parentId')->toArray();
+
+        try {
+            $rootPayment = $paymentRepository->getById($rootPaymentId);
+
+            if ($rootPayment) {
+                $linkedPayments[] = $rootPayment->toArray();
+            }
+        } catch (NotFoundException $e) {
+            // Root row is gone; settle whatever linked rows remain.
+        }
+
+        // The booking's own rows may not hang off the root (e.g. a Square POS row inserted next to a paid
+        // payment keeps parentId NULL), so include them; otherwise its pending row is never reused and
+        // every charge inserts another one.
+        $linkedPaymentsById = [];
+        foreach (array_merge($linkedPayments, $payments->toArray()) as $linkedPayment) {
+            $linkedPaymentsById[(int)$linkedPayment['id']] = $linkedPayment;
+        }
+        ksort($linkedPaymentsById);
+        $linkedPayments = array_values($linkedPaymentsById);
+
+        if (!$linkedPayments) {
+            return [
+                'due'                  => 0.0,
+                'lineItems'            => [],
+                'settlementPaymentIds' => [],
+                'ameliaPaymentId'      => null,
+                'priorCheckoutId'      => null,
+            ];
+        }
+
+        $paymentsByBooking = [];
+        foreach ($linkedPayments as $linkedPayment) {
+            $paymentsByBooking[(int)$linkedPayment['customerBookingId']][] = $linkedPayment;
+        }
+
+        $due                  = 0.0;
+        $lineItems            = [];
+        $settlementPaymentIds = [];
+        $ameliaPaymentId      = null;
+        $priorCheckoutId      = null;
+
+        foreach ($paymentsByBooking as $linkedBookingId => $bookingPayments) {
+            $linkedType = !empty($bookingPayments[0]['entity']) ? $bookingPayments[0]['entity'] : Entities::APPOINTMENT;
+
+            try {
+                $linkedReservationData = $this->container
+                    ->get('application.reservation.service')
+                    ->get($linkedType)
+                    ->getBookingResultByBookingId($linkedBookingId)
+                    ->getData();
+            } catch (Exception $e) {
+                continue;
+            }
+
+            if (empty($linkedReservationData['booking'])) {
+                continue;
+            }
+
+            $itemDue = $this->getBookingPaymentBalance(
+                $linkedReservationData['booking'],
+                $linkedType,
+                $linkedReservationData,
+                $bookingPayments
+            )['due'];
+            if ($itemDue <= 0) {
+                continue;
+            }
+
+            $settlementPayment = $this->updatePendingSquarePayment(
+                $bookingPayments,
+                $itemDue,
+                $linkedType
+            );
+            $itemPaymentId = $settlementPayment['paymentId'];
+
+            if ($priorCheckoutId === null && $settlementPayment['priorCheckoutId']) {
+                $priorCheckoutId = $settlementPayment['priorCheckoutId'];
+            }
+
+            $settlementPaymentIds[] = $itemPaymentId;
+            $due                    = round($due + $itemDue, 2);
+
+            if ($ameliaPaymentId === null || (int)$linkedBookingId === (int)$bookingId) {
+                $ameliaPaymentId = $itemPaymentId;
+            }
+
+            $name = $linkedType === Entities::APPOINTMENT
+                ? ($linkedReservationData['bookable']['name'] ?? '')
+                : ($linkedReservationData['event']['name'] ?? '');
+            $lineItems[] = [
+                'name'   => $name !== '' ? $name : ('Amelia - Booking ' . $linkedBookingId),
+                'amount' => $itemDue,
+            ];
+        }
+
+        return [
+            'due'                  => $due,
+            'lineItems'            => $lineItems,
+            'settlementPaymentIds' => $settlementPaymentIds,
+            'ameliaPaymentId'      => $ameliaPaymentId,
+            'priorCheckoutId'      => $priorCheckoutId,
+        ];
+    }
+
+    /**
+     * Reuse a pending payment row for Square POS (updating amount/gateway), or insert a new one.
+     *
+     * @param array  $payments
+     * @param float  $due
+     * @param string $entityType
+     *
+     * @return array{paymentId: int, priorCheckoutId: string|null}
+     * @throws Exception
+     */
+    private function updatePendingSquarePayment(array $payments, $due, $entityType): array
+    {
+        /** @var PaymentRepository $paymentRepository */
+        $paymentRepository = $this->container->get('domain.payment.repository');
+
+        // Prefer the Square POS row the drawer resumes from (see getPendingSquarePosCheckoutId), so the
+        // checkout reused here is the one the drawer tracks.
+        $pendingPayment = $this->getLatestPendingSquarePosPayment($payments);
+
+        if ($pendingPayment === null) {
+            $pendingPaymentKey = array_search(PaymentStatus::PENDING, array_column($payments, 'status'), true);
+            $pendingPayment    = $pendingPaymentKey !== false ? $payments[$pendingPaymentKey] : null;
+        }
+
+        $priorCheckoutId = null;
+
+        if ($pendingPayment !== null) {
+            $paymentId = (int)$pendingPayment['id'];
+            if (!empty($pendingPayment['transactionId'])) {
+                $priorCheckoutId = (string)$pendingPayment['transactionId'];
+            }
+            if ($pendingPayment['gateway'] !== PaymentType::SQUARE_POS) {
+                $this->storePaymentBeforeSquarePos($pendingPayment);
+            }
+            $paymentRepository->updateFieldById($paymentId, $due, 'amount');
+            $paymentRepository->updateFieldById($paymentId, PaymentType::SQUARE_POS, 'gateway');
+        } else {
+            $oldPayment                  = $payments[0];
+            $oldPayment['status']        = PaymentStatus::PENDING;
+            $oldPayment['gateway']       = PaymentType::SQUARE_POS;
+            // The copied row's transaction ID belongs to the paid payment; the checkout ID is stored once
+            // Square accepts the checkout, so a rejected one never leaves a foreign ID to resume from.
+            $oldPayment['transactionId'] = null;
+            $oldPayment['wcOrderId']     = null;
+            $oldPayment['wcOrderItemId'] = null;
+            // What the copied row was before its own charge doesn't describe the new row.
+            $oldPaymentData              = $this->decodePaymentData($oldPayment['data'] ?? null);
+            unset($oldPaymentData['beforeSquarePos']);
+            $oldPayment['data']          = $oldPaymentData ? json_encode($oldPaymentData) : null;
+            $paymentId                   = $this->insertPaymentFromLink($oldPayment, $due, $entityType)
+                ->getId()->getValue();
+        }
+
+        return [
+            'paymentId'       => $paymentId,
+            'priorCheckoutId' => $priorCheckoutId,
+        ];
+    }
+
+    /**
+     * Square Terminal checkout ID stored on a pending Square POS payment, so the admin drawer can resume
+     * tracking a checkout that is still running on the terminal.
+     *
+     * @param array $payments
+     *
+     * @return string|null
+     */
+    public function getPendingSquarePosCheckoutId(array $payments): ?string
+    {
+        $pendingPayment = $this->getLatestPendingSquarePosPayment($payments);
+
+        return $pendingPayment !== null && !empty($pendingPayment['transactionId'])
+            ? (string)$pendingPayment['transactionId']
+            : null;
+    }
+
+    /**
+     * Amount the pending Square POS checkout was created with for this booking, so the admin drawer can
+     * warn when the booking's due amount changed after the terminal was asked to charge.
+     *
+     * @param array $payments
+     *
+     * @return float|null
+     */
+    public function getPendingSquarePosAmount(array $payments): ?float
+    {
+        $pendingPayment = $this->getLatestPendingSquarePosPayment($payments);
+
+        return $pendingPayment !== null && !empty($pendingPayment['transactionId'])
+            ? round((float)$pendingPayment['amount'], 2)
+            : null;
+    }
+
+    /**
+     * Newest pending Square POS payment row. Older ones can be left over from earlier charge attempts,
+     * and their checkouts are no longer on the terminal.
+     *
+     * @param array $payments
+     *
+     * @return array|null
+     */
+    private function getLatestPendingSquarePosPayment(array $payments): ?array
+    {
+        $latest = null;
+
+        foreach ($payments as $payment) {
+            if (
+                $payment['status'] === PaymentStatus::PENDING &&
+                $payment['gateway'] === PaymentType::SQUARE_POS &&
+                ($latest === null || (int)$payment['id'] > (int)$latest['id'])
+            ) {
+                $latest = $payment;
+            }
+        }
+
+        return $latest;
+    }
+
+    /**
+     * Undo a canceled Square Terminal checkout on the pending payment rows it was stamped on, so the booking
+     * looks as it did before the charge. A row the charge converted gets its saved gateway and amount back.
+     * A row the charge added for the remaining amount is deleted; otherwise it would be listed as another
+     * payment, with the canceled checkout's amount. Any other row only forgets the checkout, so reopening
+     * the booking doesn't look the dead checkout up on Square again before Charge is usable; it stays
+     * pending Square POS and the next charge reuses it.
+     *
+     * @param string $checkoutId
+     *
+     * @return void
+     * @throws QueryExecutionException
+     * @throws InvalidArgumentException
+     */
+    public function releaseCanceledSquareTerminalCheckout(string $checkoutId): void
+    {
+        if ($checkoutId === '') {
+            return;
+        }
+
+        /** @var PaymentRepository $paymentRepository */
+        $paymentRepository = $this->container->get('domain.payment.repository');
+
+        $payments = $paymentRepository->getByEntityId($checkoutId, 'transactionId');
+
+        foreach ($payments->getItems() as $payment) {
+            $paymentArray = $payment->toArray();
+
+            if (
+                $paymentArray['status'] !== PaymentStatus::PENDING ||
+                $paymentArray['gateway'] !== PaymentType::SQUARE_POS
+            ) {
+                continue;
+            }
+
+            // Each write only applies while the row still holds this checkout. A new charge may have taken
+            // the row since it was read here (e.g. a late webhook), and then the row is the new charge's.
+            $fieldsBefore = $this->getPaymentFieldsBeforeSquarePos($paymentArray);
+
+            // A saved original means the charge converted an existing row (e.g. a pending payment-link or
+            // on-site row next to a deposit), never added it, so it is restored even beside a paid row.
+            // Only rows without one fall back to the added-row check.
+            if (!$fieldsBefore && $this->isAddedForSquarePosCharge($paymentArray, $paymentRepository)) {
+                $paymentRepository->deleteIfTransactionId((int)$paymentArray['id'], $checkoutId);
+
+                continue;
+            }
+
+            $paymentRepository->updateFieldsIfTransactionId(
+                (int)$paymentArray['id'],
+                $checkoutId,
+                array_merge(['transactionId' => null], $fieldsBefore)
+            );
+        }
+    }
+
+    /**
+     * Keep a payment row's gateway and amount before Charge on Terminal turns it into a Square POS row
+     * for the amount due, so a canceled charge can put the row back as it was.
+     *
+     * @param array $payment
+     *
+     * @return void
+     * @throws QueryExecutionException
+     */
+    private function storePaymentBeforeSquarePos(array $payment): void
+    {
+        /** @var PaymentRepository $paymentRepository */
+        $paymentRepository = $this->container->get('domain.payment.repository');
+
+        $paymentData = $this->decodePaymentData($payment['data'] ?? null);
+
+        $paymentData['beforeSquarePos'] = [
+            'gateway' => $payment['gateway'],
+            'amount'  => $payment['amount'],
+        ];
+
+        $paymentRepository->updateFieldById((int)$payment['id'], json_encode($paymentData), 'data');
+    }
+
+    /**
+     * Columns that put back the gateway and amount a payment row had before Charge on Terminal converted
+     * it. Empty for rows converted before this was stored, which keep the Square POS gateway.
+     *
+     * @param array $payment
+     *
+     * @return array
+     */
+    private function getPaymentFieldsBeforeSquarePos(array $payment): array
+    {
+        $paymentData = $this->decodePaymentData($payment['data'] ?? null);
+
+        if (empty($paymentData['beforeSquarePos']['gateway'])) {
+            return [];
+        }
+
+        $before = $paymentData['beforeSquarePos'];
+        unset($paymentData['beforeSquarePos']);
+
+        return [
+            'gateway' => $before['gateway'],
+            'amount'  => (float)($before['amount'] ?? 0),
+            'data'    => $paymentData ? json_encode($paymentData) : null,
+        ];
+    }
+
+    /**
+     * @param string|array|null $data
+     *
+     * @return array
+     */
+    private function decodePaymentData($data): array
+    {
+        if (is_array($data)) {
+            return $data;
+        }
+
+        $decoded = $data ? json_decode((string)$data, true) : null;
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Charge on Terminal adds a pending row for the remaining amount only when the booking has no pending
+     * row left to reuse (see updatePendingSquarePayment), which is after a payment went through. So a
+     * pending row next to a paid one came from a charge, and the paid row still holds the booking's
+     * payment details once it is gone. Only for rows without a saved original (beforeSquarePos): a row
+     * that has one was converted by a charge, not added, even when a paid row sits next to it.
+     *
+     * @param array             $payment
+     * @param PaymentRepository $paymentRepository
+     *
+     * @return bool
+     * @throws QueryExecutionException
+     * @throws InvalidArgumentException
+     */
+    private function isAddedForSquarePosCharge(array $payment, PaymentRepository $paymentRepository): bool
+    {
+        $entityColumn = !empty($payment['customerBookingId']) ? 'customerBookingId' : 'packageCustomerId';
+
+        if (empty($payment[$entityColumn])) {
+            return false;
+        }
+
+        // Rows linked to this one (cart and recurring payments) would lose their parent.
+        if ($paymentRepository->getByEntityId($payment['id'], 'parentId')->length() > 0) {
+            return false;
+        }
+
+        foreach ($paymentRepository->getByEntityId($payment[$entityColumn], $entityColumn)->getItems() as $other) {
+            $otherArray = $other->toArray();
+
+            if (
+                (int)$otherArray['id'] !== (int)$payment['id'] &&
+                in_array($otherArray['status'], [PaymentStatus::PAID, PaymentStatus::PARTIALLY_PAID], true)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Mark Amelia payments as paid/partially paid after a Square Terminal checkout completes.
+     * Used by the checkout webhook and by the polling fallback.
+     *
+     * @param array      $checkout Keys: id, paymentIds, referenceId
+     * @param float|null $amount   Amount in major currency units
+     *
+     * @return bool True when at least one matching payment was found
+     * @throws Exception
+     */
+    public function completeSquareTerminalPayment(array $checkout, $amount)
+    {
+        /** @var PaymentRepository $paymentRepository */
+        $paymentRepository = $this->container->get('domain.payment.repository');
+
+        $payments = $paymentRepository->getByEntityId($checkout['id'], 'transactionId');
+
+        if ($payments->length() === 0 && !empty($checkout['referenceId'])) {
+            try {
+                $payment = $paymentRepository->getById((int)$checkout['referenceId']);
+                if ($payment) {
+                    $payments = new Collection([$payment]);
+                }
+            } catch (Exception $e) {
+                return false;
+            }
+        }
+
+        if ($payments->length() === 0) {
+            return false;
+        }
+
+        $squarePaymentId = !empty($checkout['paymentIds'][0]) ? $checkout['paymentIds'][0] : $checkout['id'];
+
+        foreach ($payments->getItems() as $payment) {
+            $paymentId    = $payment->getId()->getValue();
+            $paymentArray = $payment->toArray();
+            $status       = !empty($paymentArray['status']) ? $paymentArray['status'] : null;
+
+            if ($status === PaymentStatus::PAID || $status === PaymentStatus::PARTIALLY_PAID) {
+                continue;
+            }
+
+            $bookingId         = !empty($paymentArray['customerBookingId']) ? (int)$paymentArray['customerBookingId'] : null;
+            $packageCustomerId = !empty($paymentArray['packageCustomerId']) ? (int)$paymentArray['packageCustomerId'] : null;
+            $entityType        = !empty($paymentArray['entity']) ? $paymentArray['entity'] : null;
+            $paymentStatus     = PaymentStatus::PAID;
+            // Cart checkouts stamp multiple payments with the same checkout id; keep each row's own amount.
+            $chargedAmount = $payments->length() === 1 && $amount !== null
+                ? (float)$amount
+                : (float)$paymentArray['amount'];
+
+            if ($packageCustomerId && ($entityType === Entities::PACKAGE || !$bookingId)) {
+                try {
+                    /** @var PackageCustomerRepository $packageCustomerRepository */
+                    $packageCustomerRepository = $this->container->get('domain.bookable.packageCustomer.repository');
+                    $packageCustomers          = $packageCustomerRepository->getFiltered(
+                        [$packageCustomerId],
+                        ['fetchPackageServices' => true]
+                    );
+
+                    if ($packageCustomers->length() > 0) {
+                        $packagePurchase   = $packageCustomers->toArray()[0];
+                        $reservationEntity = [
+                            'packageCustomer' => $packagePurchase,
+                            'price'           => $packagePurchase['price'],
+                            'calculatedPrice' => $packagePurchase['package']['calculatedPrice'] ?? false,
+                            'discount'        => 0,
+                        ];
+                        $relatedPayments = $paymentRepository->getByEntityId(
+                            $packageCustomerId,
+                            'packageCustomerId'
+                        )->toArray();
+                        $balance = $this->getBookingPaymentBalance(
+                            [],
+                            Entities::PACKAGE,
+                            $reservationEntity,
+                            $relatedPayments,
+                            $paymentId
+                        );
+
+                        if (round($balance['paid'] + $chargedAmount, 2) < round($balance['total'], 2)) {
+                            $paymentStatus = PaymentStatus::PARTIALLY_PAID;
+                        }
+                    }
+                } catch (Exception $e) {
+                    $paymentStatus = PaymentStatus::PAID;
+                }
+            } elseif ($bookingId && $entityType) {
+                try {
+                    $reservationService = $this->container->get('application.reservation.service')->get($entityType);
+                    $reservationData    = $reservationService->getBookingResultByBookingId($bookingId)->getData();
+                    $relatedPayments    = $paymentRepository->getByEntityId($bookingId, 'customerBookingId')->toArray();
+                    $balance            = $this->getBookingPaymentBalance(
+                        $reservationData['booking'],
+                        $entityType,
+                        $reservationData,
+                        $relatedPayments,
+                        $paymentId
+                    );
+
+                    if (round($balance['paid'] + $chargedAmount, 2) < round($balance['total'], 2)) {
+                        $paymentStatus = PaymentStatus::PARTIALLY_PAID;
+                    }
+                } catch (Exception $e) {
+                    $paymentStatus = PaymentStatus::PAID;
+                }
+            }
+
+            if ($payments->length() === 1 && $amount !== null) {
+                $paymentRepository->updateFieldById($paymentId, $amount, 'amount');
+            }
+
+            $paymentRepository->updateFieldById($paymentId, PaymentType::SQUARE_POS, 'gateway');
+            $paymentRepository->updateFieldById($paymentId, $paymentStatus, 'status');
+            $paymentRepository->updateFieldById($paymentId, $squarePaymentId, 'transactionId');
+            $paymentRepository->updateFieldById(
+                $paymentId,
+                DateTimeService::getNowDateTimeObjectInUtc()->format('Y-m-d H:i:s'),
+                'dateTime'
+            );
+        }
+
+        return true;
+    }
+
+    /**
+     * Total / paid / due for a booking from its payment rows.
+     * Paid amounts include only paid and partiallyPaid (pending and refunded are ignored).
+     * For packages, total matches the drawer: reservation amount + WC tax − WC discount.
+     *
+     * @param array    $booking
+     * @param string   $type
+     * @param array    $reservationEntity
+     * @param array    $payments
+     * @param int|null $excludePaymentId
+     *
+     * @return array{total: float, paid: float, due: float}
+     */
+    private function getBookingPaymentBalance(
+        $booking,
+        $type,
+        $reservationEntity,
+        array $payments,
+        $excludePaymentId = null
+    ) {
+        if ($type === Entities::PACKAGE) {
+            /** @var PackageCustomer $packageCustomer */
+            $packageCustomer = PackageCustomerFactory::create($reservationEntity['packageCustomer']);
+
+            /** @var Package $bookable */
+            $bookable = PackageFactory::create(
+                [
+                    'price'           => $reservationEntity['price'],
+                    'calculatedPrice' => $reservationEntity['calculatedPrice'],
+                    'discount'        => $reservationEntity['discount'],
+                ]
+            );
+
+            /** @var ReservationServiceInterface $reservationService */
+            $reservationService = $this->container->get('application.reservation.service')->get(Entities::PACKAGE);
+            $bookingPaymentAmount = $reservationService->getPaymentAmount($packageCustomer, $bookable, true);
+
+            $wcTax      = 0.0;
+            $wcDiscount = 0.0;
+
+            foreach ($payments as $payment) {
+                $paymentWithWc = $payment;
+                $this->addWcFields($paymentWithWc);
+                $wcTax += !empty($paymentWithWc['wcItemTaxValue']) ? (float)$paymentWithWc['wcItemTaxValue'] : 0;
+                $wcDiscount += !empty($paymentWithWc['wcItemCouponValue'])
+                    ? (float)$paymentWithWc['wcItemCouponValue']
+                    : 0;
+            }
+
+            $total = $bookingPaymentAmount['subtotal']
+                + $bookingPaymentAmount['total_tax']
+                + $wcTax
+                - $bookingPaymentAmount['discount']
+                - $bookingPaymentAmount['deduction']
+                - $wcDiscount;
+        } else {
+            $total = (float)$this->calculateAppointmentPrice($booking, $type, $reservationEntity);
+
+            $wcTax      = 0.0;
+            $wcDiscount = 0.0;
+
+            foreach ($payments as $payment) {
+                $paymentWithWc = $payment;
+                $this->addWcFields($paymentWithWc);
+                $wcTax += !empty($paymentWithWc['wcItemTaxValue']) ? (float)$paymentWithWc['wcItemTaxValue'] : 0;
+                $wcDiscount += !empty($paymentWithWc['wcItemCouponValue'])
+                    ? (float)$paymentWithWc['wcItemCouponValue']
+                    : 0;
+            }
+
+            $total = $total + $wcTax - $wcDiscount;
+        }
+
+        $paid = 0.0;
+
+        foreach ($payments as $payment) {
+            if ($excludePaymentId !== null && (int)$payment['id'] === (int)$excludePaymentId) {
+                continue;
+            }
+
+            if (
+                $payment['status'] === PaymentStatus::PAID ||
+                $payment['status'] === PaymentStatus::PARTIALLY_PAID
+            ) {
+                $paid += (float)$payment['amount'];
+            }
+        }
+
+        return [
+            'total' => $total,
+            'paid'  => $paid,
+            'due'   => round($total - $paid, 2),
+        ];
     }
 
     /**

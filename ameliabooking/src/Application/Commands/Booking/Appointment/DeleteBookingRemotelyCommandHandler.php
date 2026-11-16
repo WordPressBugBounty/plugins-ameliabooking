@@ -5,6 +5,7 @@ namespace AmeliaBooking\Application\Commands\Booking\Appointment;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\Reservation\AbstractReservationService;
 use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomer;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
@@ -251,7 +252,7 @@ class DeleteBookingRemotelyCommandHandler extends CommandHandler
      *
      * @return bool
      */
-    private function isStillPending($booking)
+    private function isStillPending($booking): bool
     {
         if (
             $booking->getStatus() &&
@@ -280,6 +281,33 @@ class DeleteBookingRemotelyCommandHandler extends CommandHandler
             }
         }
 
-        return true;
+        return !$this->mayBePaidAtRazorpay($payments);
+    }
+
+    /**
+     * A Razorpay payment stays pending here until the checkout callback or the reconciliation cron
+     * finalizes it, so pending does not mean unpaid: the customer may have paid and lost the callback.
+     * Deleting the booking then keeps the money and drops the booking, so Razorpay is asked first.
+     *
+     * @param Payment[] $payments
+     *
+     * @return bool
+     */
+    private function mayBePaidAtRazorpay(array $payments): bool
+    {
+        /** @var PaymentApplicationService $paymentAS */
+        $paymentAS = $this->container->get('application.payment.service');
+
+        foreach ($payments as $payment) {
+            $gateway = $payment->getGateway() && $payment->getGateway()->getName()
+                ? $payment->getGateway()->getName()->getValue()
+                : null;
+
+            if ($gateway === PaymentType::RAZORPAY && !$paymentAS->reconcileRazorpayPaymentBeforeRelease($payment)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

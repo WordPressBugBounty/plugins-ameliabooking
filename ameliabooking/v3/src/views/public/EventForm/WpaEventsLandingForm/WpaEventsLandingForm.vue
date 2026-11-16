@@ -46,7 +46,6 @@ import {
   onBeforeUnmount,
 } from 'vue'
 import { useStore } from 'vuex'
-import moment from 'moment/moment'
 
 import EventBookingDialog from '../Common/EventBookingDialog/EventBookingDialog.vue'
 import WpaEventsBookButton from './WpaEventsBookButton.vue'
@@ -60,6 +59,7 @@ import { useRenderAction } from '@/assets/js/public/renderActions'
 const store = useStore()
 const amSettings = inject('settings')
 const shortcodeData = inject('shortcodeData')
+const ameliaMountElement = inject('ameliaMountElement', null)
 
 const wpaTicketsList = computed(() => {
   const raw = shortcodeData.value?.wpaTickets
@@ -256,7 +256,7 @@ const infoCustomizeOptions = computed(() => {
   const defaults = defaultCustomizeSettings.ecf?.info?.options || {}
   return {
     ...defaults,
-    ...(customized || {}),
+    ...customized,
   }
 })
 
@@ -312,10 +312,7 @@ function useEvents(hookModifiedEvents) {
 let futureMonthsNumber = ref(1)
 useRenderAction('upcomingDateRange', { futureMonthsNumber })
 
-store.commit('params/setDates', [
-  moment().startOf('month').subtract(15, 'days').format('YYYY-MM-DD'),
-  moment().endOf('month').add(15, 'days').format('YYYY-MM-DD'),
-])
+store.commit('params/setDates', [])
 store.commit('pagination/setPage', 0)
 
 store.dispatch('eventEntities/requestEntities', {
@@ -437,9 +434,8 @@ watch(
 )
 
 onMounted(() => {
-  const wrapper = document.getElementById('amelia-v2-booking-' + shortcodeData.value.counter)
-  if (wrapper) {
-    wrapper.classList.add('amelia-v2-booking-' + shortcodeData.value.counter + '-loaded')
+  if (ameliaMountElement) {
+    ameliaMountElement.classList.add('amelia-v2-booking-' + shortcodeData.value.counter + '-loaded')
   }
 
   watch(ready, (current) => {

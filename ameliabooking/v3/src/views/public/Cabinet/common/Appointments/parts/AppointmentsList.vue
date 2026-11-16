@@ -127,7 +127,6 @@ import {
   getFrontedFormattedTime,
 } from '../../../../../../assets/js/common/date'
 import { useAppointmentDuration } from '../../../../../../assets/js/admin/appointment'
-import { useAppointmentBookingAmountData } from '../../../../../../assets/js/common/appointments'
 import { useExtrasData } from '../../../../../../assets/js/admin/booking'
 import { useColorTransparency } from '../../../../../../assets/js/common/colorManipulation'
 
@@ -220,31 +219,21 @@ function getPrice(appointment) {
     bookable: 0,
     discount: 0,
     tax: 0,
+    wcTax: 0,
   }
 
   appointment.bookings.forEach((booking) => {
     if (booking.status === 'approved' || booking.status === 'pending') {
-      let bookingAmountData = useAppointmentBookingAmountData(
-        store,
-        {
-          price: booking.price,
-          persons: booking.persons,
-          aggregatedPrice: booking.aggregatedPrice,
-          extras: booking.extras,
-          tax: booking.tax,
-          coupon: booking.coupon,
-        },
-        false,
-      )
-
-      amountData.total += bookingAmountData.total
-      amountData.bookable += bookingAmountData.bookable
-      amountData.discount += bookingAmountData.discount
-      amountData.tax += bookingAmountData.tax
+      amountData.total += booking.paymentSummary.subtotal
+      amountData.bookable += booking.paymentSummary.bookable
+      amountData.discount += booking.paymentSummary.discount
+      amountData.tax += booking.paymentSummary.tax
+      amountData.wcTax += booking.paymentSummary.wcTax
     }
   })
 
-  return amountData.total - amountData.discount + amountData.tax
+  // Keep in step with AppointmentPayment.vue, which adds wcTax to the same total
+  return amountData.total - amountData.discount + amountData.tax + amountData.wcTax
 }
 
 function rescheduling(data) {

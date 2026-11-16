@@ -1,8 +1,23 @@
-jQuery(function ($) {
-    var $upgradeLink = $('a[href="admin.php?page=wpamelia-upgrade"]');
+(function () {
+    'use strict';
 
-    if ($upgradeLink.length && window.wpAmeliaAdminMenu && window.wpAmeliaAdminMenu.openInNewTab) {
-        $upgradeLink.attr('target', '_blank');
-        $upgradeLink.attr('rel', 'noopener noreferrer');
+    function init() {
+        if (!window.wpAmeliaAdminMenu || !window.wpAmeliaAdminMenu.openInNewTab) {
+            return;
+        }
+
+        var upgradeLinks = document.querySelectorAll('a[href="admin.php?page=wpamelia-upgrade"]');
+
+        for (var i = 0; i < upgradeLinks.length; i++) {
+            upgradeLinks[i].setAttribute('target', '_blank');
+            upgradeLinks[i].setAttribute('rel', 'noopener noreferrer');
+        }
     }
-});
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+})();

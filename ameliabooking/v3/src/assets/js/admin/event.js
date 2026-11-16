@@ -1,7 +1,6 @@
 import moment from 'moment'
 import { useConvertedUtcToLocalDateTime } from '../common/date'
 import { getNameTranslated, getTicketTranslated } from '../public/translation'
-import { useAmount } from '../common/pricing'
 
 function useParsedEvents(events, timeZone, store) {
   let eventsDay = {}
@@ -81,25 +80,10 @@ function useEventBookingsPrice(event) {
 
   event.bookings.forEach((booking) => {
     if (['approved', 'pending'].includes(booking.status)) {
-      let subTotal = 0
-
-      if (booking.ticketsData.length > 0) {
-        for (let i = 0; i < booking.ticketsData.length; i++) {
-          subTotal += booking.ticketsData[i].persons * booking.ticketsData[i].price
-        }
-      } else {
-        subTotal += event.price * booking.persons
-      }
-
-      let amountData = useAmount(
-        event,
-        booking.coupon,
-        booking.tax ? booking.tax[0] : null,
-        subTotal,
-        false,
-      )
-
-      price += amountData.price - amountData.discount + amountData.tax
+      price +=
+        booking.paymentSummary.subtotal -
+        booking.paymentSummary.discount +
+        booking.paymentSummary.tax
     }
   })
 

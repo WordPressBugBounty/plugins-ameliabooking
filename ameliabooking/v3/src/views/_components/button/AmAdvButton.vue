@@ -5,15 +5,25 @@
     :size="size"
     :type="type"
     :plain="plain"
+    :text="text"
+    :link="link"
+    :bg="bg"
     :round="round"
     :circle="circle"
+    :dashed="dashed"
     :loading="loading"
     :disabled="disabled"
     :autofocus="autofocus"
     :native-type="nativeType"
     :auto-insert-space="autoInsertSpace"
+    :color="color"
+    :dark="dark"
+    :tag="tag"
     @click="handleClick"
   >
+    <template v-if="$slots.loading" #loading>
+      <slot name="loading" />
+    </template>
     <slot v-if="(prefixIcon || Object.keys(prefixIcon).length) && !iconOnly" name="prefixIcon">
       <component :is="prefixIcon" v-if="typeof prefixIcon === 'object'"></component>
       <span v-if="typeof prefixIcon === 'string'" :class="`am-icon-${prefixIcon}`"></span>
@@ -76,11 +86,31 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  text: {
+    // * determine whether it's a text button
+    type: Boolean,
+    default: false,
+  },
+  link: {
+    // * determine whether it's a link button
+    type: Boolean,
+    default: false,
+  },
+  bg: {
+    // * whether the text button background color is always on
+    type: Boolean,
+    default: false,
+  },
   round: {
     type: Boolean,
     default: false,
   },
   circle: {
+    type: Boolean,
+    default: false,
+  },
+  dashed: {
+    // * determine whether it's a dashed button
     type: Boolean,
     default: false,
   },
@@ -98,6 +128,20 @@ const props = defineProps({
   },
   autoInsertSpace: {
     type: Boolean,
+  },
+  color: {
+    // * custom button color
+    type: String,
+  },
+  dark: {
+    // * dark mode for custom color
+    type: Boolean,
+    default: false,
+  },
+  tag: {
+    // * custom element tag
+    type: [String, Object],
+    default: 'button',
   },
   icon: {
     type: [String, Object, Function],

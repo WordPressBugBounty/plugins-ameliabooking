@@ -4,7 +4,6 @@ namespace AmeliaBooking\Application\Services\Coupon;
 
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Entity\Coupon\Coupon;
-use Slim\Exception\ContainerValueNotFoundException;
 
 /**
  * Class LiteCouponApplicationService
@@ -17,8 +16,6 @@ class LiteCouponApplicationService extends AbstractCouponApplicationService
      * @param Coupon $coupon
      *
      * @return mixed
-     *
-     * @throws ContainerValueNotFoundException
      */
     public function add($coupon)
     {
@@ -30,8 +27,6 @@ class LiteCouponApplicationService extends AbstractCouponApplicationService
      * @param Coupon $newCoupon
      *
      * @return boolean
-     *
-     * @throws ContainerValueNotFoundException
      */
     public function update($oldCoupon, $newCoupon)
     {
@@ -42,8 +37,6 @@ class LiteCouponApplicationService extends AbstractCouponApplicationService
      * @param Coupon $coupon
      *
      * @return boolean
-     *
-     * @throws ContainerValueNotFoundException
      */
     public function delete($coupon)
     {
@@ -59,8 +52,6 @@ class LiteCouponApplicationService extends AbstractCouponApplicationService
      * @param bool   $inspectCoupon
      *
      * @return Coupon|null
-     *
-     * @throws ContainerValueNotFoundException
      */
     public function processCoupon($couponCode, $entityIds, $entityType, $userId, $inspectCoupon)
     {
@@ -74,8 +65,6 @@ class LiteCouponApplicationService extends AbstractCouponApplicationService
      * @param bool   $isPlaceholder
      *
      * @return boolean
-     *
-     * @throws ContainerValueNotFoundException
      */
     public function inspectCoupon($coupon, $userId, $inspectCoupon, $isPlaceholder = false)
     {
@@ -86,11 +75,9 @@ class LiteCouponApplicationService extends AbstractCouponApplicationService
      * @param Coupon   $coupon
      * @param int|null $userId
      *
-     * @return int
-     *
-     * @throws ContainerValueNotFoundException
+     * @return int|null
      */
-    public function getAllowedCouponLimit($coupon, $userId)
+    public function getAllowedCouponLimit($coupon, $userId): ?int
     {
         return 0;
     }

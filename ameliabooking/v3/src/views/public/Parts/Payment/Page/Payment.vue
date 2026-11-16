@@ -1,6 +1,7 @@
 <template>
   <div
-    v-show="ready && !loading"
+    v-if="ready && paymentReady"
+    v-show="!loading"
     ref="paymentRef"
     class="am-payments"
     :class="[props.componentClass, props.globalClass]"
@@ -15,17 +16,17 @@
       </span>
     </div>
 
-    <component
-      :is="componentTypes[bookableType]"
+    <EventPaymentInfo
       :tax-visibility="props.taxVisibility"
       @set-on-site-payment="setOnSitePayment"
-    ></component>
+    />
 
     <AmCheckbox
       v-if="hasDeposit && fullAmount && paymentGateway !== 'onSite'"
       v-model="paymentDeposit"
       class="am-payments__full"
       :label="amLabels.full_amount_consent"
+      :disabled="fullAmountDisabled"
       :class="{ 'am-payments__full-checked': paymentDeposit }"
     >
     </AmCheckbox>
@@ -92,6 +93,14 @@
   </div>
 
   <BookingSkeleton />
+
+  <PaymentSkeleton
+    v-if="!paymentReady && !paymentAmountFailed"
+    :multiple-payments="
+      Object.keys(availablePayments).filter((item) => availablePayments[item]).length > 1
+    "
+    :button-width-full="true"
+  />
 </template>
 
 <script setup>
@@ -114,6 +123,7 @@ import PaymentSquare from '../Methods/PaymentSquare.vue'
 
 // * Loader component
 import BookingSkeleton from '../../../Parts/BookingSkeleton.vue'
+import PaymentSkeleton from '../../../Parts/PaymentSkeleton.vue'
 
 // * Import from Vue
 import { ref, inject, provide, markRaw, watch, computed, onMounted } from 'vue'
@@ -124,6 +134,7 @@ import { useStore } from 'vuex'
 // * Composables
 import useAction from '../../../../../assets/js/public/actions'
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation'
+import { usePaymentAmountData } from '../../../../../assets/js/public/booking'
 import { usePrepaidPrice } from '../../../../../assets/js/common/appointments'
 import { useResponsiveClass } from '../../../../../assets/js/common/responsive'
 import { settings } from '../../../../../plugins/settings'
@@ -173,13 +184,6 @@ const stepsArray = inject('stepsArray')
 // * labels
 const amLabels = inject('amLabels')
 
-// * Payment Part
-const componentTypes = {
-  // appointment: markRaw(AppointmentInfo),
-  // package: markRaw(PackageInfo),
-  event: markRaw(EventPaymentInfo),
-}
-
 // * Payment Error
 let paymentError = computed(() => {
   if (store.getters['payment/getError']) return store.getters['payment/getError']
@@ -189,14 +193,13 @@ let paymentError = computed(() => {
 })
 
 // * Step Functions
-const { headerButtonPreviousClicked, footerBtnDisabledUpdater, footerButtonClick } = inject(
-  'changingStepsFunctions',
-  {
+const { headerButtonPreviousClicked, footerBtnDisabledUpdater, footerButtonClick, previousStep } =
+  inject('changingStepsFunctions', {
     headerButtonPreviousClicked: ref(false),
     footerBtnDisabledUpdater: () => {},
     footerButtonClick: () => {},
-  },
-)
+    previousStep: () => {},
+  })
 
 watch(headerButtonPreviousClicked, () => {
   store.commit('payment/setPaymentGateway', '')
@@ -221,9 +224,37 @@ let bookableType = computed(() => store.getters['bookableType/getType'])
 
 let paymentGateway = computed(() => store.getters['payment/getPaymentGateway'])
 
-let hasDeposit = computed(() => {
-  return ready.value ? props.selectedItem.depositPayment !== 'disabled' : false
-})
+// Held true from the moment Stripe is selected until its payment element has mounted.
+// Toggling the amount while that first intent is still in flight has no hold name to
+// send, so the replacement books the same slot and the customer's own reservation
+// answers 409.
+let stripeFormLoading = ref(false)
+provide('stripeFormLoading', stripeFormLoading)
+
+let fullAmountDisabled = computed(
+  () => paymentGateway.value === 'stripe' && stripeFormLoading.value,
+)
+
+watch(
+  paymentGateway,
+  (gateway) => {
+    stripeFormLoading.value = gateway === 'stripe'
+  },
+  { immediate: true },
+)
+
+// A missing deposit type counts as disabled, the same way the backend treats it
+let hasDepositType = computed(
+  () =>
+    ready.value &&
+    !!props.selectedItem.depositPayment &&
+    props.selectedItem.depositPayment !== 'disabled',
+)
+
+// A deposit type with a value of 0 means there is nothing to prepay
+let zeroDeposit = computed(() => hasDepositType.value && !Number(props.selectedItem.deposit))
+
+let hasDeposit = computed(() => hasDepositType.value && !zeroDeposit.value)
 
 provide('hasDeposit', hasDeposit)
 
@@ -346,6 +377,20 @@ let availablePayments = computed(() => {
       }
     }
 
+    // Nothing to prepay with a deposit of 0, so only on-site payment is offered
+    if (zeroDeposit.value) {
+      payments = {
+        onSite: true,
+        stripe: false,
+        payPal: false,
+        wc: false,
+        mollie: false,
+        square: false,
+        razorpay: false,
+        barion: false,
+      }
+    }
+
     return payments
   }
 
@@ -382,6 +427,9 @@ let paymentList = computed(() => {
   return arr
 })
 
+// Picks the gateway here rather than inside the availablePayments computed: a store commit in a
+// computed re-runs whenever any dependency changes and would override the customer's selection
+// with the default gateway.
 watch(
   availablePayments,
   async (payments) => {
@@ -480,7 +528,21 @@ function setOnSitePayment(isMandatory) {
 let paymentRef = ref(null)
 provide('paymentRef', paymentRef)
 
-onMounted(() => {
+let paymentReady = ref(false)
+
+// Set when the amount lookup fails, so the skeleton stops rendering even if the
+// step never unmounts because navigation did not complete.
+let paymentAmountFailed = ref(false)
+
+// A failed amount lookup steps back on its own and its error has to stay visible on the
+// info step. When the user goes back themselves, an error from this step does not belong there.
+watch(headerButtonPreviousClicked, () => {
+  if (!paymentAmountFailed.value) {
+    store.commit('payment/setError', '')
+  }
+})
+
+onMounted(async () => {
   // Keep restored redirect payment errors (canceled/failed) visible until retry /
   // gateway change. Clear customer-validation and other stale errors on re-entry.
   const existingError = store.getters['payment/getError']
@@ -499,6 +561,19 @@ onMounted(() => {
   if (paymentGateway.value === 'stripe') {
     prefetchStripeIntent()
   }
+
+  const success = await usePaymentAmountData(store, (msg) => {
+    store.commit('payment/setError', msg)
+  })
+
+  if (!success) {
+    paymentAmountFailed.value = true
+    previousStep()
+    store.commit('setLoading', false)
+    return
+  }
+
+  paymentReady.value = true
 
   let price = usePrepaidPrice(store)
 
@@ -693,6 +768,11 @@ export default {
         flex-direction: column;
         justify-items: center;
         height: fit-content;
+
+        &:focus {
+          border: 1px solid var(--am-c-ps-primary);
+          box-shadow: 0 1px 1px var(--am-c-ps-primary-op06);
+        }
 
         img {
           height: 24px;

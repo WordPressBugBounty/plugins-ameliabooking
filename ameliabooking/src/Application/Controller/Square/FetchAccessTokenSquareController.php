@@ -15,17 +15,13 @@ use AmeliaVendor\Psr\Http\Message\ServerRequestInterface as Request;
 class FetchAccessTokenSquareController extends Controller
 {
     /**
-     * Fields that can be received from front-end
+     * Fields of the middleware's signed POST
      *
      * @var array
      */
     public $allowedFields = [
         'access_token',
-        'expires_at',
-        'refresh_token',
-        'merchant_id',
-        'decrypted_access_token',
-        'decrypted_refresh_token',
+        'handoff',
         'signature',
     ];
 
@@ -38,11 +34,11 @@ class FetchAccessTokenSquareController extends Controller
      * @return FetchAccessTokenSquareCommand
      * @throws RuntimeException
      */
-    protected function instantiateCommand(Request $request, $args)
+    protected function instantiateCommand(Request $request, $args): FetchAccessTokenSquareCommand
     {
         $command = new FetchAccessTokenSquareCommand($args);
 
-        $this->setCommandFields($command, $request->getQueryParams());
+        $this->setMiddlewareHandoffFields($command, $request);
 
         return $command;
     }

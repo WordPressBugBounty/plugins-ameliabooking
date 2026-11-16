@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * @copyright © Melograno Ventures. All rights reserved.
+ * @licence   See LICENCE.md for license details.
+ */
+
 namespace AmeliaBooking\Infrastructure\WP\MCP;
 
 class AmeliaMcpServerRegistrar
@@ -13,6 +18,10 @@ class AmeliaMcpServerRegistrar
      */
     public static function init($adapter): void
     {
+        if (!class_exists('WP_Ability')) {
+            return;
+        }
+
         add_filter('mcp_adapter_tools_list', array(static::class, 'filterToolsList'), 10, 2);
 
         $adapter->create_server(

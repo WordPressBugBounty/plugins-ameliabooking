@@ -133,7 +133,7 @@ class Licence
                 new Commands\Square\DisconnectFromSquareAccountDirectlyCommandHandler($c),
             Commands\Square\FetchAccessTokenSquareCommand::class                          => new Commands\Square\FetchAccessTokenSquareCommandHandler($c),
             Commands\Square\GetSquareAuthURLCommand::class                                => new Commands\Square\GetSquareAuthURLCommandHandler($c),
-            Commands\Square\SquareRefundWebhookCommand::class                             => new Commands\Square\SquareRefundWebhookCommandHandler($c),
+            Commands\Square\SquareRefundWebhookCommand::class                            => new Commands\Square\SquareRefundWebhookCommandHandler($c),
             // Settings
             Commands\Settings\GetSettingsCommand::class                                   => new Commands\Settings\GetSettingsCommandHandler($c),
             Commands\Settings\ExportDataTransferCommand::class                            => new Commands\Settings\ExportDataTransferCommandHandler($c),

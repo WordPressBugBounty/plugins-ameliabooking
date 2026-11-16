@@ -22,14 +22,30 @@
       :inactive-icon-class="inactiveIconClass"
       :active-icon="activeIcon"
       :inactive-icon="inactiveIcon"
+      :active-action-icon="activeActionIcon"
+      :inactive-action-icon="inactiveActionIcon"
       :before-change="beforeChange"
       :border-color="borderColor"
       :inline-prompt="inlinePrompt"
+      :tabindex="tabindex"
       :aria-label="ariaLabel"
       :aria-controls="ariaControls"
       :aria-expanded="ariaExpanded"
       @change="(e) => emits('change', e)"
+      @input="(e) => emits('input', e)"
     >
+      <template v-if="$slots.active" #active>
+        <slot name="active" />
+      </template>
+      <template v-if="$slots.inactive" #inactive>
+        <slot name="inactive" />
+      </template>
+      <template v-if="$slots['active-action']" #active-action>
+        <slot name="active-action" />
+      </template>
+      <template v-if="$slots['inactive-action']" #inactive-action>
+        <slot name="inactive-action" />
+      </template>
     </el-switch>
   </div>
 </template>
@@ -106,6 +122,14 @@ const props = defineProps({
   inactiveIcon: {
     type: String,
   },
+  activeActionIcon: {
+    // * icon displayed in action when in on state
+    type: [String, Object],
+  },
+  inactiveActionIcon: {
+    // * icon displayed in action when in off state
+    type: [String, Object],
+  },
   beforeChange: {
     type: [Function, Boolean],
     default: () => {},
@@ -116,6 +140,10 @@ const props = defineProps({
   inlinePrompt: {
     type: Boolean,
     default: false,
+  },
+  tabindex: {
+    // * tabindex for input
+    type: [String, Number],
   },
   parentClass: {
     type: String,
@@ -137,7 +165,7 @@ const props = defineProps({
 /**
  * Component Emits
  */
-const emits = defineEmits(['update:modelValue', 'change'])
+const emits = defineEmits(['update:modelValue', 'change', 'input'])
 
 /**
  * Component model

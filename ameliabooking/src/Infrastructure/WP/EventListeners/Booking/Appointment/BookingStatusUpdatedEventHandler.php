@@ -16,6 +16,7 @@ use AmeliaBooking\Application\Services\WaitingList\WaitingListService;
 use AmeliaBooking\Application\Services\WebHook\AbstractWebHookApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
+use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\AppointmentFactory;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
@@ -23,8 +24,6 @@ use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use Exception;
-use Interop\Container\Exception\ContainerException;
-use Slim\Exception\ContainerValueNotFoundException;
 
 /**
  * Class BookingStatusUpdatedEventHandler
@@ -45,9 +44,7 @@ class BookingStatusUpdatedEventHandler
      *
      * @throws NotFoundException
      * @throws InvalidArgumentException
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
-     * @throws ContainerException
      * @throws Exception
      */
     public static function handle($commandResult, $container)
@@ -78,6 +75,7 @@ class BookingStatusUpdatedEventHandler
             /** @var IcsApplicationService $icsService */
             $icsService = $container->get('application.ics.service');
 
+            /** @var CustomerBooking $customerBooking */
             foreach ($appointment->getBookings()->getItems() as $customerBooking) {
                 if (
                     $customerBooking->isChangedStatus() &&
@@ -112,10 +110,12 @@ class BookingStatusUpdatedEventHandler
 
         $booking = $commandResult->getData()[Entities::BOOKING];
 
-        $payments = $appointmentArray['bookings'][0]['payments'];
+        foreach ($appointmentArray['bookings'] as $appointmentBooking) {
+            if ($appointmentBooking['id'] === $booking['id'] && !empty($appointmentBooking['payments'])) {
+                $booking['payments'] = $appointmentBooking['payments'];
 
-        if ($payments && count($payments)) {
-            $booking['payments'] = $payments;
+                break;
+            }
         }
 
         if ($appointmentStatusChanged) {
@@ -126,24 +126,19 @@ class BookingStatusUpdatedEventHandler
 
         $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
             $appointment,
-            $appointment->getBookings(),
-            true,
-            true,
-            false
+            $appointment->getBookings()
         );
 
         if (!$appointmentStatusChanged && $appointment->getStatus()->getValue() === BookingStatus::APPROVED) {
             $applicationNotificationService->sendAppointmentUpdatedNotifications(
-                $appointment,
-                null,
-                true,
-                true
+                $appointment
             );
         }
 
         if (!empty($booking['status']) && in_array($booking['status'], [BookingStatus::CANCELED, BookingStatus::REJECTED], true)) {
             /** @var WaitingListService $waitingListService */
             $waitingListService = $container->get('application.waitingList.service');
+
             $waitingListService->sendAvailableSpotNotifications($appointment);
         }
 

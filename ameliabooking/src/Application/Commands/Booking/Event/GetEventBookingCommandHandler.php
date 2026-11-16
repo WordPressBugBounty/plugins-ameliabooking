@@ -45,7 +45,7 @@ class GetEventBookingCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws Exception
      */
-    public function handle(GetEventBookingCommand $command)
+    public function handle(GetEventBookingCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -234,6 +234,11 @@ class GetEventBookingCommandHandler extends CommandHandler
         $bookingPaidPrice = 0;
         $paymentMethods   = [];
         $wcOrderUrls      = [];
+
+        $booking['payments'] = $booking['payments'] ?? [];
+
+        ksort($booking['payments']);
+
         foreach ($booking['payments'] as $payment) {
             $paymentMethods[] = $payment['gateway'];
 
@@ -286,7 +291,9 @@ class GetEventBookingCommandHandler extends CommandHandler
                 'subtotal' => $bookingPaymentAmount['subtotal'],
                 'paid' => $bookingPaidPrice,
                 'due' => max($total - $bookingPaidPrice, 0),
-                'id' => !empty($booking['payments']) ? $booking['payments'][0]['id'] : null,
+                'id' => !empty($booking['payments']) ? array_values($booking['payments'])[0]['id'] : null,
+                'squarePosCheckoutId' => $paymentAS->getPendingSquarePosCheckoutId($booking['payments']),
+                'squarePosAmount' => $paymentAS->getPendingSquarePosAmount($booking['payments']),
             ],
             'customFields' =>
             !empty($booking['customFields']) ?

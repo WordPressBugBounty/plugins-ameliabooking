@@ -417,6 +417,98 @@ class UserApplicationService
     }
 
     /**
+     * @param AbstractUser|null $user
+     *
+     * @return bool
+     */
+    public function isAdminOrManager(?AbstractUser $user): bool
+    {
+        return $user && (
+            $user->getType() === AbstractUser::USER_ROLE_ADMIN ||
+            $user->getType() === AbstractUser::USER_ROLE_MANAGER
+        );
+    }
+
+    /**
+     * Raw request value asking Amelia to create a WordPress user for this record.
+     *
+     * UserFactory drops empty values, so 0 never reaches the entity and must be
+     * detected on the raw field. Accept int 0 and numeric string "0".
+     *
+     * @param mixed $externalId
+     *
+     * @return bool
+     */
+    public function isWpUserCreateRequested($externalId): bool
+    {
+        return $externalId === 0 || $externalId === '0';
+    }
+
+    /**
+     * Whether a non-admin/manager is trying to create or relink a WordPress user.
+     *
+     * @param mixed             $rawExternalId
+     * @param int|null          $oldExternalId
+     * @param int|null          $newExternalId
+     * @param AbstractUser|null $currentUser
+     *
+     * @return bool
+     */
+    public function isForbiddenWpUserLinkChange(
+        $rawExternalId,
+        $oldExternalId,
+        $newExternalId,
+        ?AbstractUser $currentUser
+    ): bool {
+        if ($this->isAdminOrManager($currentUser)) {
+            return false;
+        }
+
+        return $this->isWpUserCreateRequested($rawExternalId) || $oldExternalId !== $newExternalId;
+    }
+
+    /**
+     * Honour request-supplied externalId 0 only for a WP administrator or Amelia manager.
+     *
+     * Booking/import auto-create must keep calling setWpUserIdForNewUser() directly;
+     * that path is gated by the automaticallyCreateCustomer setting, not this helper.
+     *
+     * @param mixed             $rawExternalId
+     * @param int               $ameliaUserId
+     * @param AbstractUser      $user
+     * @param string            $type
+     * @param string|null       $password
+     * @param AbstractUser|null $currentUser
+     *
+     * @return bool
+     *
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    public function createWpUserFromRequestIfAllowed(
+        $rawExternalId,
+        $ameliaUserId,
+        AbstractUser $user,
+        $type,
+        $password = null,
+        ?AbstractUser $currentUser = null
+    ): bool {
+        if (!$this->isWpUserCreateRequested($rawExternalId)) {
+            return false;
+        }
+
+        if ($currentUser === null) {
+            $currentUser = $this->container->get('logged.in.user');
+        }
+
+        if (!$this->isAdminOrManager($currentUser)) {
+            return false;
+        }
+
+        return $this->setWpUserIdForNewUser($ameliaUserId, $user, $type, $password);
+    }
+
+    /**
      * @param string $email
      * @param string $type
      *

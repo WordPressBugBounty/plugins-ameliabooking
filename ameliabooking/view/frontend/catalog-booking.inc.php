@@ -5,6 +5,7 @@
  */
 
 ?>
+<?php $ameliaMountId = \AmeliaBooking\Infrastructure\WP\ShortcodeService\AmeliaBookingShortcodeService::generateMountId(); ?>
 
 <script>
   if (typeof hasAmeliaEntitiesApiCall === 'undefined' && ('<?php echo esc_js($params['ivy']); ?>' === '' && '<?php echo esc_js($params['trigger']); ?>' === '' && '<?php echo esc_js($params['in_dialog']); ?>' !== '1')) {
@@ -17,6 +18,8 @@
       'trigger': '<?php echo esc_js(!$params['ivy'] ? $params['trigger'] : ''); ?>',
       'trigger_type': '<?php echo esc_js($params['trigger_type']); ?>',
       'triggered_form': 'cbf',
+      'rootForm': '<?php echo !$params['in_dialog'] ? 'catalogForm' : 'dialogForms'; ?>',
+      'mountId': '<?php echo esc_js($ameliaMountId); ?>',
       'in_dialog': '<?php echo esc_js(!$params['ivy'] ? $params['in_dialog'] : ''); ?>',
       'show': '<?php echo esc_js($params['show']); ?>',
       'counter': '<?php echo esc_js($params['counter']); ?>',
@@ -45,12 +48,6 @@
 <div
   id="amelia-v2-booking-<?php echo esc_attr($params['counter']); ?>"
   class="amelia-v2-booking<?php echo $params['trigger'] !== '' ? ' amelia-skip-load amelia-skip-load-' . esc_attr($params['counter']) : ''; ?>"
+  data-amelia-mount="<?php echo esc_attr($ameliaMountId); ?>"
 >
-    <?php
-    if(!$params['in_dialog']) {
-        echo '<catalog-form-wrapper></catalog-form-wrapper>';
-    } else {
-        echo '<dialog-forms></dialog-forms>';
-    }
-    ?>
 </div>

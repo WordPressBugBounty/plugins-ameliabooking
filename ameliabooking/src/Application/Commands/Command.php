@@ -7,13 +7,20 @@ use AmeliaBooking\Application\Commands\Booking\Appointment\AddBookingCommand;
 use AmeliaBooking\Application\Commands\Booking\Appointment\CancelBookingRemotelyCommand;
 use AmeliaBooking\Application\Commands\Booking\Appointment\DeleteBookingRemotelyCommand;
 use AmeliaBooking\Application\Commands\Booking\Appointment\SuccessfulBookingCommand;
+use AmeliaBooking\Application\Commands\Google\FetchGoogleMiddlewareAccessTokenCommand;
 use AmeliaBooking\Application\Commands\Notification\SendUndeliveredNotificationsCommand;
 use AmeliaBooking\Application\Commands\Notification\UpdateSMSNotificationHistoryCommand;
 use AmeliaBooking\Application\Commands\Outlook\FetchAccessTokenWithAuthCodeOutlookCommand;
+use AmeliaBooking\Application\Commands\Outlook\FetchOutlookMiddlewareAccessTokenCommand;
 use AmeliaBooking\Application\Commands\Payment\CalculatePaymentAmountCommand;
 use AmeliaBooking\Application\Commands\PaymentGateway\RazorpayPaymentNotifyCommand;
+use AmeliaBooking\Application\Commands\Review\GetPublicReviewCommand;
+use AmeliaBooking\Application\Commands\Review\SubmitPublicReviewCommand;
 use AmeliaBooking\Application\Commands\Square\DisconnectFromSquareAccountCommand;
+use AmeliaBooking\Application\Commands\Square\FetchAccessTokenSquareCommand;
+use AmeliaBooking\Application\Commands\Square\SquareDevicePairedWebhookCommand;
 use AmeliaBooking\Application\Commands\Square\SquareRefundWebhookCommand;
+use AmeliaBooking\Application\Commands\Square\SquareTerminalCheckoutWebhookCommand;
 use AmeliaBooking\Application\Commands\Stripe\StripePaymentWebhookCommand;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Entity\Entities;
@@ -48,6 +55,13 @@ abstract class Command
     private $userApplicationService;
 
     private $validApiCall = false;
+
+    /**
+     * User resolved by the last authorize() call, so it can be reused without authorizing again
+     *
+     * @var AbstractUser|null
+     */
+    private $authorizedUser;
 
     /**
      * Command constructor.
@@ -228,10 +242,17 @@ abstract class Command
             !($this instanceof SuccessfulBookingCommand) &&
             !($this instanceof RazorpayPaymentNotifyCommand) &&
             !($this instanceof SquareRefundWebhookCommand) &&
+            !($this instanceof SquareDevicePairedWebhookCommand) &&
+            !($this instanceof SquareTerminalCheckoutWebhookCommand) &&
             !($this instanceof DisconnectFromSquareAccountCommand) &&
             !($this instanceof FetchAccessTokenWithAuthCodeOutlookCommand) &&
+            !($this instanceof FetchGoogleMiddlewareAccessTokenCommand) &&
+            !($this instanceof FetchOutlookMiddlewareAccessTokenCommand) &&
+            !($this instanceof FetchAccessTokenSquareCommand) &&
             !($this instanceof StripePaymentWebhookCommand) &&
-            !($this instanceof UpdateSMSNotificationHistoryCommand)
+            !($this instanceof UpdateSMSNotificationHistoryCommand) &&
+            !($this instanceof GetPublicReviewCommand) &&
+            !($this instanceof SubmitPublicReviewCommand)
         ) {
             $queryParams = $request->getQueryParams();
             $nonce = !empty($queryParams['wpAmeliaNonce'])
@@ -341,6 +362,8 @@ abstract class Command
                     $user->getType() === AbstractUser::USER_ROLE_MANAGER
                 )
             ) {
+                $this->authorizedUser = $user;
+
                 return $user;
             }
 
@@ -349,13 +372,27 @@ abstract class Command
                 throw new AccessDeniedException('You are not allowed');
             }
 
+            $this->authorizedUser = $user;
+
             return $user;
         }
 
-        return $this->getUserApplicationService()->authorization(
+        $this->authorizedUser = $this->getUserApplicationService()->authorization(
             $this->getPage() === 'cabinet' ? $this->getToken() : null,
             $this->getCabinetType()
         );
+
+        return $this->authorizedUser;
+    }
+
+    /**
+     * User resolved by the last authorize() call, null if the command never authorized one
+     *
+     * @return AbstractUser|null
+     */
+    public function getAuthorizedUser(): ?AbstractUser
+    {
+        return $this->authorizedUser;
     }
 
     /**

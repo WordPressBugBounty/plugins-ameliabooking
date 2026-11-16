@@ -9,6 +9,7 @@ use AmeliaBooking\Domain\Repository\User\CustomerRepositoryInterface;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Domain\ValueObjects\String\Status;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Bookable\PackagesCustomersTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Booking\AppointmentsTable;
@@ -32,7 +33,7 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
      * @throws QueryExecutionException
      * @throws \Exception
      */
-    public function getFiltered($criteria, $itemsPerPage = null)
+    public function getFiltered($criteria, $itemsPerPage = null): array
     {
         try {
             $wpUserTable       = WPUsersTable::getTableName();
@@ -53,7 +54,13 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
                 'u.type IN (:type_customer, :type_admin)',
             ];
 
-            $order = '';
+            // u.id breaks ties so paging is deterministic. Without it, customers that
+            // share a sort value (a blank name, the same lastBooking) come back in
+            // whatever order the plan happens to produce, which can move a row between
+            // pages between two requests. Unsorted calls are paged too, so they get the
+            // same guarantee by default.
+            $order = 'ORDER BY u.id ASC';
+
             if (!empty($criteria['sort'])) {
                 $column      = $criteria['sort'][0] === '-' ? substr($criteria['sort'], 1) : $criteria['sort'];
 
@@ -64,7 +71,8 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
                 $orderColumn = $orderColumns[$column] ?? 'lastBooking';
 
                 $orderDirection = $criteria['sort'][0] === '-' ? 'DESC' : 'ASC';
-                $order          = "ORDER BY {$orderColumn} {$orderDirection}";
+
+                $order = "ORDER BY {$orderColumn} {$orderDirection}, u.id ASC";
 
                 $joinWithBookings = $column !== 'customer' || $joinWithBookings;
             }
@@ -75,7 +83,7 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
 
                 foreach ($terms as $term) {
                     $param = ":search{$termIndex}";
-                    $params[$param] = "%{$term}%";
+                    $params[$param] = LikeSearchHelper::contains($term);
 
                     $where[] = "(
                         u.firstName LIKE {$param}
@@ -91,6 +99,8 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
                 }
             }
 
+            $customersInList = '';
+
             if (!empty($criteria['customers'])) {
                 $customersCriteria = [];
 
@@ -99,7 +109,9 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
                     $customersCriteria[]       = ":customerId$key";
                 }
 
-                $where[] = 'u.id IN (' . implode(', ', $customersCriteria) . ')';
+                $customersInList = implode(', ', $customersCriteria);
+
+                $where[] = 'u.id IN (' . $customersInList . ')';
             }
 
             $statsFields = '
@@ -114,41 +126,69 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
 
             $statsJoins = '';
 
-            $having = '';
-
             if ($joinWithBookings) {
                 $params[':bookingPendingStatus'] = BookingStatus::PENDING;
+                $params[':bookingNoShowStatus']  = BookingStatus::NO_SHOW;
 
                 $statsFields = "
-                    COALESCE(GREATEST(MAX(app.bookingStart), MAX(ep.periodStart)),
-                     MAX(app.bookingStart), MAX(ep.periodStart), MAX(pc.purchased)) as lastBooking,
-                    MAX(app.bookingStart) as lastAppointment,
-                    MAX(ep.periodStart) as lastEvent,
-                    MAX(pc.purchased) as lastPackage,
-                    COUNT(DISTINCT cb.id) as totalBookings,
-                    SUM(case when cb.status = :bookingPendingStatus then 1 else 0 end) as countPendingAppointments,
-                    COUNT(DISTINCT CASE WHEN cb.appointmentId IS NOT NULL THEN cb.id ELSE NULL END) as countAppointmentBookings,
-                    COUNT(DISTINCT CASE WHEN cb.appointmentId IS NULL THEN cb.id ELSE NULL END) as countEventBookings,
-                    COUNT(pc.customerId) as countPackagePurchases,
+                    COALESCE(GREATEST(cbs.lastAppointment, cbs.lastEvent),
+                     cbs.lastAppointment, cbs.lastEvent, pcs.lastPackage) as lastBooking,
+                    cbs.lastAppointment as lastAppointment,
+                    cbs.lastEvent as lastEvent,
+                    pcs.lastPackage as lastPackage,
+                    COALESCE(cbs.totalBookings, 0) as totalBookings,
+                    COALESCE(cbs.countPendingAppointments, 0) as countPendingAppointments,
+                    COALESCE(cbs.countAppointmentBookings, 0) as countAppointmentBookings,
+                    COALESCE(cbs.countEventBookings, 0) as countEventBookings,
+                    COALESCE(pcs.countPackagePurchases, 0) as countPackagePurchases,
                 ";
 
+                // Aggregate per customer *before* joining, so each source table is scanned
+                // once instead of once per customer. When the caller already knows which
+                // customers it wants, push that list down so the aggregates only cover them.
+                $statsBookingsWhere = $customersInList ? "WHERE cb.customerId IN ({$customersInList})" : '';
+                $statsPackagesWhere = $customersInList ? "WHERE pc.customerId IN ({$customersInList})" : '';
+
                 $statsJoins = "
-                    LEFT JOIN {$bookingsTable} cb ON u.id = cb.customerId
-                    LEFT JOIN {$appointmentsTable} app ON app.id = cb.appointmentId
-                    LEFT JOIN {$bookingsEventsPeriodsTable} bep ON bep.customerBookingId = cb.id
-                    LEFT JOIN {$eventsPeriodsTable} ep ON ep.id = bep.eventPeriodId
-                    LEFT JOIN {$packagesCustomersTable} pc ON pc.customerId = u.id
+                    LEFT JOIN (
+                        SELECT
+                            cb.customerId as customerId,
+                            MAX(app.bookingStart) as lastAppointment,
+                            MAX(ep.periodStart) as lastEvent,
+                            COUNT(DISTINCT cb.id) as totalBookings,
+                            COUNT(DISTINCT CASE WHEN cb.status = :bookingPendingStatus THEN cb.id ELSE NULL END) as countPendingAppointments,
+                            COUNT(DISTINCT CASE WHEN cb.appointmentId IS NOT NULL THEN cb.id ELSE NULL END) as countAppointmentBookings,
+                            COUNT(DISTINCT CASE WHEN cb.appointmentId IS NULL THEN cb.id ELSE NULL END) as countEventBookings,
+                            COUNT(DISTINCT CASE WHEN cb.status = :bookingNoShowStatus THEN cb.id ELSE NULL END) as countNoShow
+                        FROM {$bookingsTable} cb
+                        LEFT JOIN {$appointmentsTable} app ON app.id = cb.appointmentId
+                        LEFT JOIN {$bookingsEventsPeriodsTable} bep ON bep.customerBookingId = cb.id
+                        LEFT JOIN {$eventsPeriodsTable} ep ON ep.id = bep.eventPeriodId
+                        {$statsBookingsWhere}
+                        GROUP BY cb.customerId
+                    ) cbs ON cbs.customerId = u.id
+                    LEFT JOIN (
+                        SELECT
+                            pc.customerId as customerId,
+                            COUNT(*) as countPackagePurchases,
+                            MAX(pc.purchased) as lastPackage
+                        FROM {$packagesCustomersTable} pc
+                        {$statsPackagesWhere}
+                        GROUP BY pc.customerId
+                    ) pcs ON pcs.customerId = u.id
                 ";
 
                 if (!empty($criteria['noShow'])) {
-                    $having = "HAVING (";
+                    $noShowCriteria = [];
+
                     foreach ($criteria['noShow'] as $index => $noShowId) {
                         $param = ':noShow' . $index;
                         $params[$param] = $noShowId;
-                        $having .= ($index === 0 ? "" : " OR ") . "(COUNT(DISTINCT CASE WHEN cb.status = 'no-show' THEN cb.id ELSE NULL END) " .
-                            ($noShowId === "3" ? '>=' : '=') . " " . $param . ")";
+                        $noShowCriteria[] = '(COALESCE(cbs.countNoShow, 0) ' .
+                            ($noShowId === "3" ? '>=' : '=') . ' ' . $param . ')';
                     }
-                    $having .= ")";
+
+                    $where[] = '(' . implode(' OR ', $noShowCriteria) . ')';
                 }
             }
 
@@ -180,8 +220,6 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
                 LEFT JOIN {$wpUserTable} wpu ON u.externalId = wpu.id
                 {$statsJoins}
                 {$where}
-                GROUP BY u.id
-                {$having}
                 {$order}
                 {$limit}"
             );
@@ -223,10 +261,10 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
     /**
      * @param $criteria
      *
-     * @return mixed
+     * @return int
      * @throws QueryExecutionException
      */
-    public function getCount($criteria)
+    public function getCount($criteria): int
     {
         $wpUserTable = WPUsersTable::getTableName();
 
@@ -245,7 +283,7 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         u.firstName LIKE {$param}
@@ -272,19 +310,34 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
             $where[] = 'u.id IN (' . implode(', ', $customersCriteria) . ')';
         }
 
+        $noShowJoin = '';
+
         if (!empty($criteria['noShow'])) {
             $bookingsTable = CustomerBookingsTable::getTableName();
 
-            $noShowWhere = "exists (SELECT COUNT(*) as c FROM {$bookingsTable} cb WHERE cb.status='no-show' AND cb.customerId=u.id HAVING ";
+            $params[':bookingNoShowStatus'] = BookingStatus::NO_SHOW;
+
+            // Count no-shows per customer once, rather than re-scanning the bookings table
+            // with a correlated subquery for every customer row.
+            $noShowJoin = "
+                LEFT JOIN (
+                    SELECT cb.customerId as customerId, COUNT(*) as countNoShow
+                    FROM {$bookingsTable} cb
+                    WHERE cb.status = :bookingNoShowStatus
+                    GROUP BY cb.customerId
+                ) ns ON ns.customerId = u.id
+            ";
+
+            $noShowCriteria = [];
 
             foreach ($criteria['noShow'] as $index => $noShowId) {
                 $param = ':noShow' . $index;
                 $params[$param] = $noShowId;
-                $noShowWhere .= ($index === 0 ? "" : " OR ") . "c " . ($noShowId === "3" ? '>=' : '=') . $param;
+                $noShowCriteria[] = 'COALESCE(ns.countNoShow, 0) ' .
+                    ($noShowId === "3" ? '>=' : '=') . ' ' . $param;
             }
-            $noShowWhere .= ")";
 
-            $where[] = $noShowWhere;
+            $where[] = '(' . implode(' OR ', $noShowCriteria) . ')';
         }
 
         $where = $where ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -294,6 +347,7 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
                 "SELECT COUNT(*) as count
                 FROM {$this->table} as u 
                 LEFT JOIN {$wpUserTable} wpu ON u.externalId = wpu.id
+                {$noShowJoin}
                 $where
                 "
             );
@@ -305,7 +359,7 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
             throw new QueryExecutionException('Unable to get data from ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
         }
 
-        return $rows;
+        return (int)$rows;
     }
 
     /**

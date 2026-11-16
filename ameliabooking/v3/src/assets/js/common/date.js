@@ -202,7 +202,17 @@ function getFrontedFormattedTime(time, zone = '') {
 }
 
 function getFrontedFormattedDate(date) {
-  let dateString = DateTime.fromFormat(date, 'yyyy-MM-dd').toFormat(jsDateFormat())
+  if (!date) {
+    return ''
+  }
+
+  const parsedDate = DateTime.fromFormat(date, 'yyyy-MM-dd')
+
+  if (!parsedDate.isValid) {
+    return ''
+  }
+
+  let dateString = parsedDate.toFormat(jsDateFormat())
 
   // Fix for Portuguese "j \d\e F, Y" format
   if (settings.wordpress.dateFormat === 'j \\d\\e F, Y') {
@@ -290,6 +300,16 @@ function getEventFrontedFormattedTime(time) {
   return moment(time, 'HH:mm:ss').format(momentTimeFormat())
 }
 
+function normalizeCustomerBirthday(birthday) {
+  if (!birthday) {
+    return ''
+  }
+
+  const raw = birthday.date ? String(birthday.date).split(' ')[0] : birthday
+
+  return typeof raw === 'string' ? raw : ''
+}
+
 function getDatePickerInitRange() {
   const vueCookies = useCookies()['cookies']
 
@@ -375,6 +395,7 @@ export {
   getEventFrontedFormattedDateMonth,
   getEventFrontedFormattedTime,
   getDatePickerInitRange,
+  normalizeCustomerBirthday,
   jsDateFormat,
   momentDateFormat,
   setDatePickerSelectedDaysCount,

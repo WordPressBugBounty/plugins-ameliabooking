@@ -56,4 +56,34 @@ PEM
 
         return $publicKey->verify($stringToVerify, $signature);
     }
+
+    /**
+     * Verifies a token the middleware handed off after OAuth consent. The signature binds the token to
+     * this site's admin-ajax URL and to the handoff ID the site issued, so it cannot be replayed elsewhere.
+     */
+    public static function verifyMiddlewareHandoff(
+        string $call,
+        string $adminAjaxUrl,
+        string $handoff,
+        string $accessToken,
+        string $signature
+    ): bool {
+        return self::verifySignature(
+            self::middlewareHandoffPayload($call, $adminAjaxUrl, $handoff, $accessToken),
+            'middleware',
+            $signature
+        );
+    }
+
+    /**
+     * The exact string the middleware signs (OAuthHandoff::signedPayload there).
+     */
+    public static function middlewareHandoffPayload(
+        string $call,
+        string $adminAjaxUrl,
+        string $handoff,
+        string $accessToken
+    ): string {
+        return implode("\n", ['amelia-oauth-handoff-v2', $call, $adminAjaxUrl, $handoff, $accessToken]);
+    }
 }

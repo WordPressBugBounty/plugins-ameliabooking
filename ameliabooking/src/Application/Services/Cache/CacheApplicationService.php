@@ -6,10 +6,8 @@ use AmeliaBooking\Domain\Entity\Cache\Cache;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Repository\Cache\CacheRepository;
-use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\StarterWooCommerceService;
-use Interop\Container\Exception\ContainerException;
+use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService;
 use InvalidArgumentException;
-use Slim\Exception\ContainerValueNotFoundException;
 
 /**
  * Class CacheApplicationService
@@ -18,6 +16,9 @@ use Slim\Exception\ContainerValueNotFoundException;
  */
 class CacheApplicationService
 {
+    /**
+     * @var Container
+     */
     private $container;
 
     /**
@@ -37,7 +38,6 @@ class CacheApplicationService
      *
      * @return array|null
      *
-     * @throws ContainerValueNotFoundException
      * @throws QueryExecutionException
      */
     public function getCacheByName($name)
@@ -62,14 +62,14 @@ class CacheApplicationService
      * @param string $name
      *
      * @return array|null
-     *
-     * @throws ContainerValueNotFoundException
-     * @throws ContainerException
      */
     public function getWcCacheByName($name)
     {
+        /** @var AbstractWooCommerceService $wooCommerceService */
+        $wooCommerceService = $this->container->get('infrastructure.woocommerce.service');
+
         $cacheData = ($data = explode('_', $name)) && isset($data[0], $data[1]) ?
-            StarterWooCommerceService::getCacheData($data[0]) : null;
+            $wooCommerceService::getCacheData($data[0]) : null;
         return $this->withNonce(apply_filters('amelia_woocommerce_cache_data_filter', $cacheData));
     }
 

@@ -30,7 +30,7 @@ class LiteExtraApplicationService extends AbstractExtraApplicationService
      *
      * @throws ContainerValueNotFoundException
      */
-    public function manageExtrasForServiceUpdate($service)
+    public function manageExtrasForServiceUpdate($service): void
     {
     }
 }

@@ -51,6 +51,15 @@ export default {
     },
 
     setCode(state, payload) {
+      // A validated discount belongs to the code it was validated for, otherwise the
+      // summary keeps pricing a coupon that the booking request no longer sends
+      if (payload !== state.code && (state.discount || state.deduction)) {
+        state.discount = ''
+        state.deduction = ''
+        state.limit = ''
+        state.servicesIds = []
+      }
+
       state.code = payload
     },
 

@@ -8,14 +8,15 @@
 namespace AmeliaBooking\Application\Services\Placeholder;
 
 use AmeliaBooking\Application\Services\Helper\HelperService;
+use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
+use AmeliaBooking\Domain\Entity\User\Customer;
 use AmeliaBooking\Domain\Factory\User\UserFactory;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\WP\Translations\BackendStrings;
-use Interop\Container\Exception\ContainerException;
 
 /**
  * Class AppointmentsPlaceholderService
@@ -25,20 +26,17 @@ use Interop\Container\Exception\ContainerException;
 class AppointmentsPlaceholderService extends AppointmentPlaceholderService
 {
     /**
+     * @param string $type
      *
      * @return array
-     *
-     * @throws ContainerException
      */
-    public function getEntityPlaceholdersDummyData($type)
+    public function getEntityPlaceholdersDummyData($type): array
     {
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
 
         /** @var HelperService $helperService */
         $helperService = $this->container->get('application.helper.service');
-
-        $companySettings = $settingsService->getCategorySettings('company');
 
         $dateFormat = $settingsService->getSetting('wordpress', 'dateFormat');
         $timeFormat = $settingsService->getSetting('wordpress', 'timeFormat');
@@ -104,7 +102,6 @@ class AppointmentsPlaceholderService extends AppointmentPlaceholderService
      *
      * @return array
      *
-     * @throws ContainerException
      * @throws NotFoundException
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
@@ -116,8 +113,9 @@ class AppointmentsPlaceholderService extends AppointmentPlaceholderService
         $customer = null,
         $allBookings = null,
         $invoice = false,
-        $notificationType = null
-    ) {
+        $notificationType = null,
+        $notificationContent = null
+    ): array {
         $providersData = [];
 
         foreach ($data['recurring'] as $item) {
@@ -134,14 +132,24 @@ class AppointmentsPlaceholderService extends AppointmentPlaceholderService
             );
         }
 
+        /** @var Collection $customers */
+        $customers = new Collection();
+
+        if (!empty($data['customer'])) {
+            $customers->addItem(UserFactory::create($data['customer']));
+        } elseif (!empty($data['customers'])) {
+            foreach ($data['customers'] as $customerData) {
+                $customers->addItem(UserFactory::create($customerData));
+            }
+        } elseif ($customer && $customer instanceof AbstractUser) {
+            $customers->addItem($customer);
+        } elseif ($customer && is_array($customer)) {
+            $customers->addItem(UserFactory::create($customer));
+        }
+
         return array_merge(
             $this->getCompanyData($bookingKey !== null ? $data['bookings'][$bookingKey]['info'] : null),
-            $this->getCustomersData(
-                $data,
-                $type,
-                0,
-                $customer ?: UserFactory::create($data['customer'])
-            ),
+            $this->getCustomersPlaceholders($customers, $type, !empty($data['isForCustomer'])),
             $this->getRecurringAppointmentsData($data, $bookingKey, $type, 'cart'),
             [
                 'icsFiles'              => !empty($data['icsFiles']) ? $data['icsFiles'] : [],
@@ -186,6 +194,73 @@ class AppointmentsPlaceholderService extends AppointmentPlaceholderService
         return [
             'body'    => $employeeBody,
             'subject' => $employeeSubject,
+        ];
+    }
+
+    /**
+     * @param Collection $customers
+     * @param string     $type
+     * @param bool       $isForCustomer
+     *
+     * @return array
+     */
+    private function getCustomersPlaceholders($customers, $type, $isForCustomer = true): array
+    {
+        /** @var HelperService $helperService */
+        $helperService = $this->container->get('application.helper.service');
+
+        $customerData = [];
+
+        /** @var Customer $customer */
+        foreach ($customers->getItems() as $customer) {
+            $email = $customer->getEmail() ? $customer->getEmail()->getValue() : '';
+
+            $customerData[] = [
+                'customer_email'         => $email,
+                'customer_first_name'    => $customer->getFirstName() ? $customer->getFirstName()->getValue() : '',
+                'customer_last_name'     => $customer->getLastName() ? $customer->getLastName()->getValue() : '',
+                'customer_full_name'     => trim(
+                    ($customer->getFirstName() ? $customer->getFirstName()->getValue() : '') . ' ' .
+                    ($customer->getLastName() ? $customer->getLastName()->getValue() : '')
+                ),
+                'customer_phone'         => $customer->getPhone() ? $customer->getPhone()->getValue() : '',
+                'customer_phone_country' => $customer->getCountryPhoneIso() ? $customer->getCountryPhoneIso()->getValue() : null,
+                'customer_phone_local'   => !empty($customer->getPhone() ? $customer->getPhone()->getValue() : '')
+                    ? str_replace('+', '', $customer->getPhone() ? $customer->getPhone()->getValue() : '')
+                    : '',
+                'customer_note'          => $customer->getNote() ? $customer->getNote()->getValue() : '',
+                'customer_panel_url'     => $isForCustomer && $email ? $helperService->getCustomerCabinetUrl(
+                    $email,
+                    $type,
+                    null,
+                    null,
+                    ''
+                ) : '',
+            ];
+        }
+
+        $join = function ($column) use ($customerData) {
+            return implode(
+                ', ',
+                array_filter(
+                    array_column($customerData, $column),
+                    function ($value) {
+                        return $value !== null && $value !== '';
+                    }
+                )
+            );
+        };
+
+        return [
+            'customer_email'         => $join('customer_email'),
+            'customer_first_name'    => $join('customer_first_name'),
+            'customer_last_name'     => $join('customer_last_name'),
+            'customer_full_name'     => $join('customer_full_name'),
+            'customer_phone'         => $join('customer_phone'),
+            'customer_phone_country' => $join('customer_phone_country'),
+            'customer_phone_local'   => $join('customer_phone_local'),
+            'customer_note'          => $join('customer_note'),
+            'customer_panel_url'     => $join('customer_panel_url'),
         ];
     }
 }

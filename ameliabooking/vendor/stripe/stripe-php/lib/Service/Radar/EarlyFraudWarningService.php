@@ -14,7 +14,7 @@ class EarlyFraudWarningService extends \AmeliaVendor\Stripe\Service\AbstractServ
     /**
      * Returns a list of early fraud warnings.
      *
-     * @param null|array{charge?: string, created?: array|int, ending_before?: string, expand?: string[], limit?: int, payment_intent?: string, starting_after?: string} $params
+     * @param null|array{charge?: string, created?: array{gt?: int, gte?: int, lt?: int, lte?: int}|int, ending_before?: string, expand?: string[], limit?: int, payment_intent?: string, starting_after?: string} $params
      * @param null|RequestOptionsArray|\AmeliaVendor\Stripe\Util\RequestOptions $opts
      *
      * @return \AmeliaVendor\Stripe\Collection<\AmeliaVendor\Stripe\Radar\EarlyFraudWarning>

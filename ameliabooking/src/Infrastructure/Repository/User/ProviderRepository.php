@@ -11,6 +11,7 @@ use AmeliaBooking\Domain\Repository\User\ProviderRepositoryInterface;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\ValueObjects\String\DayOffType;
 use AmeliaBooking\Domain\ValueObjects\String\Status;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Connection;
 use AmeliaBooking\Infrastructure\Licence\Licence;
@@ -299,7 +300,7 @@ class ProviderRepository extends UserRepository implements ProviderRepositoryInt
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getFiltered($criteria, $itemsPerPage)
+    public function getFiltered($criteria, $itemsPerPage): Collection
     {
         // Apply Lite license restriction
         $criteria = $this->applyLiteLicenseRestriction($criteria);
@@ -325,7 +326,7 @@ class ProviderRepository extends UserRepository implements ProviderRepositoryInt
 
                 foreach ($terms as $term) {
                     $param = ":search{$termIndex}";
-                    $params[$param] = "%{$term}%";
+                    $params[$param] = LikeSearchHelper::contains($term);
 
                     $where1[] = "(
                         u.firstName LIKE {$param}
@@ -804,10 +805,10 @@ class ProviderRepository extends UserRepository implements ProviderRepositoryInt
     /**
      * @param array $criteria
      *
-     * @return mixed
+     * @return int
      * @throws QueryExecutionException
      */
-    public function getCount($criteria)
+    public function getCount($criteria): int
     {
         // Apply Lite license restriction
         $criteria = $this->applyLiteLicenseRestriction($criteria);
@@ -830,7 +831,7 @@ class ProviderRepository extends UserRepository implements ProviderRepositoryInt
 
                 foreach ($terms as $term) {
                     $param = ":search{$termIndex}";
-                    $params[$param] = "%{$term}%";
+                    $params[$param] = LikeSearchHelper::contains($term);
 
                     $where1[] = "(
                         u.firstName LIKE {$param}

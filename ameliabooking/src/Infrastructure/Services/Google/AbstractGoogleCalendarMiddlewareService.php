@@ -18,12 +18,11 @@ abstract class AbstractGoogleCalendarMiddlewareService
     /**
      * Create a URL to obtain user authorization.
      *
-     * @param $providerId
-     * @param $returnUrl
-     * @param $isBackend
+     * @param int|null $providerId
+     * @param string|null $returnUrl
      * @return string|null
      */
-    abstract public function getAuthUrl($providerId, $returnUrl, $isBackend);
+    abstract public function getAuthUrl(?int $providerId, ?string $returnUrl): ?string;
 
     /**
      * Refresh Google Access Token using the refresh token.
@@ -32,7 +31,7 @@ abstract class AbstractGoogleCalendarMiddlewareService
      *
      * @return array|null
      */
-    abstract public function refreshAccessToken($refreshToken);
+    abstract public function refreshAccessToken($refreshToken): ?array;
 
     /**
      * Get list of Google Calendars where user has at least 'writer' access.

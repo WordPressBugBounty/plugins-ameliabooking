@@ -53,7 +53,7 @@ class NotificationsTableInsertRows extends AbstractDatabaseTable
      * @return array
      * @throws InvalidArgumentException
      */
-    public static function buildTable()
+    public static function buildTable(): array
     {
         global $wpdb;
 
@@ -267,6 +267,14 @@ class NotificationsTableInsertRows extends AbstractDatabaseTable
 
         if ($invoiceNotifications) {
             $rows = array_merge($rows, NotificationsStrings::getInvoiceNotification());
+        }
+
+        $reviewRequestNotification = !(int)$wpdb->get_row(
+            "SELECT COUNT(*) AS count FROM {$table} WHERE name = 'customer_appointment_review_request'"
+        )->count;
+
+        if ($reviewRequestNotification) {
+            $rows = array_merge($rows, [NotificationsStrings::getCustomerAppointmentReviewRequestEmailNotification()]);
         }
 
         $result = [];

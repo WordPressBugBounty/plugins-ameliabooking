@@ -189,15 +189,10 @@ class AmeliaCatalogBookingElementorWidget extends ElementorSharedShortcodeWidget
     protected function render(): void
     {
         if (Plugin::$instance->editor->is_edit_mode()) {
-            $alt = esc_attr(BackendStrings::get('catalog_booking_gutenberg_block')['title']);
-            printf(
-                '<picture>' .
-                '<source media="(max-width: 360px)" srcset="%s" />' .
-                '<img class="amelia-elementor-preview" src="%s" alt="%s" style="max-width:100%%;height:auto;display:block;margin:0 auto;" />' .
-                '</picture>',
-                esc_url(AMELIA_URL . 'public/img/shortcode/cbf-mobile-preview.svg'),
-                esc_url(AMELIA_URL . 'public/img/shortcode/cbf-preview.svg'),
-                $alt
+            echo AmeliaElementorPreviewHelper::render(
+                'cbf-preview.svg',
+                'cbf-mobile-preview.svg',
+                BackendStrings::get('catalog_booking_gutenberg_block')['title']
             );
             return;
         }

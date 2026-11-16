@@ -10,7 +10,7 @@
     </span>
   </div>
   <div
-    v-if="props.booked.price > 0 || (props.booked.price <= 0 && props.coupon.code)"
+    v-if="priceDisplay"
     class="am-congrats__info-item am-fs__congrats-info-payment"
     :class="responsiveClass"
   >

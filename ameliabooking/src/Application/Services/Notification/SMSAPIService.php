@@ -9,6 +9,7 @@ namespace AmeliaBooking\Application\Services\Notification;
 
 use AmeliaBooking\Application\Services\Placeholder\PlaceholderService;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
+use AmeliaBooking\Domain\Services\Logger\LoggerInterface;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\ValueObjects\String\NotificationSendTo;
 use AmeliaBooking\Infrastructure\Common\Container;
@@ -17,6 +18,7 @@ use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\Notification\NotificationSMSHistoryRepository;
 use AmeliaVendor\PHPMailer\PHPMailer\Exception;
 use Interop\Container\Exception\ContainerException;
+use AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService;
 
 /**
  * Class SMSAPIService
@@ -27,6 +29,9 @@ class SMSAPIService
 {
     /** @var string */
     public const STATUS_STRING_OK = 'OK';
+
+    /** @var string */
+    public const STATUS_STRING_ERROR = 'ERROR';
 
     /** @var Container */
     private $container;
@@ -44,13 +49,32 @@ class SMSAPIService
     }
 
     /**
-     * @param $route
-     * @param $authorize
-     * @param $data
-     *
-     * @return mixed
+     * @param mixed $response
      */
-    public function sendRequest($route, $authorize, $data = null)
+    public static function isSuccessful($response): bool
+    {
+        return is_object($response)
+            && isset($response->status)
+            && $response->status === self::STATUS_STRING_OK;
+    }
+
+    /**
+     * @param mixed $response
+     */
+    public static function hasMessage($response): bool
+    {
+        return is_object($response)
+            && isset($response->message)
+            && is_object($response->message)
+            && isset($response->message->status);
+    }
+
+    /**
+     * @param string     $route
+     * @param bool       $authorize
+     * @param mixed|null $data
+     */
+    public function sendRequest($route, $authorize, $data = null): object
     {
         $ch = curl_init(AMELIA_SMS_API_URL . $route);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -71,38 +95,31 @@ class SMSAPIService
             curl_setopt($ch, CURLOPT_HTTPHEADER, [$authorization]);
         }
 
-        $response = curl_exec($ch);
+        $response  = curl_exec($ch);
+        $curlErrno = curl_errno($ch);
+        $curlError = $curlErrno ? curl_error($ch) : '';
+        $httpCode  = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-        if (curl_errno($ch)) {
-            $settingsService->setSetting('notifications', 'smsSignedIn', false);
-            $settingsService->setSetting('notifications', 'smsApiToken', '');
-
-            $error = curl_error($ch);
-
-            $errorNo = curl_errno($ch);
-
-            $errorStr = curl_strerror(curl_errno($ch));
-
-            curl_close($ch);
-
-            return ['status' => null, 'error' => [$errorNo, $errorStr, $error]];
-        }
-
-        return json_decode($response);
+        return $this->processSmsApiResponse(
+            $response,
+            $httpCode,
+            $curlErrno,
+            $curlError,
+            (string) $route,
+            (bool) $authorize
+        );
     }
 
     /**
      * @param $data
-     *
-     * @return mixed
      */
-    public function signUp($data)
+    public function signUp($data): object
     {
         $route = 'auth/signup';
 
         $response = $this->sendRequest($route, false, $data);
 
-        if ($response->status === self::STATUS_STRING_OK) {
+        if (self::isSuccessful($response) && isset($response->token)) {
             $this->authorizeUser($response->token);
         }
 
@@ -111,16 +128,14 @@ class SMSAPIService
 
     /**
      * @param $data
-     *
-     * @return mixed
      */
-    public function signIn($data)
+    public function signIn($data): object
     {
         $route = 'auth/signin';
 
         $response = $this->sendRequest($route, false, $data);
 
-        if ($response->status === self::STATUS_STRING_OK) {
+        if (self::isSuccessful($response) && isset($response->token)) {
             $this->authorizeUser($response->token);
         }
 
@@ -147,7 +162,7 @@ class SMSAPIService
         $route = 'auth/password/forgot';
 
         // TODO: Redesign - Remove "redesign" from the URL
-        $data['redirectUrl'] = AMELIA_PAGE_URL . 'wpamelia-notifications&activeTab=sms';
+        $data['redirectUrl'] = PageSlugService::url('wpamelia-notifications', '', ['activeTab' => 'sms']);
 
         return $this->sendRequest($route, false, $data);
     }
@@ -258,7 +273,7 @@ class SMSAPIService
 
         $apiResponse = $this->sendRequest($route, true, $data);
 
-        if ($apiResponse->status === 'OK') {
+        if (self::isSuccessful($apiResponse) && self::hasMessage($apiResponse)) {
             $notificationsSMSHistoryRepo->update(
                 $historyId,
                 [
@@ -320,7 +335,7 @@ class SMSAPIService
         $route = '/payment/checkout';
 
         // TODO: Redesign - Remove "redesign" from the URL
-        $data['redirectUrl'] = AMELIA_PAGE_URL . 'wpamelia-notifications&activeTab=sms';
+        $data['redirectUrl'] = PageSlugService::url('wpamelia-notifications', '', ['activeTab' => 'sms']);
 
         return $this->sendRequest($route, true, $data);
     }
@@ -350,9 +365,95 @@ class SMSAPIService
     }
 
     /**
+     * @param string|false $rawBody
+     */
+    protected function processSmsApiResponse(
+        $rawBody,
+        int $httpCode,
+        int $curlErrno,
+        string $curlError,
+        string $route,
+        bool $authorizedRequest
+    ): object {
+        if ($curlErrno) {
+            $this->logSmsApiTransportError($route, $curlErrno, $curlError);
+
+            return $this->createErrorResponse(
+                [
+                    $curlErrno,
+                    curl_strerror($curlErrno) ?: '',
+                    $curlError,
+                ]
+            );
+        }
+
+        $decoded = is_string($rawBody) ? json_decode($rawBody) : null;
+
+        if ($authorizedRequest && $this->isAuthenticationFailureHttpCode($httpCode)) {
+            $this->clearSmsAuthorization($route, $httpCode);
+        }
+
+        if (is_object($decoded)) {
+            return $decoded;
+        }
+
+        return $this->createErrorResponse();
+    }
+
+    protected function isAuthenticationFailureHttpCode(int $httpCode): bool
+    {
+        return $httpCode === 401 || $httpCode === 403;
+    }
+
+    /**
+     * @param array<int, mixed>|null $error
+     */
+    protected function createErrorResponse(?array $error = null): object
+    {
+        $response = (object) [
+            'status' => self::STATUS_STRING_ERROR,
+        ];
+
+        if ($error !== null) {
+            $response->error = $error;
+        }
+
+        return $response;
+    }
+
+    protected function logSmsApiTransportError(string $route, int $curlErrno, string $curlError): void
+    {
+        $this->container->getLoggerService()->channel(LoggerInterface::CHANNEL_NOTIFICATION)->warning(
+            'SMS API transport error',
+            [
+                'route'     => $route,
+                'curlErrno' => $curlErrno,
+                'curlError' => $curlError,
+            ]
+        );
+    }
+
+    protected function clearSmsAuthorization(string $route, int $httpCode): void
+    {
+        /** @var SettingsService $settingsService */
+        $settingsService = $this->container->get('domain.settings.service');
+
+        $settingsService->setSetting('notifications', 'smsSignedIn', false);
+        $settingsService->setSetting('notifications', 'smsApiToken', '');
+
+        $this->container->getLoggerService()->channel(LoggerInterface::CHANNEL_NOTIFICATION)->warning(
+            'SMS API authentication cleared after explicit auth failure',
+            [
+                'route'    => $route,
+                'httpCode' => $httpCode,
+            ]
+        );
+    }
+
+    /**
      * @param $token
      */
-    private function authorizeUser($token)
+    private function authorizeUser($token): void
     {
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');

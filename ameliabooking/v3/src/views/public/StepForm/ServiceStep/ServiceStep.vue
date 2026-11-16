@@ -108,6 +108,7 @@ import {
   reactive,
   onMounted,
   onUnmounted,
+  h,
 } from 'vue'
 
 // * Import from Vuex
@@ -265,8 +266,7 @@ let searchFilter = computed({
 })
 
 let iconSearch = {
-  components: { IconComponent },
-  template: `<IconComponent icon="search"/>`,
+  render: () => h(IconComponent, { icon: 'search' }),
 }
 function searchingStrings(name) {
   let arr = []

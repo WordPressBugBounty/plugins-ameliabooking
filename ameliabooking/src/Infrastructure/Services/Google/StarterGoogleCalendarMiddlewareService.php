@@ -21,12 +21,11 @@ class StarterGoogleCalendarMiddlewareService extends AbstractGoogleCalendarMiddl
     /**
      * Create a URL to obtain user authorization.
      *
-     * @param $providerId
-     * @param $returnUrl
-     * @param $isBackend
+     * @param int|null $providerId
+     * @param string|null $returnUrl
      * @return string
      */
-    public function getAuthUrl($providerId, $returnUrl, $isBackend)
+    public function getAuthUrl(?int $providerId, ?string $returnUrl): ?string
     {
         return '';
     }
@@ -38,7 +37,7 @@ class StarterGoogleCalendarMiddlewareService extends AbstractGoogleCalendarMiddl
      *
      * @return array|null
      */
-    public function refreshAccessToken($refreshToken)
+    public function refreshAccessToken($refreshToken): ?array
     {
         return null;
     }

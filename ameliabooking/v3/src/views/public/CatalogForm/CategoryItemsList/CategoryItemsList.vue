@@ -731,6 +731,7 @@ import {
   onMounted,
   onBeforeUnmount,
   provide,
+  h,
 } from 'vue'
 
 import { useStore } from 'vuex'
@@ -917,15 +918,13 @@ function getContinueButtonLabel(item) {
 let searchFilter = ref('')
 
 let iconSearch = {
-  components: { IconComponent },
-  template: `<IconComponent icon="search"/>`,
+  render: () => h(IconComponent, { icon: 'search' }),
 }
 
 let filterMobileMenu = ref(true)
 
 let iconSearchMenu = {
-  components: { IconComponent },
-  template: `<IconComponent icon="filter"/>`,
+  render: () => h(IconComponent, { icon: 'filter' }),
 }
 
 let filterWidth = computed(() => {

@@ -1,6 +1,5 @@
 import { reactive } from 'vue'
 import moment from 'moment'
-import { useAmount } from './pricing'
 
 const globalLabels = reactive(window.wpAmeliaLabels)
 
@@ -18,6 +17,7 @@ function useFrontAttendee(attendee, defaultAttendee = {}) {
     price: attendee.price,
     coupon: attendee.coupon,
     payments: attendee.payments,
+    paymentSummary: attendee.paymentSummary,
     qrCodes: attendee.qrCodes,
   })
 }
@@ -154,36 +154,4 @@ function useAttendeeStatuses() {
   ]
 }
 
-function useAttendeeAmount(store) {
-  let price = 0
-
-  if (store.getters['attendee/getTickets'].length) {
-    store.getters['attendee/getTickets'].forEach((t) => {
-      if (t.persons) {
-        price += store.getters['attendee/getAggregatedPrice'] ? t.price * t.persons : t.price
-      }
-    })
-  } else {
-    price = store.getters['attendee/getAggregatedPrice']
-      ? store.getters['attendee/getPrice'] * store.getters['attendee/getPersons']
-      : store.getters['attendee/getPrice']
-  }
-
-  return useAmount(
-    null,
-    store.getters['attendee/getCoupon'],
-    store.getters['attendee/getTax'] && store.getters['attendee/getTax'].length
-      ? store.getters['attendee/getTax'][0]
-      : null,
-    price,
-    false,
-  )
-}
-
-export {
-  useInitAttendee,
-  useFrontAttendee,
-  useBackAttendee,
-  useAttendeeStatuses,
-  useAttendeeAmount,
-}
+export { useInitAttendee, useFrontAttendee, useBackAttendee, useAttendeeStatuses }

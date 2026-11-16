@@ -4,9 +4,10 @@
       ref="amRadioGroup"
       v-model="model"
       class="am-radio-group"
-      v-bind="$props"
+      v-bind="forwardedProps"
       :text-color="textColor"
       :fill="fill"
+      :props="propsData"
       @change="(eventLabel) => $emit('change', eventLabel)"
     >
       <slot />
@@ -48,12 +49,37 @@ const props = defineProps({
   id: {
     type: String,
   },
+  name: {
+    // * native name attribute
+    type: String,
+  },
+  options: {
+    // * radio options data; value/label/disabled keys can be customized via propsData
+    type: Array,
+  },
+  propsData: {
+    // * configuration for options keys (maps to Element Plus `props`)
+    type: Object,
+  },
+  type: {
+    // * radio type ('radio' | 'button')
+    type: String,
+    default: 'radio',
+  },
 })
 
 /**
  * Component Emits
  **/
 const emits = defineEmits(['change', 'update:modelValue'])
+
+/**
+ * Forward EP props without Amelia-only propsData alias
+ */
+const forwardedProps = computed(() => {
+  const { propsData: _propsData, ...rest } = props
+  return rest
+})
 
 /**
  * Component model

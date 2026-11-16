@@ -177,15 +177,10 @@ class AmeliaEventsCalendarBookingElementorWidget extends ElementorSharedShortcod
     protected function render(): void
     {
         if (Plugin::$instance->editor->is_edit_mode()) {
-            $alt = esc_attr(BackendStrings::get('events_calendar_booking_gutenberg_block')['title']);
-            printf(
-                '<picture>' .
-                '<source media="(max-width: 360px)" srcset="%s" />' .
-                '<img class="amelia-elementor-preview" src="%s" alt="%s" style="max-width:100%%;height:auto;display:block;margin:0 auto;" />' .
-                '</picture>',
-                esc_url(AMELIA_URL . 'public/img/shortcode/ecf-mobile-preview.svg'),
-                esc_url(AMELIA_URL . 'public/img/shortcode/ecf-preview.svg'),
-                $alt
+            echo AmeliaElementorPreviewHelper::render(
+                'ecf-preview.svg',
+                'ecf-mobile-preview.svg',
+                BackendStrings::get('events_calendar_booking_gutenberg_block')['title']
             );
             return;
         }

@@ -11,6 +11,8 @@
 
 namespace AmeliaBooking\Infrastructure\WP\Compatibility;
 
+use AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService;
+
 /**
  * Class LiteSpeedCacheCompatibility
  *
@@ -48,6 +50,11 @@ class LiteSpeedCacheCompatibility
             '/ameliabooking/',
             '/wpamelia-',
         );
+
+        // White Label renames the admin page slugs, so the branded prefix has to be excluded too.
+        if (PageSlugService::isBranded()) {
+            $amelia_patterns[] = '/' . PageSlugService::getPrefix() . '-';
+        }
 
         return array_merge($excluded_js, $amelia_patterns);
     }

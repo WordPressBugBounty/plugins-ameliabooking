@@ -19,6 +19,15 @@ function getDefaultAttendee() {
     coupon: null,
     payment: { gateway: 'onSite' },
     payments: [],
+    paymentSummary: {
+      subtotal: 0,
+      bookable: 0,
+      discount: 0,
+      tax: 0,
+      wcTax: 0,
+      wcDiscount: 0,
+      paid: 0,
+    },
     active: false,
   }
 }
@@ -91,6 +100,10 @@ export default {
 
     getPayments(state) {
       return state.payments
+    },
+
+    getPaymentSummary(state) {
+      return state.paymentSummary
     },
 
     getActive(state) {

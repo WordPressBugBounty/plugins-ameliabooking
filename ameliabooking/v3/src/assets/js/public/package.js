@@ -1,5 +1,4 @@
 import { useCartItem } from './cart'
-import { usePercentageAmount } from '../common/pricing'
 
 function useBuildPackage(index, entity) {
   let items = [
@@ -169,12 +168,8 @@ function useFilteredLocations(store) {
 
 function usePackageAmount(pack) {
   return pack.discount && !pack.calculatedPrice
-    ? pack.price - usePercentageAmount(pack.price, pack.discount)
+    ? pack.price - (pack.price * pack.discount) / 100
     : pack.price
-}
-
-function usePackageDiscountAmount(pack, coupon) {
-  return usePercentageAmount(usePackageAmount(pack), coupon.discount) + coupon.deduction
 }
 
 function useCalculateDiscount(pack) {
@@ -191,5 +186,4 @@ export {
   useFilteredLocations,
   usePackageAmount,
   useCalculateDiscount,
-  usePackageDiscountAmount,
 }

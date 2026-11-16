@@ -6,7 +6,7 @@ Donate link: https://wpamelia.com/
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.4.14
+Stable tag: 2.4.15
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -292,6 +292,21 @@ Installing Amelia Lite WordPress Booking Plugin is as easy as 1-2-3!
 
 
 == Changelog ==
+v2.4.15
+This update includes several improvements and multiple bug fixes:
+*Improvement: Improved customer loading performance on the Calendar, Bookings, and Customers pages.
+*Improvement: Added St. Kitts and Nevis to the phone country code list.
+*BugFix: Fixed an issue where temporary connection errors could disable SMS notifications site-wide.
+*BugFix: Fixed an issue where a customer could approve an appointment that was canceled by the admin.
+*BugFix: Fixed an issue where reassigning an appointment to another employee allowed overlapping appointments.
+*BugFix: Fixed an issue where the Divi 4 Visual Builder failed to load Amelia labels and shortcodes.
+*BugFix: Fixed an issue where a WordPress user with an Amelia role but no employee record caused an error on the admin dashboard.
+*BugFix: Fixed an issue where booking an event from the Event Calendar booking form returned an error.
+*BugFix: Fixed an issue where the date picker showed no available days on PHP 8.5.
+*BugFix: Fixed an issue where Event Booked notifications were not sent for bookings with on-site payment.
+*BugFix: Resolved security vulnerabilities and implemented additional security improvements.
+*Additional minor bug fixes and overall stability improvements.
+
 v2.4.14
 This update includes important security fixes. We strongly recommend updating to this version immediately:
 *BugFix: Security vulnerability patches and improvements.

@@ -1,5 +1,4 @@
 import moment from 'moment'
-import { useAppointmentsAmountInfo } from '../common/appointments'
 import { useCart } from './cart'
 import httpClient from '../../../plugins/axios.js'
 import { settings, locale } from '../../../plugins/settings.js'
@@ -7,10 +6,8 @@ import { useUtcValue, useLocalValue, useUtcValueOffset, useStringFromDate } from
 import { reactive, ref, computed } from 'vue'
 import { useCartItem } from './cart'
 import { useServices } from '../common/appointments'
-import { usePackageAmount } from './package'
 import useAction from './actions'
 import { useUrlQueryParams } from '../common/helper'
-import { useAmount, useEntityTax } from '../common/pricing'
 
 const globalLabels = reactive(window.wpAmeliaLabels)
 let errorMessage = ref()
@@ -237,6 +234,10 @@ function useBookingData(
             bookableType !== 'event'
               ? store.getters['booking/getCustomerPhone']
               : store.getters['customerInfo/getCustomerPhone'],
+          birthday:
+            bookableType !== 'event'
+              ? store.getters['booking/getCustomerBirthday'] || null
+              : store.getters['customerInfo/getCustomerBirthday'] || null,
           subscribeToMailchimp:
             bookableType !== 'event'
               ? store.getters['booking/getCustomerSubscribe']
@@ -355,6 +356,9 @@ function useBookingData(
     bookingData.componentProps.state.appointments.forEach((a) => {
       Object.keys(a.services).forEach((s) => {
         a.services[s].slots = []
+        a.services[s].occupied = {}
+        a.services[s].busyness = {}
+        a.services[s].appCount = {}
       })
     })
   }
@@ -499,6 +503,80 @@ function createBooking(store, requestData, successCallback, errorCallback) {
     .post('/bookings', requestData.data, requestData.options)
     .then(successCallback)
     .catch(errorCallback)
+}
+
+// Latest amount request per form store, so a superseded response never commits stale amounts
+const paymentAmountRequests = new WeakMap()
+
+function usePaymentAmountData(store, errorCallback = () => {}) {
+  const request = {}
+
+  paymentAmountRequests.set(store, request)
+
+  request.promise = fetchPaymentAmountData(store, errorCallback, request)
+
+  return request.promise
+}
+
+function getPaymentAmountModule(store) {
+  let bookableType = store.getters['bookableType/getType']
+    ? store.getters['bookableType/getType']
+    : store.getters['booking/getBookableType']
+
+  return bookableType === 'event' ? 'payment' : 'booking'
+}
+
+// Whether the latest amount refresh left nothing to pay now, waiting for one still in flight.
+// False when no refresh has succeeded, so an unknown amount is never taken as zero.
+async function useNothingToPay(store) {
+  const request = paymentAmountRequests.get(store)
+
+  if (!request || !(await request.promise)) {
+    return false
+  }
+
+  const amount =
+    getPaymentAmountModule(store) === 'payment'
+      ? store.getters['payment/getAllData'].amount
+      : store.getters['booking/getPaymentAmount']
+
+  return amount !== null && amount !== undefined && Number(amount) <= 0
+}
+
+async function fetchPaymentAmountData(store, errorCallback, request) {
+  // A superseded request resolves with the outcome of the latest one instead of its own
+  const latestRequest = () => paymentAmountRequests.get(store)
+
+  let module = getPaymentAmountModule(store)
+
+  const data = useBookingData(store, null, true, {}, null).data
+
+  data.payment.gateway = null
+
+  try {
+    const response = await httpClient.post('/payments/amount', data)
+
+    if (latestRequest() !== request) {
+      return latestRequest().promise
+    }
+
+    store.commit(`${module}/setPaymentAmount`, response.data.data.amount)
+    store.commit(`${module}/setPaymentAmountData`, response.data.data.items)
+
+    return true
+  } catch (e) {
+    if (latestRequest() !== request) {
+      return latestRequest().promise
+    }
+
+    const response = e?.response?.data ?? { message: e?.message }
+
+    useCreateBookingError(store, response, () => {
+      errorCallback(getErrorMessage())
+    })
+
+    return false
+  }
 }
 
 function useCreateBooking(store, requestData, successCallback, errorCallback) {
@@ -822,18 +900,10 @@ function useAppointmentCalendarData(store, response) {
 
   runAction(store, response)
 
-  let amountInfo = useAppointmentsAmountInfo(store)
-
   let totalAmount = 0
 
-  amountInfo.forEach((item) => {
-    totalAmount +=
-      item.prepaid.totalAmount +
-      item.postpaid.totalAmount -
-      item.prepaid.discountAmount -
-      item.postpaid.discountAmount +
-      item.prepaid.taxAmount +
-      item.postpaid.taxAmount
+  store.getters['booking/getPaymentAmountData']?.forEach((item) => {
+    totalAmount += item.subtotal + item.tax - item.discount
   })
 
   return {
@@ -864,19 +934,11 @@ function usePackageCalendarData(store, response) {
 
   runAction(store, response)
 
-  let pack = store.getters['entities/getPackage'](store.getters['booking/getPackageId'])
+  let totalAmount = 0
 
-  let tax = useEntityTax(store, store.getters['booking/getPackageId'], 'package')
-
-  let amountData = useAmount(
-    pack,
-    store.getters['booking/getCoupon'],
-    tax && settings.payments.taxes.enabled
-      ? Object.assign({}, tax, { excluded: settings.payments.taxes.excluded })
-      : null,
-    usePackageAmount(pack),
-    false,
-  )
+  store.getters['booking/getPaymentAmountData']?.forEach((item) => {
+    totalAmount += item.subtotal + item.tax - item.discount
+  })
 
   return {
     type: 'package',
@@ -885,10 +947,7 @@ function usePackageCalendarData(store, response) {
     payments: [response.payment],
     paymentAmount: response.payment.amount,
     payment: response.payment,
-    price:
-      amountData.deposit && response.payment.gateway !== 'onSite'
-        ? amountData.deposit
-        : amountData.price - amountData.discount + amountData.tax,
+    price: totalAmount,
     customerCabinetUrl: response.customerCabinetUrl,
   }
 }
@@ -1035,17 +1094,11 @@ function useEventCalendarData(store, response) {
     price = event.aggregatedPrice ? event.price * response.booking.persons : event.price
   }
 
-  let tax = useEntityTax(store, store.getters['eventBooking/getSelectedEventId'], 'event')
+  let totalAmount = 0
 
-  let amountData = useAmount(
-    event,
-    store.getters['coupon/getCoupon'],
-    settings.payments.taxes.enabled
-      ? Object.assign({}, tax, { excluded: settings.payments.taxes.excluded })
-      : null,
-    price,
-    false,
-  )
+  store.getters['payment/getPaymentAmountData']?.forEach((item) => {
+    totalAmount += item.subtotal + item.tax - item.discount
+  })
 
   return {
     type: response.type,
@@ -1060,10 +1113,7 @@ function useEventCalendarData(store, response) {
     persons: response.booking.persons,
     payments: [response.payment],
     paymentAmount: response.payment.amount,
-    price:
-      amountData.deposit && response.payment.gateway !== 'onSite'
-        ? amountData.deposit
-        : amountData.price - amountData.discount + amountData.tax,
+    price: totalAmount,
     redirectAfterBookingUrl: afterBookingUrl.value,
     customerCabinetUrl: customerPanelUrl.value,
   }
@@ -1158,6 +1208,8 @@ function getErrorMessage() {
 export {
   usePaymentError,
   useBookingData,
+  usePaymentAmountData,
+  useNothingToPay,
   useCreateBooking,
   useCreateBookingSuccess,
   useCreateBookingError,

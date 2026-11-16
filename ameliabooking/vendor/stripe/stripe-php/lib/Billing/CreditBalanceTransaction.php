@@ -14,7 +14,7 @@ namespace AmeliaVendor\Stripe\Billing;
  * @property CreditGrant|string $credit_grant The credit grant associated with this credit balance transaction.
  * @property null|(object{amount: (object{monetary: null|(object{currency: string, value: int}&\AmeliaVendor\Stripe\StripeObject), type: string}&\AmeliaVendor\Stripe\StripeObject), credits_applied: null|(object{invoice: string|\AmeliaVendor\Stripe\Invoice, invoice_line_item: string}&\AmeliaVendor\Stripe\StripeObject), type: string}&\AmeliaVendor\Stripe\StripeObject) $debit Debit details for this credit balance transaction. Only present if type is <code>debit</code>.
  * @property int $effective_at The effective time of this credit balance transaction.
- * @property bool $livemode Has the value <code>true</code> if the object exists in live mode or the value <code>false</code> if the object exists in test mode.
+ * @property bool $livemode If the object exists in live mode, the value is <code>true</code>. If the object exists in test mode, the value is <code>false</code>.
  * @property null|string|\AmeliaVendor\Stripe\TestHelpers\TestClock $test_clock ID of the test clock this credit balance transaction belongs to.
  * @property null|string $type The type of credit balance transaction (credit or debit).
  */
@@ -28,7 +28,7 @@ class CreditBalanceTransaction extends \AmeliaVendor\Stripe\ApiResource
     /**
      * Retrieve a list of credit balance transactions.
      *
-     * @param null|array{credit_grant?: string, customer: string, ending_before?: string, expand?: string[], limit?: int, starting_after?: string} $params
+     * @param null|array{credit_grant?: string, customer?: string, customer_account?: string, ending_before?: string, expand?: string[], limit?: int, starting_after?: string} $params
      * @param null|array|string $opts
      *
      * @return \AmeliaVendor\Stripe\Collection<CreditBalanceTransaction> of ApiResources

@@ -16,4 +16,11 @@ use AmeliaBooking\Domain\Repository\BaseRepositoryInterface;
  */
 interface CustomerBookingExtraRepositoryInterface extends BaseRepositoryInterface
 {
+    /**
+     * @param int    $entityId
+     * @param string $entityColumnName
+     *
+     * @return bool
+     */
+    public function deleteByEntityId($entityId, $entityColumnName): bool;
 }

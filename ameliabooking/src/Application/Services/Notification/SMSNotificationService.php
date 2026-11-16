@@ -38,12 +38,13 @@ class SMSNotificationService extends AbstractNotificationService
 
     /** @noinspection MoreThanThreeArgumentsInspection */
     /**
-     * @param array $appointmentArray
+     * @param array        $appointmentArray
      * @param Notification $notification
-     * @param bool $logNotification
-     * @param int|null $bookingKey
-     * @param null $allBookings
-     * @param array $invoice
+     * @param bool         $logNotification
+     * @param int|null     $bookingKey
+     * @param null         $allBookings
+     * @param array        $invoice
+     * @param array        $icsFiles
      * @throws InvalidArgumentException
      * @throws NotFoundException
      * @throws QueryExecutionException
@@ -55,24 +56,15 @@ class SMSNotificationService extends AbstractNotificationService
         $logNotification,
         $bookingKey = null,
         $allBookings = null,
-        $invoice = []
-    ) {
+        $invoice = [],
+        $icsFiles = []
+    ): void {
         /** @var \AmeliaBooking\Application\Services\Settings\SettingsService $settingsAS */
         $settingsAS = $this->container->get('application.settings.service');
         /** @var PlaceholderService $placeholderService */
         $placeholderService = $this->container->get("application.placeholder.{$appointmentArray['type']}.service");
         /** @var HelperService $helperService */
         $helperService = $this->container->get('application.helper.service');
-
-        $data = $placeholderService->getPlaceholdersData(
-            $appointmentArray,
-            $bookingKey,
-            'sms',
-            null,
-            $allBookings,
-            false,
-            $notification->getName()->getValue()
-        );
 
         $isCustomerPackage = isset($appointmentArray['isForCustomer']) && $appointmentArray['isForCustomer'];
 
@@ -97,6 +89,17 @@ class SMSNotificationService extends AbstractNotificationService
             $notification->getTranslations() ? $notification->getTranslations()->getValue() : null,
             'content'
         ) ?: $notification->getContent()->getValue();
+
+        $data = $placeholderService->getPlaceholdersData(
+            $appointmentArray,
+            $bookingKey,
+            'sms',
+            null,
+            $allBookings,
+            false,
+            $notification->getName()->getValue(),
+            $notificationContent
+        );
 
         $text = $placeholderService->applyPlaceholders($notificationContent, $data);
 
@@ -186,8 +189,7 @@ class SMSNotificationService extends AbstractNotificationService
             try {
                 $userResponse = $smsApiService->getUserInfo();
                 if (
-                    !empty($userResponse) &&
-                    $userResponse->status === 'OK' &&
+                    SMSAPIService::isSuccessful($userResponse) &&
                     !empty($userResponse->user) &&
                     $userResponse->user->balance <= $smsLowEmail['minimum']
                 ) {
@@ -233,7 +235,7 @@ class SMSNotificationService extends AbstractNotificationService
                         AMELIA_ACTION_URL . '/notifications/sms/history/' . $data['historyId']
                     );
 
-                    if ($apiResponse->status === 'OK') {
+                    if (SMSAPIService::isSuccessful($apiResponse)) {
                         $this->updateSmsHistory($data['historyId'], $apiResponse);
 
                         $notificationLogRepository->updateFieldById(
@@ -333,7 +335,7 @@ class SMSNotificationService extends AbstractNotificationService
                             );
                         }
 
-                        if ($apiResponse && $apiResponse->status === 'OK') {
+                        if (SMSAPIService::isSuccessful($apiResponse)) {
                             $this->updateSmsHistory($historyId, $apiResponse);
 
                             $logNotificationId = $notificationLogRepo->add(
@@ -454,10 +456,14 @@ class SMSNotificationService extends AbstractNotificationService
      * @param mixed $apiResponse
      * @throws QueryExecutionException
      */
-    public function updateSmsHistory($historyId, $apiResponse)
+    public function updateSmsHistory($historyId, $apiResponse): void
     {
         /** @var NotificationSMSHistoryRepository $notificationsSMSHistoryRepo */
         $notificationsSMSHistoryRepo = $this->container->get('domain.notificationSMSHistory.repository');
+
+        if (!SMSAPIService::hasMessage($apiResponse)) {
+            return;
+        }
 
         if (in_array($apiResponse->message->status, ['failed', 'undelivered'], true)) {
             $this->container->getLoggerService()->channel(LoggerInterface::CHANNEL_NOTIFICATION)->warning(
@@ -521,7 +527,7 @@ class SMSNotificationService extends AbstractNotificationService
             AMELIA_ACTION_URL . '/notifications/sms/history/' . $data['historyId']
         );
 
-        if ($apiResponse->status === 'OK') {
+        if (SMSAPIService::isSuccessful($apiResponse)) {
             $this->updateSmsHistory($data['historyId'], $apiResponse);
 
             if ($data['logNotificationId']) {

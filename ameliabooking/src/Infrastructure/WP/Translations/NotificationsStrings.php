@@ -2057,6 +2057,56 @@ Thank you,
 
 
     /**
+     * default customer appointment review request notification
+     *
+     * @return array
+     */
+    public static function getCustomerAppointmentReviewRequestEmailNotification(): array
+    {
+        return [
+            'name'       => 'customer_appointment_review_request',
+            'entity'     => 'appointment',
+            'type'       => 'email',
+            'time'       => 'NULL',
+            'timeBefore' => 'NULL',
+            'timeAfter'  => 86400,
+            'sendTo'     => 'customer',
+            'subject'    => self::notificationTxt('How was your appointment?'),
+            'content'    => self::getCustomerAppointmentReviewRequestEmailContent(),
+        ];
+    }
+
+    /**
+     * Rich HTML body for the review request email.
+     *
+     * @return string
+     */
+    public static function getCustomerAppointmentReviewRequestEmailContent(): string
+    {
+        return self::notificationTxt(
+            'Hi <strong>%customer_first_name%</strong>,<br><br>' .
+            'Thank you for your appointment with <strong>%employee_full_name%</strong> on ' .
+            '<strong>%appointment_date%</strong>. We hope you had a great experience!' .
+            '<table cellpadding="0" cellspacing="0" border="0" style="margin: 24px 0;">' .
+            '<tr>' .
+            '<td style="padding-right: 16px; vertical-align: top;">%employee_avatar%</td>' .
+            '<td style="vertical-align: top; font-family: Arial, sans-serif; font-size: 14px; color: #334155;">' .
+            '<strong>%employee_full_name%</strong><br>%service_name% · %appointment_duration%' .
+            '</td>' .
+            '</tr>' .
+            '</table>' .
+            '<div style="margin: 24px 0 8px; font-family: Arial, sans-serif; font-size: 14px; ' .
+            'font-weight: bold; color: #334155;">How would you rate your experience?</div>' .
+            '<div style="margin: 0 0 24px; font-family: Arial, sans-serif; font-size: 24px; letter-spacing: 4px;">' .
+            '<a href="%rating_link%" style="color: #FFC107; text-decoration: none;">★ ★ ★ ★ ★</a></div>' .
+            '<a href="%rating_link%" style="display: inline-block; padding: 12px 24px; background-color: #1a84ee; ' .
+            'color: #ffffff; text-decoration: none; border-radius: 4px; font-family: Arial, sans-serif; ' .
+            'font-size: 14px; font-weight: bold;">Leave a review →</a>' .
+            '<br><br>Thank you,<br><strong>%company_name%</strong>'
+        );
+    }
+
+    /**
      * default invoice notifications
      *
      * @return array

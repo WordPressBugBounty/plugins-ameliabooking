@@ -50,6 +50,7 @@ use AmeliaBooking\Domain\Factory\Booking\Appointment\AppointmentFactory;
 use AmeliaBooking\Domain\ValueObjects\DateTime\DateTimeValue;
 use AmeliaBooking\Domain\ValueObjects\Number\Float\Price;
 use AmeliaBooking\Infrastructure\Repository\Payment\PaymentRepository;
+use AmeliaBooking\Infrastructure\Repository\Review\ReviewRepository;
 use AmeliaBooking\Infrastructure\Repository\User\CustomerRepository;
 use AmeliaBooking\Infrastructure\Repository\User\ProviderRepository;
 use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
@@ -378,6 +379,8 @@ class AppointmentApplicationService
 
                 $newBooking->setChangedStatus(new BooleanValueObject(true));
 
+                $newBooking->setNew(new BooleanValueObject(true));
+
                 $newBooking->setAppointmentId($oldAppointment->getId());
 
                 $newBooking->setPrice(
@@ -444,6 +447,8 @@ class AppointmentApplicationService
             /** @var CustomerBooking $booking */
             foreach ($appointment->getBookings()->getItems() as $booking) {
                 $booking->setChangedStatus(new BooleanValueObject(true));
+
+                $booking->setNew(new BooleanValueObject(true));
             }
         }
 
@@ -657,7 +662,7 @@ class AppointmentApplicationService
      * @throws QueryExecutionException
      * @throws ContainerException
      */
-    public function update($oldAppointment, $newAppointment, $removedBookings, $service, $paymentData)
+    public function update($oldAppointment, $newAppointment, $removedBookings, $service, $paymentData): bool
     {
         /** @var AppointmentRepository $appointmentRepo */
         $appointmentRepo = $this->container->get('domain.booking.appointment.repository');
@@ -667,6 +672,8 @@ class AppointmentApplicationService
         $customerBookingExtraRepository = $this->container->get('domain.booking.customerBookingExtra.repository');
         /** @var PaymentRepository $paymentRepository */
         $paymentRepository = $this->container->get('domain.payment.repository');
+        /** @var ReviewRepository $reviewRepository */
+        $reviewRepository = $this->container->get('domain.review.repository');
         /** @var ReservationServiceInterface $reservationService */
         $reservationService = $this->container->get('application.reservation.service')->get(Entities::APPOINTMENT);
         /** @var PaymentApplicationService $paymentAS */
@@ -831,6 +838,12 @@ class AppointmentApplicationService
                 $removedBooking->getId()->getValue(),
                 'customerBookingId'
             );
+
+            // Removing a customer from an appointment deletes the booking without Appointment::delete().
+            // The reviews table does not cascade, so the review (or unused token) has to go here too.
+            if (!$reviewRepository->deleteByCustomerBookingId($removedBooking->getId()->getValue())) {
+                return false;
+            }
 
             $bookingRepository->delete($removedBooking->getId()->getValue());
         }

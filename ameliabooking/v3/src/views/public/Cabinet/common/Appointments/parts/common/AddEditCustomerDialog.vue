@@ -103,7 +103,7 @@ import { useStore } from 'vuex'
 import moment from 'moment'
 
 // * Import from Vue
-import { ref, inject, computed, markRaw, reactive, watchEffect } from 'vue'
+import { ref, inject, computed, markRaw, reactive, watchEffect, h } from 'vue'
 
 // * Import from Libraries
 import httpClient from '../../../../../../../plugins/axios'
@@ -279,8 +279,7 @@ let customerFormConstruction = ref({
       placeholder: amLabels.value.enter_first_name,
       class: computed(() => `am-cap-aec__form-item ${props.responsiveClass}`),
       prefixIcon: markRaw({
-        components: { IconComponent },
-        template: `<IconComponent icon="user"/>`,
+        render: () => h(IconComponent, { icon: 'user' }),
       }),
     },
   },
@@ -292,8 +291,7 @@ let customerFormConstruction = ref({
       placeholder: amLabels.value.enter_last_name,
       class: computed(() => `am-cap-aec__form-item ${props.responsiveClass}`),
       prefixIcon: markRaw({
-        components: { IconComponent },
-        template: `<IconComponent icon="user"/>`,
+        render: () => h(IconComponent, { icon: 'user' }),
       }),
     },
   },
@@ -305,8 +303,7 @@ let customerFormConstruction = ref({
       placeholder: amLabels.value.enter_email,
       class: computed(() => `am-cap-aec__form-item ${props.responsiveClass}`),
       prefixIcon: markRaw({
-        components: { IconComponent },
-        template: `<IconComponent icon="email"/>`,
+        render: () => h(IconComponent, { icon: 'email' }),
       }),
     },
   },
@@ -374,9 +371,7 @@ let customerFormConstruction = ref({
       teleported: false,
       class: computed(() => `am-cap-aec__form-item ${props.responsiveClass}`),
       prefixIcon: markRaw({
-        components: { IconComponent },
-        template: `
-          <IconComponent icon="pennant"/>`,
+        render: () => h(IconComponent, { icon: 'pennant' }),
       }),
       options: languagesOptions.value,
     },
@@ -389,9 +384,7 @@ let customerFormConstruction = ref({
       teleported: false,
       class: computed(() => `am-cap-aec__form-item ${props.responsiveClass}`),
       prefixIcon: markRaw({
-        components: { IconComponent },
-        template: `
-          <IconComponent icon="gender"/>`,
+        render: () => h(IconComponent, { icon: 'gender' }),
       }),
       options: [
         {
@@ -414,6 +407,7 @@ let customerFormConstruction = ref({
       clearable: true,
       readonly: false,
       class: computed(() => `am-cap-aec__form-item ${props.responsiveClass}`),
+      calendarMaximumDate: moment().format('YYYY-MM-DD HH:mm'),
     },
   },
   note: {

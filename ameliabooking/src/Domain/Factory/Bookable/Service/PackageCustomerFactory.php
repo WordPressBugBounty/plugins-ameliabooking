@@ -160,7 +160,7 @@ class PackageCustomerFactory
      * @return Collection
      * @throws InvalidArgumentException
      */
-    public static function createCollection($rows)
+    public static function createCollection($rows): Collection
     {
         $packageCustomers = [];
 
@@ -273,6 +273,7 @@ class PackageCustomerFactory
             if ($couponId && empty($packageCustomers[$packageCustomerId]['coupon'])) {
                 $packageCustomers[$packageCustomerId]['coupon'] = [
                     'id' => $couponId,
+                    'code' => isset($row['coupon_code']) ? $row['coupon_code'] : null,
                     'discount' => $row['coupon_discount'],
                     'deduction' => $row['coupon_deduction'],
                     'status' => $row['coupon_status'],

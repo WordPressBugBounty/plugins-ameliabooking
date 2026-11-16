@@ -33,18 +33,25 @@
         :end-placeholder="props.endPlaceholder"
         :type="props.type"
         :format="props.format"
+        :date-format="props.dateFormat"
+        :time-format="props.timeFormat"
+        :name="props.name"
         :popper-class="datePickerPopperClass"
         :popper-options="props.popperOptions"
-        :popper-style="cssVars"
+        :popper-style="[cssVars, props.popperStyle]"
         :range-separator="props.rangeSeparator"
         :default-value="props.defaultValue"
         :default-time="props.defaultTime"
         :value-format="props.valueFormat"
         :unlink-panels="props.unlinkPanels"
+        :single-panel="props.singlePanel"
         :prefix-icon="props.prefixIcon"
         :clear-icon="props.clearIcon"
         :validate-event="props.validateEvent"
         :disabled-date="disabledDate"
+        :disabled-hours="props.disabledHours"
+        :disabled-minutes="props.disabledMinutes"
+        :disabled-seconds="props.disabledSeconds"
         :shortcuts="props.shortcuts"
         :cell-class-name="props.cellClassName"
         :teleported="props.teleported"
@@ -52,6 +59,14 @@
         :value-on-clear="props.valueOnClear"
         :fallback-placements="props.fallbackPlacements"
         :placement="props.placement"
+        :show-now="props.showNow"
+        :show-confirm="props.showConfirm"
+        :show-footer="props.showFooter"
+        :show-week-number="props.showWeekNumber"
+        :arrow-control="props.arrowControl"
+        :tabindex="props.tabindex"
+        :automatic-dropdown="props.automaticDropdown"
+        :save-on-blur="props.saveOnBlur"
         class="am-date-picker"
         :aria-label="datePickerAriaLabel"
         :class="[`am-date-picker--${size}`, { 'am-date-picker--disabled': props.disabled }]"
@@ -72,7 +87,7 @@
 
 <script setup>
 // * Import from Vue
-import { computed, ref, toRefs, inject, markRaw, nextTick, onBeforeUnmount } from 'vue'
+import { computed, ref, toRefs, inject, markRaw, nextTick, onBeforeUnmount, h } from 'vue'
 
 // * Libraries
 import moment from 'moment'
@@ -156,6 +171,14 @@ const props = defineProps({
     // * format of the displayed value in the input box
     type: String,
   },
+  dateFormat: {
+    // * format of the date in datetime / datetimerange panels
+    type: String,
+  },
+  timeFormat: {
+    // * format of the time in datetime / datetimerange panels
+    type: String,
+  },
   popperClass: {
     // * custom class name for DatePicker's dropdown
     type: String,
@@ -165,6 +188,10 @@ const props = defineProps({
     // * options for the popper.js instance
     type: Object,
     default: () => {},
+  },
+  popperStyle: {
+    // * custom style for DatePicker's dropdown (merged with Amelia cssVars)
+    type: [String, Object, Array],
   },
   rangeSeparator: {
     // * separator between two date inputs in range mode
@@ -196,18 +223,21 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  singlePanel: {
+    // * whether to show only one panel in range mode
+    type: Boolean,
+    default: false,
+  },
   prefixIcon: {
     type: [String, Object, Function],
     default: markRaw({
-      components: { IconComponent },
-      template: `<IconComponent icon="calendar"/>`,
+      render: () => h(IconComponent, { icon: 'calendar' }),
     }),
   },
   clearIcon: {
     type: [String, Object, Function],
     default: markRaw({
-      components: { IconComponent },
-      template: `<IconComponent icon="close"/>`,
+      render: () => h(IconComponent, { icon: 'close' }),
     }),
   },
   validateEvent: {
@@ -220,6 +250,15 @@ const props = defineProps({
     type: Function,
     default: () => {},
   },
+  disabledHours: {
+    type: Function,
+  },
+  disabledMinutes: {
+    type: Function,
+  },
+  disabledSeconds: {
+    type: Function,
+  },
   shortcuts: {
     // * an array of objects to set shortcut options
     type: Array,
@@ -230,7 +269,7 @@ const props = defineProps({
     type: Function,
   },
   teleported: {
-    // * empty values of component
+    // * whether DatePicker dropdown is teleported
     type: Boolean,
     default: true,
   },
@@ -268,6 +307,41 @@ const props = defineProps({
       ].includes(value)
     },
   },
+  showNow: {
+    type: Boolean,
+    default: true,
+  },
+  showConfirm: {
+    type: Boolean,
+    default: true,
+  },
+  showFooter: {
+    type: Boolean,
+    default: true,
+  },
+  showWeekNumber: {
+    type: Boolean,
+    default: false,
+  },
+  ariaLabel: {
+    type: String,
+  },
+  arrowControl: {
+    type: Boolean,
+    default: false,
+  },
+  tabindex: {
+    type: [String, Number],
+    default: 0,
+  },
+  automaticDropdown: {
+    type: Boolean,
+    default: true,
+  },
+  saveOnBlur: {
+    type: Boolean,
+    default: true,
+  },
   lang: {
     type: String,
     default: '',
@@ -286,6 +360,7 @@ const emits = defineEmits([
   'calendar-change',
   'panel-change',
   'visible-change',
+  'keydown',
 ])
 
 /**
@@ -312,6 +387,10 @@ let datePickerPopperClass = computed(() => {
 })
 
 let datePickerAriaLabel = computed(() => {
+  if (props.ariaLabel) {
+    return props.ariaLabel
+  }
+
   if (props.type === 'daterange') {
     return (
       [props.startPlaceholder, props.endPlaceholder].filter(Boolean).join(' - ') ||
@@ -331,6 +410,8 @@ function triggerCalendar() {
 }
 
 function handleDatePickerKeydown(event) {
+  emits('keydown', event)
+
   if (props.disabled || props.readonly) {
     return
   }

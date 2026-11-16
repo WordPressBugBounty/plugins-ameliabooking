@@ -1,0 +1,31 @@
+<svg width="360" height="568" viewBox="0 0 360 568" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="360" height="568" rx="12" fill="white"/>
+<g clip-path="url(#clip0_6039_128770)">
+<rect x="16" y="18" width="140" height="16" rx="5" fill="#81A5D4" fill-opacity="0.2"/>
+<circle cx="334" cy="26" r="10" fill="#81A5D4" fill-opacity="0.1"/>
+</g>
+<rect x="16" y="54" width="328" height="36" rx="8" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="32" y="67" width="48" height="10" rx="5" fill="#81A5D4" fill-opacity="0.2"/>
+<rect x="92" y="67" width="48" height="10" rx="5" fill="#81A5D4" fill-opacity="0.2"/>
+<rect x="152" y="67" width="48" height="10" rx="5" fill="#81A5D4" fill-opacity="0.2"/>
+<rect x="212" y="67" width="48" height="10" rx="5" fill="#81A5D4" fill-opacity="0.2"/>
+<rect x="16" y="108" width="168" height="35" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="192" y="108" width="48" height="35" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="248" y="108" width="48" height="35" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="16" y="161" width="328" height="72" rx="8" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="16" y="251" width="328" height="72" rx="8" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="16" y="341" width="328" height="72" rx="8" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="16" y="431" width="328" height="72" rx="8" fill="#81A5D4" fill-opacity="0.1"/>
+<g clip-path="url(#clip1_6039_128770)">
+<rect x="16" y="521" width="120" height="33" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+<rect x="264" y="521" width="80" height="33" rx="5" fill="#81A5D4" fill-opacity="0.1"/>
+</g>
+<defs>
+<clipPath id="clip0_6039_128770">
+<rect width="328" height="20" fill="white" transform="translate(16 16)"/>
+</clipPath>
+<clipPath id="clip1_6039_128770">
+<rect width="328" height="33" fill="white" transform="translate(16 521)"/>
+</clipPath>
+</defs>
+</svg>

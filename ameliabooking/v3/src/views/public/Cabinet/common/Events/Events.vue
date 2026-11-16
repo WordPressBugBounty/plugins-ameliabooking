@@ -254,7 +254,7 @@
 
 <script setup>
 // * import from Vue
-import { ref, reactive, computed, inject, provide, onMounted, watch } from 'vue'
+import { ref, reactive, computed, inject, provide, onMounted, watch, h } from 'vue'
 
 import { useElementSize } from '@vueuse/core'
 
@@ -316,8 +316,7 @@ let responsiveClass = computed(() => {
 
 // * Plus icon
 let plusIcon = {
-  components: { IconComponent },
-  template: `<IconComponent icon="plus"/>`,
+  render: () => h(IconComponent, { icon: 'plus' }),
 }
 
 // * Plugin Licence

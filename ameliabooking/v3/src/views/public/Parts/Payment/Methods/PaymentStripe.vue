@@ -68,6 +68,7 @@ import {
   useBookingData,
   useCreateBookingError,
   useCreateBookingSuccess,
+  useNothingToPay,
 } from '../../../../../assets/js/public/booking.js'
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation.js'
 import { useScrollTo } from '../../../../../assets/js/common/scrollElements'
@@ -130,9 +131,22 @@ let supportsExpressCheckout = ref(false)
 let expressCheckoutAvailable = ref(false)
 let stripeElementsLoading = ref(false)
 let paymentCompleted = ref(false)
+// Payment step disables "pay full amount" while this is true. The parent sets it
+// when Stripe is chosen; publishing the initial false would enable the checkbox
+// before the intent request has a hold name.
+const stripeFormLoading = inject('stripeFormLoading', null)
+
+watch(stripeElementsLoading, (loading) => {
+  if (stripeFormLoading) {
+    stripeFormLoading.value = loading
+  }
+})
 let paymentInProgress = ref(false)
 let selectedPaymentMethodType = ref(null)
 let stripeInitialized = ref(false)
+// Set before the unmount cleanup runs, so work resumed after an await cannot request an intent
+// that nothing is left to cancel.
+let componentUnmounted = false
 
 function getStripeInstanceId() {
   return shortcode.value.counter
@@ -312,13 +326,18 @@ async function handleStripePaymentFailure(message) {
 }
 
 async function initializeStripePayment() {
-  if (paymentInProgress.value) {
+  if (componentUnmounted || paymentInProgress.value) {
     return
   }
 
   // Keeps the reservation this step already holds; the intent request below tells the server which
   // one, and it either hands the same PaymentIntent back or replaces the reservation itself.
   await waitForStripeCleanup(getStripeInstanceId(), { keepReservation: true })
+
+  if (componentUnmounted) {
+    return
+  }
+
   const initVersion = ++stripeInitVersion
   stripeElementsLoading.value = true
   resetStripeState()
@@ -454,14 +473,27 @@ async function initializeStripePayment() {
 // verified the previous intent is already consumed, so invisible mode needs a
 // fresh one before re-initializing.
 async function reinitializeStripePayment() {
+  // Checked only after the element is up, but a second toggle while this reload
+  // is in flight is the same race. Disable the checkbox before the new intent starts.
+  stripeElementsLoading.value = true
   invalidateStripePaymentIntentRequest(getStripeInstanceId())
   // The old intent is gone from here on, so nothing may confirm against it while
   // the replacement is being created.
   stripeInitialized.value = false
   await nextTick()
 
+  // A coupon or deposit change refreshes the amount alongside. With nothing left to pay the server
+  // refuses a PaymentIntent and the payment step switches to on-site, so none is requested.
+  if (await useNothingToPay(store)) {
+    stripeElementsLoading.value = false
+    return
+  }
+
+  if (componentUnmounted) {
+    return
+  }
+
   if (recaptchaEnabled() && recaptchaInvisible()) {
-    stripeElementsLoading.value = true
     requestRecaptchaToken('init')
     return
   }
@@ -750,6 +782,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(async () => {
+  componentUnmounted = true
+  // An intent response still in flight belongs to this component; the version checks after it
+  // then stop it from building elements or reporting an error once the step is gone.
+  stripeInitVersion++
   await cancelPendingStripePayment()
 })
 

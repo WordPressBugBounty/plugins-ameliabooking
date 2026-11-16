@@ -128,7 +128,26 @@ class UpdateProviderCommandHandler extends CommandHandler
             $providerData['timeZone'] = $oldUser->getTimeZone()->getValue();
         }
 
-        $newUserData = array_merge($oldUser->toArray(), $providerData);
+        // A period with a single location is saved with it on the period itself and an empty periodLocationList,
+        // while the front-end works with it in periodLocationList (modifyPeriodsWithSingleLocationAfterFetch).
+        // Every saved day that is carried over instead of taken from the payload - days the payload leaves out,
+        // days the employee is not allowed to configure - has to be in the front-end shape as well, or
+        // modifyPeriodsWithSingleLocationBeforePersist() reads the empty list as "no location" and drops it.
+        // It is a detached copy, so $oldUser keeps the saved state the update diffs against.
+        /** @var Provider $savedUser */
+        $savedUser = UserFactory::create($oldUser->toArray());
+
+        $providerAS->modifyPeriodsWithSingleLocationAfterFetch($savedUser->getWeekDayList());
+        $providerAS->modifyPeriodsWithSingleLocationAfterFetch($savedUser->getSpecialDayList());
+
+        $newUserData = array_merge(
+            $oldUser->toArray(),
+            [
+                'weekDayList'    => $savedUser->getWeekDayList()->toArray(),
+                'specialDayList' => $savedUser->getSpecialDayList()->toArray(),
+            ],
+            $providerData
+        );
 
         $newUserData = apply_filters('amelia_before_provider_updated_filter', $newUserData, $oldUser->toArray());
 
@@ -138,19 +157,14 @@ class UpdateProviderCommandHandler extends CommandHandler
         $oldExternalId = $oldUser->getExternalId() ? $oldUser->getExternalId()->getValue() : null;
         $newExternalId = $newUser->getExternalId() ? $newUser->getExternalId()->getValue() : null;
 
-        $isAdminOrManager = $currentUser && (
-            $currentUser->getType() === AbstractUser::USER_ROLE_ADMIN ||
-            $currentUser->getType() === AbstractUser::USER_ROLE_MANAGER
-        );
-
-        // externalId === 0 is the front-end asking for a new WP user to be created for this employee.
-        // UserFactory drops empty values, so it never reaches $newExternalId and the comparison below
-        // cannot see it - it has to be detected on the raw field.
-        $createsWpUser = $command->getField('externalId') === 0;
-
-        if (($oldExternalId !== $newExternalId || $createsWpUser) && !$isAdminOrManager) {
-            // Non-admin/manager cannot change externalId at all, nor have a WP user created
-
+        if (
+            $userAS->isForbiddenWpUserLinkChange(
+                $command->getField('externalId'),
+                $oldExternalId,
+                $newExternalId,
+                $currentUser
+            )
+        ) {
             $result->setResult(CommandResult::RESULT_ERROR);
             $result->setMessage('Could not update user.');
 
@@ -196,7 +210,7 @@ class UpdateProviderCommandHandler extends CommandHandler
         $newUser->setSpecialDayList(
             $providerAS->getModifiedDayList(
                 $newUser->getSpecialDayList(),
-                $oldUser->getSpecialDayList(),
+                $savedUser->getSpecialDayList(),
                 !empty($newUserData['removedSpecialDayList'])
                     ? UserFactory::createSpecialDayList($newUserData['removedSpecialDayList'])
                     : new Collection()
@@ -211,7 +225,7 @@ class UpdateProviderCommandHandler extends CommandHandler
             }
 
             if (!$rolesSettings['allowConfigureSchedule']) {
-                $newUser->setWeekDayList($oldUser->getWeekDayList());
+                $newUser->setWeekDayList($savedUser->getWeekDayList());
             }
 
             if (!$rolesSettings['allowConfigureDaysOff']) {
@@ -219,7 +233,7 @@ class UpdateProviderCommandHandler extends CommandHandler
             }
 
             if (!$rolesSettings['allowConfigureSpecialDays']) {
-                $newUser->setSpecialDayList($oldUser->getSpecialDayList());
+                $newUser->setSpecialDayList($savedUser->getSpecialDayList());
             }
         }
 
@@ -291,12 +305,16 @@ class UpdateProviderCommandHandler extends CommandHandler
 
             $providerData = $this->getOutlookCalendarProviderData($providerData, $providerAS, $userId);
 
-            if ($createsWpUser && $isAdminOrManager) {
-                /** @var UserApplicationService $userAS */
-                $userAS = $this->getContainer()->get('application.user.service');
+            $wpUserCreated = $userAS->createWpUserFromRequestIfAllowed(
+                $command->getField('externalId'),
+                $userId,
+                $newUser,
+                Entities::PROVIDER,
+                $command->getField('password'),
+                $currentUser
+            );
 
-                $userAS->setWpUserIdForNewUser($userId, $newUser, Entities::PROVIDER, $command->getField('password'));
-            } elseif ($linkedWpId) {
+            if (!$wpUserCreated && $linkedWpId) {
                 $wpUserData = [
                     'ID'         => $linkedWpId,
                     'first_name' => $newUser->getFirstName() ? $newUser->getFirstName()->getValue() : '',

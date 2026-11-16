@@ -178,6 +178,7 @@ function getPackagesAppointments(passedData) {
                       status: bookingItem.status,
                       type: 'package',
                       payments: bookingItem.payments,
+                      paymentSummary: bookingItem.paymentSummary,
                       sharedCapacity: bookingItem.sharedCapacity,
                       sharedTotal: bookingItem.total,
                       sharedCount: bookingItem.count,

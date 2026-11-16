@@ -1,14 +1,9 @@
 <template>
   <div class="am-fs__payments-wrapper" :style="cssVars">
     <AmCollapse class="am-fs__payments-cart">
-      <template v-for="(item, index) in useAppointmentsAmountInfo(store)" :key="index">
+      <template v-for="(item, index) in paymentData" :key="index">
         <AmCollapseItem
-          v-if="
-            (paymentGateway !== 'onSite' &&
-              item.prepaid.depositAmount &&
-              store.getters['entities/getService'](item.serviceId).depositPayment !== 'disabled') ||
-            item.prepaid.discountAmount
-          "
+          v-if="(paymentGateway !== 'onSite' && item.depositApplied) || item.discount"
           :ref="(el) => (servicesRef[index] = el)"
           :side="true"
           :delay="500"
@@ -18,7 +13,7 @@
           <template #heading>
             <div class="am-fs__payments-cart-info">
               <span>
-                {{ store.getters['entities/getService'](item.serviceId).name }}
+                {{ store.getters['entities/getService'](item.entityId).name }}
               </span>
             </div>
           </template>
@@ -33,7 +28,7 @@
                   {{ amLabels.total_price }}
                 </p>
                 <p class="am-amount">
-                  {{ useFormattedPrice(item.prepaid.totalAmount) }}
+                  {{ useFormattedPrice(item.subtotal) }}
                 </p>
               </div>
             </Transition>
@@ -41,20 +36,20 @@
           <template #default>
             <div class="am-fs__payments-cart-open">
               <!-- Discount -->
-              <div v-if="item.prepaid.discountAmount" class="am-fs__payments-cart-open-text">
+              <div v-if="item.discount" class="am-fs__payments-cart-open-text">
                 <span> {{ amLabels.summary_services_subtotal }}: </span>
                 <span class="am-amount">
-                  {{ useFormattedPrice(item.prepaid.totalAmount) }}
+                  {{ useFormattedPrice(item.subtotal) }}
                 </span>
               </div>
 
               <div
-                v-if="item.prepaid.discountAmount"
+                v-if="item.discount"
                 class="am-fs__payments-cart-open-text am-fs__payments-cart-open-text-discount"
               >
                 <span> {{ amLabels.discount_amount_colon }}: </span>
                 <span class="am-amount">
-                  {{ useFormattedPrice(item.prepaid.discountAmount) }}
+                  {{ useFormattedPrice(item.discount) }}
                 </span>
               </div>
               <!-- /Discount -->
@@ -62,50 +57,33 @@
               <div
                 class="am-fs__payments-cart-sub"
                 :class="{
-                  'am-fs__payments-cart-sub-border':
-                    paymentGateway !== 'onSite' || item.prepaid.discountAmount,
+                  'am-fs__payments-cart-sub-border': paymentGateway !== 'onSite' || item.discount,
                 }"
               >
                 <p>{{ amLabels.total_price }}:</p>
                 <p class="am-amount">
-                  {{ useFormattedPrice(item.prepaid.totalAmount - item.prepaid.discountAmount) }}
+                  {{ useFormattedPrice(item.subtotal - item.discount) }}
                 </p>
               </div>
 
               <div
-                v-if="
-                  store.getters['entities/getService'](item.serviceId).depositPayment !==
-                    'disabled' &&
-                  item.prepaid.depositAmount &&
-                  paymentGateway !== 'onSite'
-                "
+                v-if="item.depositApplied && paymentGateway !== 'onSite'"
                 class="am-fs__payments-cart-open-text"
-                :class="{ 'am-fs__payments-cart-open-text-border': item.prepaid.discountAmount }"
+                :class="{ 'am-fs__payments-cart-open-text-border': item.discount }"
               >
                 <span> {{ amLabels.paying_now }}: </span>
                 <span>
-                  {{ useFormattedPrice(item.prepaid.depositAmount) }}
+                  {{ useFormattedPrice(item.deposit) }}
                 </span>
               </div>
 
               <div
-                v-if="
-                  store.getters['entities/getService'](item.serviceId).depositPayment !==
-                    'disabled' &&
-                  item.prepaid.depositAmount &&
-                  paymentGateway !== 'onSite'
-                "
+                v-if="item.depositApplied && paymentGateway !== 'onSite'"
                 class="am-fs__payments-cart-open-text"
               >
                 <span> {{ amLabels.paying_later }}: </span>
                 <span>
-                  {{
-                    useFormattedPrice(
-                      item.prepaid.totalAmount -
-                        item.prepaid.discountAmount -
-                        item.prepaid.depositAmount,
-                    )
-                  }}
+                  {{ useFormattedPrice(item.subtotal - item.discount - item.deposit) }}
                 </span>
               </div>
             </div>
@@ -114,7 +92,7 @@
         <div v-else class="am-fs__payments-cart-item">
           <div class="am-fs__payments-cart-info">
             <span>
-              {{ store.getters['entities/getService'](item.serviceId).name }}
+              {{ store.getters['entities/getService'](item.entityId).name }}
             </span>
           </div>
           <div class="am-fs__payments-cart-open">
@@ -123,7 +101,7 @@
                 {{ amLabels.total_price }}
               </p>
               <p class="am-amount">
-                {{ useFormattedPrice(item.prepaid.totalAmount + item.prepaid.discountAmount) }}
+                {{ useFormattedPrice(item.subtotal + item.discount) }}
               </p>
             </div>
           </div>
@@ -207,16 +185,7 @@
         <div class="am-fs__payments-app-info-deposit">
           <span>{{ amLabels.paying_now }}:</span>
           <span class="am-amount">
-            {{
-              useFormattedPrice(
-                cartAmount.depositAmount
-                  ? cartAmount.depositAmount
-                  : cartAmount.totalAmount -
-                      cartAmount.discountAmount +
-                      cartAmount.taxAmount -
-                      cartAmount.depositAmount,
-              )
-            }}
+            {{ useFormattedPrice(cartAmount.depositAmount) }}
           </span>
         </div>
 
@@ -225,12 +194,10 @@
           <span class="am-amount">
             {{
               useFormattedPrice(
-                cartAmount.depositAmount
-                  ? cartAmount.totalAmount -
-                      cartAmount.discountAmount +
-                      cartAmount.taxAmount -
-                      cartAmount.depositAmount
-                  : 0,
+                cartAmount.totalAmount -
+                  cartAmount.discountAmount +
+                  cartAmount.taxAmount -
+                  cartAmount.depositAmount,
               )
             }}
           </span>
@@ -249,7 +216,6 @@ import { useStore } from 'vuex'
 
 // * Composables
 import { useFormattedPrice } from '../../../../../assets/js/common/formatting.js'
-import { useAppointmentsAmountInfo } from '../../../../../assets/js/common/appointments.js'
 import { useCart } from '../../../../../assets/js/public/cart'
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation.js'
 
@@ -278,9 +244,9 @@ let onlyTotal = computed(() => {
   )
 })
 
-let cartAmount = computed(() => {
-  let amountInfo = useAppointmentsAmountInfo(store)
+let paymentData = computed(() => store.getters['booking/getPaymentAmountData'])
 
+let cartAmount = computed(() => {
   let amount = {
     totalAmount: 0,
     discountAmount: 0,
@@ -288,11 +254,18 @@ let cartAmount = computed(() => {
     depositAmount: 0,
   }
 
-  amountInfo.forEach((item) => {
-    amount.totalAmount += item.prepaid.totalAmount
-    amount.discountAmount += item.prepaid.discountAmount
-    amount.taxAmount += item.prepaid.taxAmount
-    amount.depositAmount += item.prepaid.depositAmount
+  paymentData.value.forEach((item) => {
+    amount.totalAmount += item.subtotal
+    amount.discountAmount += item.discount
+    amount.taxAmount += item.tax
+
+    const itemTotal = item.subtotal - item.discount + item.tax
+
+    // The backend decides per item whether a deposit applies, so `item.deposit` is what is due
+    // now for it — 0 for a service with a deposit of 0, which has nothing to prepay. An item
+    // the deposit does not apply to — disabled for it, or the full amount consent was given —
+    // is charged in full now instead.
+    amount.depositAmount += item.depositApplied ? Math.min(itemTotal, item.deposit) : itemTotal
   })
 
   return amount
@@ -306,7 +279,7 @@ let servicesRef = ref([])
 
 let collapseState = ref({})
 
-useAppointmentsAmountInfo(store).forEach((item, index) => {
+paymentData.value.forEach((item, index) => {
   collapseState.value[index] = true
 })
 

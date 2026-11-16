@@ -96,6 +96,19 @@ interface ReservationServiceInterface
     public function processRequest($data, $reservation, $save, $paymentVerified = false);
 
     /**
+     * Saves the IvyForms intake form the customer filled in before booking, and links its entry to the booking.
+     *
+     * @param array    $ivyData           IvyForms submission (formId, values)
+     * @param string   $type              appointment, event or package
+     * @param int[]    $bookingIds        customer bookings of an appointment or event reservation
+     * @param int|null $packageCustomerId package purchase of a package reservation
+     *
+     * @return void
+     * @throws QueryExecutionException
+     */
+    public function addIvyFormsEntry(array $ivyData, string $type, array $bookingIds, ?int $packageCustomerId): void;
+
+    /**
      * @param CommandResult $result
      *
      * @return void
@@ -307,6 +320,15 @@ interface ReservationServiceInterface
      * @throws InvalidArgumentException
      */
     public function getReservationPaymentAmount($reservation);
+
+    /**
+     * @param Reservation $reservation
+     *
+     * @return array
+     *
+     * @throws InvalidArgumentException
+     */
+    public function getReservationPaymentSummary($reservation);
 
     /**
      * @param Reservation $reservation

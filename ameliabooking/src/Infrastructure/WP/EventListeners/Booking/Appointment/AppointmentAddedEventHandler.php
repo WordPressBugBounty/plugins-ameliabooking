@@ -9,32 +9,23 @@ namespace AmeliaBooking\Infrastructure\WP\EventListeners\Booking\Appointment;
 
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
-use AmeliaBooking\Application\Services\Booking\IcsApplicationService;
 use AmeliaBooking\Application\Services\Integration\ApplicationIntegrationService;
 use AmeliaBooking\Application\Services\Mobile\PushNotificationService;
 use AmeliaBooking\Application\Services\Notification\ApplicationNotificationService;
-use AmeliaBooking\Application\Services\Notification\EmailNotificationService;
-use AmeliaBooking\Application\Services\Notification\SMSNotificationService;
-use AmeliaBooking\Application\Services\Notification\AbstractWhatsAppNotificationService;
-use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\WebHook\AbstractWebHookApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
-use AmeliaBooking\Domain\Entity\User\Customer;
-use AmeliaBooking\Domain\Factory\User\UserFactory;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\AppointmentFactory;
-use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Mobile\MobileNotificationPreferences;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
-use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
+use AmeliaBooking\Domain\ValueObjects\BooleanValueObject;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
-use AmeliaBooking\Infrastructure\Repository\User\CustomerRepository;
-use Interop\Container\Exception\ContainerException;
+use Exception;
 
 /**
  * Class AppointmentAddedEventHandler
@@ -55,34 +46,43 @@ class AppointmentAddedEventHandler
      *
      * @throws NotFoundException
      * @throws QueryExecutionException
-     * @throws ContainerException
      * @throws InvalidArgumentException
-     * @throws \Exception
+     * @throws Exception
      */
     public static function handle($commandResult, $container): void
     {
+        /** @var ApplicationNotificationService $applicationNotificationService */
+        $applicationNotificationService = $container->get('application.notification.service');
         /** @var ApplicationIntegrationService $applicationIntegrationService */
         $applicationIntegrationService = $container->get('application.integration.service');
-        /** @var EmailNotificationService $emailNotificationService */
-        $emailNotificationService = $container->get('application.emailNotification.service');
-        /** @var SMSNotificationService $smsNotificationService */
-        $smsNotificationService = $container->get('application.smsNotification.service');
         /** @var SettingsService $settingsService */
         $settingsService = $container->get('domain.settings.service');
         /** @var AbstractWebHookApplicationService $webHookService */
         $webHookService = $container->get('application.webHook.service');
-        /** @var AbstractWhatsAppNotificationService $whatsAppNotificationService */
-        $whatsAppNotificationService = $container->get('application.whatsAppNotification.service');
-        /** @var PaymentApplicationService $paymentAS */
-        $paymentAS = $container->get('application.payment.service');
         /** @var BookingApplicationService $bookingApplicationService */
         $bookingApplicationService = $container->get('application.booking.booking.service');
-        /** @var CustomerRepository $customerRepository */
-        $customerRepository = $container->get('domain.users.customers.repository');
+        /** @var PushNotificationService $pushNotificationService */
+        $pushNotificationService = $container->get('application.mobile.pushNotification.service');
 
-        $recurringData = $commandResult->getData()['recurring'];
+        $recurringData = $commandResult->getData()['recurring'] ?? [];
 
         $appointment = $commandResult->getData()[Entities::APPOINTMENT];
+
+        $newCustomersIds = [];
+
+        foreach ($appointment['bookings'] as $booking) {
+            if (!empty($booking['isNew']) && !empty($booking['customerId'])) {
+                $newCustomersIds[$booking['customerId']] = true;
+            }
+        }
+
+        foreach ($recurringData as $recurringAppointment) {
+            foreach ($recurringAppointment[Entities::APPOINTMENT]['bookings'] as $booking) {
+                if (!empty($booking['isNew']) && !empty($booking['customerId'])) {
+                    $newCustomersIds[$booking['customerId']] = true;
+                }
+            }
+        }
 
         /** @var Appointment $appointmentObject */
         $appointmentObject = AppointmentFactory::create($appointment);
@@ -90,11 +90,16 @@ class AppointmentAddedEventHandler
         /** @var Collection $appointments */
         $appointments = new Collection();
 
+        /** @var Collection $recurringAppointmentsObjects */
+        $recurringAppointmentsObjects = new Collection();
+
         $bookingApplicationService->setAppointmentEntities($appointmentObject, $appointments);
 
         $appointments->addItem($appointmentObject, $appointmentObject->getId()->getValue(), true);
 
         $pastAppointment = $appointmentObject->getBookingStart()->getValue() < DateTimeService::getNowDateTimeObject();
+
+        $allPastAppointments = $pastAppointment;
 
         $applicationIntegrationService->handleAppointment(
             $appointmentObject,
@@ -105,8 +110,6 @@ class AppointmentAddedEventHandler
             ]
         );
 
-        $firstAppointmentCustomersIds = array_column($appointment['bookings'], 'customerId');
-
         foreach ($recurringData as $key => $recurringReservationData) {
             /** @var Appointment $recurringReservationObject */
             $recurringReservationObject = AppointmentFactory::create($recurringReservationData[Entities::APPOINTMENT]);
@@ -115,36 +118,11 @@ class AppointmentAddedEventHandler
 
             $appointments->addItem($recurringReservationObject, $recurringReservationObject->getId()->getValue(), true);
 
+            $recurringAppointmentsObjects->addItem($recurringReservationObject, $recurringReservationObject->getId()->getValue(), true);
+
             $pastRecurringAppointment = $recurringReservationObject->getBookingStart()->getValue() < DateTimeService::getNowDateTimeObject();
 
-            foreach ($recurringReservationData[Entities::APPOINTMENT]['bookings'] as $bookingKey => $recurringReservationBooking) {
-                if (in_array($recurringReservationBooking['customerId'], $firstAppointmentCustomersIds) && !$pastRecurringAppointment) {
-                    $booking = $recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey];
-
-                    if ($booking['status'] === BookingStatus::APPROVED || $booking['status'] === BookingStatus::PENDING) {
-                        $paymentId = !empty($booking['payments'][0]['id']) ? $booking['payments'][0]['id'] : null;
-
-                        if (!empty($paymentId)) {
-                            /** @var Customer $customer */
-                            $customer = !empty($booking['customer'])
-                                ? UserFactory::create($booking['customer'])
-                                : $customerRepository->getById($booking['customerId']);
-
-                            $data = [
-                                'booking'     => $booking,
-                                'type'        => Entities::APPOINTMENT,
-                                'appointment' => $recurringReservationObject->toArray(),
-                                'paymentId'   => $paymentId,
-                                'bookable'    => $appointmentObject->getService()->toArray(),
-                                'customer'    => $customer->toArray(),
-                            ];
-
-                            $recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey]['payments'][0]['paymentLinks'] =
-                                $paymentAS->createPaymentLink($data, $bookingKey);
-                        }
-                    }
-                }
-            }
+            $allPastAppointments = $allPastAppointments && $pastRecurringAppointment;
 
             $applicationIntegrationService->handleAppointment(
                 $recurringReservationObject,
@@ -159,142 +137,76 @@ class AppointmentAddedEventHandler
 
         $appointment['recurring'] = $recurringData;
 
-        if (!$pastAppointment) {
-            /** @var IcsApplicationService $icsService */
-            $icsService = $container->get('application.ics.service');
+        $isCart = !empty($commandResult->getData()['isCart']);
 
-            $waitingBookings = new Collection();
+        $isRecurring = empty($commandResult->getData()['isCart']) && !empty($recurringData);
 
-            foreach ($appointment['bookings'] as $index => $booking) {
-                if ($booking['status'] === BookingStatus::APPROVED || $booking['status'] === BookingStatus::PENDING) {
-                    $appointment['bookings'][$index]['icsFiles'] = $icsService->getCustomerAppointmentsIcsCalendars(
-                        $booking['customerId'],
-                        $appointments
-                    );
-
-                    $paymentId = !empty($booking['payments'][0]['id']) ? $booking['payments'][0]['id'] : null;
-
-                    if (!empty($paymentId)) {
-                        /** @var Customer $customer */
-                        $customer = !empty($booking['customer'])
-                            ? UserFactory::create($booking['customer'])
-                            : $customerRepository->getById($booking['customerId']);
-
-                         $data = [
-                            'booking'     => $booking,
-                            'type'        => Entities::APPOINTMENT,
-                            'appointment' => $appointmentObject->toArray(),
-                            'paymentId'   => $paymentId,
-                            'bookable'    => $appointmentObject->getService()->toArray(),
-                            'customer'    => $customer->toArray(),
-                         ];
-
-                         $appointment['bookings'][$index]['payments'][0]['paymentLinks'] = $paymentAS->createPaymentLink($data, $index);
-                    }
-                }
-
-                if ($booking['status'] === BookingStatus::WAITING) {
-                    $waitingBookings->addItem(CustomerBookingFactory::create($booking));
-                }
-            }
-
-            $emailNotificationService->sendAppointmentStatusNotifications(
-                $appointment,
-                false,
-                true,
-                true,
-                $settingsService->isFeatureEnabled('invoices') &&
-                    !empty($settingsService->getSetting('notifications', 'sendInvoice'))
+        if (!$allPastAppointments && !$isCart && !$isRecurring) {
+            $applicationNotificationService->sendAppointmentProviderStatusNotifications(
+                $appointmentObject,
+                null,
+                [
+                    'sendIcs'  => true,
+                    'sendPush' => false,
+                ]
             );
 
-            if ($settingsService->getSetting('notifications', 'smsSignedIn') === true) {
-                $smsNotificationService->sendAppointmentStatusNotifications($appointment, false, true);
-            }
+            $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
+                $appointmentObject,
+                $appointmentObject->getBookings(),
+                [
+                    'sendInvoice'     => $settingsService->isFeatureEnabled('invoices')
+                        && !empty($settingsService->getSetting('notifications', 'sendInvoice')),
+                    'sendIcs'         => true,
+                    'notifyCustomers' => $appointmentObject->isNotifyParticipants(),
+                ]
+            );
+        } elseif (!$allPastAppointments && $isCart) {
+            $applicationNotificationService->sendCartNotifications(
+                $appointments
+            );
+        } elseif (!$allPastAppointments && $isRecurring) {
+            $applicationNotificationService->sendRecurringNotifications(
+                $appointmentObject,
+                $recurringAppointmentsObjects
+            );
+        }
 
-            if ($whatsAppNotificationService->checkRequiredFields()) {
-                $whatsAppNotificationService->sendAppointmentStatusNotifications($appointment, false, true);
-            }
-
-            /** @var PushNotificationService $pushNotificationService */
-            $pushNotificationService = $container->get('application.mobile.pushNotification.service');
+        // send push notifications
+        if (!$allPastAppointments && !$isCart) {
             $pushNotificationService->sendFromArray(
                 $appointment,
                 MobileNotificationPreferences::CATEGORY_NEW_BOOKINGS
             );
-
-            if ($waitingBookings->getItems()) {
-                /** @var ApplicationNotificationService $applicationNotificationService */
-                $applicationNotificationService = $container->get('application.notification.service');
-                $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
-                    $appointmentObject,
-                    $waitingBookings
-                );
-            }
         }
 
 
+        // send notifications for all bookings that are booked earlier if their appointment status is changed
         foreach ($recurringData as $key => $recurringReservationData) {
             /** @var Appointment $recurringReservationObject */
-            $recurringReservationObject = AppointmentFactory::create($recurringReservationData[Entities::APPOINTMENT]);
+            $recurringReservationObject = $appointments->getItem(
+                $recurringReservationData[Entities::APPOINTMENT]['id']
+            );
 
             $pastRecurringAppointment =  $recurringReservationObject->getBookingStart()->getValue() < DateTimeService::getNowDateTimeObject();
 
             if ($recurringReservationData[Entities::APPOINTMENT]['isChangedStatus'] === true && !$pastRecurringAppointment) {
                 foreach ($recurringReservationData[Entities::APPOINTMENT]['bookings'] as $bookingKey => $recurringReservationBooking) {
-                    if (in_array($recurringReservationBooking['customerId'], $firstAppointmentCustomersIds)) {
-                        $recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey]['skipNotification'] = true;
-                    }
-
-                    $paymentId = !empty($recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey]['payments'][0]['id'])
-                        ? $recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey]['payments'][0]['id']
-                        : null;
-
-                    if (!empty($paymentId)) {
-                        /** @var Customer $customer */
-                        $customer = !empty($recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey]['customer'])
-                            ? UserFactory::create($recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey]['customer'])
-                            : $customerRepository->getById($recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey]['customerId']);
-
-                        $data = [
-                            'booking'     => $recurringReservationBooking,
-                            'type'        => Entities::APPOINTMENT,
-                            'appointment' => $recurringReservationObject->toArray(),
-                            'paymentId'   => $paymentId,
-                            'bookable'    => $appointmentObject->getService()->toArray(),
-                            'customer'    => $customer->toArray(),
-                        ];
-
-                        $recurringData[$key][Entities::APPOINTMENT]['bookings'][$bookingKey]['payments'][0]['paymentLinks'] = $paymentAS->createPaymentLink(
-                            $data,
-                            $bookingKey
+                    if (!empty($newCustomersIds[$recurringReservationBooking['customerId']])) {
+                        $recurringReservationObject->getBookings()->getItem($bookingKey)->setSkipNotification(
+                            new BooleanValueObject(true)
                         );
                     }
                 }
 
-                $emailNotificationService->sendAppointmentStatusNotifications(
-                    $recurringData[$key][Entities::APPOINTMENT],
-                    true,
-                    true
+                $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
+                    $recurringReservationObject,
+                    $recurringReservationObject->getBookings(),
+                    [
+                        'sendIcs' => true,
+                    ]
                 );
 
-                if ($settingsService->getSetting('notifications', 'smsSignedIn') === true) {
-                    $smsNotificationService->sendAppointmentStatusNotifications(
-                        $recurringData[$key][Entities::APPOINTMENT],
-                        true,
-                        true
-                    );
-                }
-
-                if ($whatsAppNotificationService->checkRequiredFields()) {
-                    $whatsAppNotificationService->sendAppointmentStatusNotifications(
-                        $recurringData[$key][Entities::APPOINTMENT],
-                        true,
-                        true
-                    );
-                }
-
-                /** @var PushNotificationService $pushNotificationService */
-                $pushNotificationService = $container->get('application.mobile.pushNotification.service');
                 $pushNotificationService->sendStatusChange(
                     $recurringData[$key][Entities::APPOINTMENT]
                 );

@@ -58,7 +58,7 @@ class AppointmentPlaceholderService extends PlaceholderService
      *
      * @throws ContainerException
      */
-    public function getEntityPlaceholdersDummyData($type)
+    public function getEntityPlaceholdersDummyData($type): array
     {
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
@@ -118,7 +118,9 @@ class AppointmentPlaceholderService extends PlaceholderService
             'service_price'           => $helperService->getFormattedPrice(100),
             'service_extras'          => 'Extra1, Extra2, Extra3',
             'service_extras_details'  => '<p>Extra1: ($1.00 x 1) x 3</p><p>Extra2: ($2.00 x 2)</p><p>Extra3: ($3.00 x 3)</p>' .
-                '<p>-------------------------</p>' . '<p>' . BackendStrings::get('extras_total_price') . ' $16.00</p>'
+                '<p>-------------------------</p>' . '<p>' . BackendStrings::get('extras_total_price') . ' $16.00</p>',
+            'rating_link'             => 'https://example.com/?review=sample-token',
+            'employee_avatar'         => self::buildEmployeeAvatarHtml(null, 'Richard', 'Roe'),
 
         ];
     }
@@ -173,6 +175,7 @@ class AppointmentPlaceholderService extends PlaceholderService
      * @param array        $allBookings
      * @param bool         $invoice
      * @param string       $notificationType
+     * @param string|null  $notificationContent
      *
      * @return array
      *
@@ -190,8 +193,9 @@ class AppointmentPlaceholderService extends PlaceholderService
         $customer = null,
         $allBookings = null,
         $invoice = false,
-        $notificationType = null
-    ) {
+        $notificationType = null,
+        $notificationContent = null
+    ): array {
         /** @var CustomerBookingRepository $bookingRepository */
         $bookingRepository = $this->container->get('domain.booking.customerBooking.repository');
 
@@ -220,6 +224,29 @@ class AppointmentPlaceholderService extends PlaceholderService
         }
         $data = array_merge($data, $this->getCompanyData($bookingKey !== null ? $locale : null));
         $data = array_merge($data, $this->getCustomersData($appointment, $type, $bookingKey, $customer));
+
+        $data['rating_link'] = '';
+
+        if (
+            $bookingKey !== null
+            && !empty($appointment['bookings'][$bookingKey]['id'])
+            && is_string($notificationContent)
+            && strpos($notificationContent, '%rating_link%') !== false
+        ) {
+            /** @var \AmeliaBooking\Application\Services\Review\ReviewApplicationService $reviewApplicationService */
+            $reviewApplicationService = $this->container->get('application.review.service');
+
+            if ($reviewApplicationService->isFeatureAvailable()) {
+                /** @var \AmeliaBooking\Infrastructure\Repository\Review\ReviewRepository $reviewRepository */
+                $reviewRepository = $this->container->get('domain.review.repository');
+                $reviewToken = $reviewRepository->getTokenByCustomerBookingId(
+                    (int)$appointment['bookings'][$bookingKey]['id']
+                );
+                $data['rating_link'] = $reviewToken
+                    ? $reviewApplicationService->getRatingLinkUrl($reviewToken)
+                    : '';
+            }
+        }
 
         return $data;
     }
@@ -805,7 +832,7 @@ class AppointmentPlaceholderService extends PlaceholderService
      * @throws NotFoundException
      * @throws QueryExecutionException
      */
-    public function getEmployeeData($appointment, $bookingKey = null)
+    public function getEmployeeData($appointment, $bookingKey = null): array
     {
         /** @var HelperService $helperService */
         $helperService = $this->container->get('application.helper.service');
@@ -896,6 +923,11 @@ class AppointmentPlaceholderService extends PlaceholderService
             'employee_first_name'  => $firstName,
             'employee_last_name'   => $lastName,
             'employee_full_name'   => $firstName . ' ' . $lastName,
+            'employee_avatar'      => self::buildEmployeeAvatarHtml(
+                $user->getPicture() ? $user->getPicture()->getThumbPath() : null,
+                $firstName,
+                $lastName
+            ),
             'assigned_employee_name' => $assignedFirstName . ' ' . $assignedLastName,
             'employee_phone'       => $user->getPhone()->getValue(),
             'employee_phone_country' => $user->getCountryPhoneIso() ? $user->getCountryPhoneIso()->getValue() : null,
@@ -1011,6 +1043,13 @@ class AppointmentPlaceholderService extends PlaceholderService
             null);
 
             $recurringPlaceholders = [];
+
+            if (!$isForCustomer) {
+                $recurringPlaceholders = array_merge(
+                    $recurringPlaceholders,
+                    $this->getCustomersData($recurringData['appointment'], $type, $recurringBookingKey)
+                );
+            }
 
             $recurringPlaceholders = array_merge(
                 $recurringPlaceholders,
@@ -1245,5 +1284,86 @@ class AppointmentPlaceholderService extends PlaceholderService
         );
 
         return $reservationService->getPaymentAmount($booking, $bookable, $invoice);
+    }
+
+    /**
+     * @param string|null $pictureThumbPath
+     * @param string      $firstName
+     * @param string      $lastName
+     *
+     * @return string
+     */
+    public static function buildEmployeeAvatarHtml($pictureThumbPath, $firstName, $lastName): string
+    {
+        if ($pictureThumbPath) {
+            return sprintf(
+                '<img src="%s" alt="%s %s" width="48" height="48" ' .
+                'style="border-radius:50%%;object-fit:cover;display:block;" />',
+                esc_url($pictureThumbPath),
+                esc_attr($firstName),
+                esc_attr($lastName)
+            );
+        }
+
+        $initials = self::getEmployeeInitials($firstName, $lastName);
+        $color    = self::getEmployeeInitialsColor($firstName . $lastName);
+
+        return sprintf(
+            '<div style="width:48px;height:48px;border-radius:50%%;background-color:#%s;color:#ffffff;' .
+            'font-size:16px;font-weight:bold;line-height:48px;text-align:center;display:block;' .
+            'font-family:Arial,sans-serif;">%s</div>',
+            $color,
+            esc_html($initials)
+        );
+    }
+
+    /**
+     * @param string $firstName
+     * @param string $lastName
+     *
+     * @return string
+     */
+    private static function getEmployeeInitials($firstName, $lastName): string
+    {
+        $first = trim((string)$firstName);
+        $last  = trim((string)$lastName);
+
+        $initials = mb_strtoupper(
+            (string)mb_substr($first, 0, 1, 'UTF-8') . (string)mb_substr($last, 0, 1, 'UTF-8'),
+            'UTF-8'
+        );
+
+        $initials = preg_replace('/[^\p{L}\p{N}]/u', '', $initials);
+
+        return $initials !== null && $initials !== '' ? $initials : 'E';
+    }
+
+    /**
+     * @param string $name
+     *
+     * @return string
+     */
+    private static function getEmployeeInitialsColor($name): string
+    {
+        $colors = [
+            '1788FB',
+            '4BBEC6',
+            'FBC22D',
+            'FA3C52',
+            'D696B8',
+            '689BCA',
+            '26CC2B',
+            'FD7E35',
+            'E38587',
+            '774DFB',
+            '31CDF3',
+            '6AB76C',
+            'FD5FA1',
+            'A697C5',
+        ];
+
+        $index = abs(crc32($name)) % count($colors);
+
+        return $colors[$index];
     }
 }

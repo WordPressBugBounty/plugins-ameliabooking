@@ -49,7 +49,7 @@ class EventPlaceholderService extends PlaceholderService
      * @return array
      *
      */
-    public function getEntityPlaceholdersDummyData($type)
+    public function getEntityPlaceholdersDummyData($type): array
     {
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
@@ -270,8 +270,9 @@ class EventPlaceholderService extends PlaceholderService
         $customer = null,
         $allBookings = null,
         $invoice = false,
-        $notificationType = null
-    ) {
+        $notificationType = null,
+        $notificationContent = null
+    ): array {
         $this->setData($event, $bookingKey);
 
         $locale = $this->getLocale($event, $bookingKey);

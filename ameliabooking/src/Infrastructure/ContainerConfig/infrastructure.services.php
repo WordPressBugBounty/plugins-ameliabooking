@@ -150,6 +150,21 @@ $entries['infrastructure.payment.square.service'] = function ($c) {
         new AmeliaBooking\Infrastructure\Services\Payment\CurrencyService(
             $c->get('domain.settings.service')
         ),
+        $c->get('infrastructure.logger'),
+        $c->get('infrastructure.middleware.connect.service')
+    );
+};
+
+/**
+ * Middleware Connect Service
+ *
+ * @param Container $c
+ *
+ * @return AmeliaBooking\Infrastructure\Services\Middleware\MiddlewareConnectService
+ */
+$entries['infrastructure.middleware.connect.service'] = function ($c) {
+    return new AmeliaBooking\Infrastructure\Services\Middleware\MiddlewareConnectService(
+        $c->get('domain.settings.service'),
         $c->get('infrastructure.logger')
     );
 };
@@ -303,6 +318,17 @@ $entries['infrastructure.qrcode.service'] = function ($c) {
 };
 
 /**
+ * WooCommerce Service
+ *
+ * @param Container $c
+ *
+ * @return AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService
+ */
+$entries['infrastructure.woocommerce.service'] = function ($c) {
+    return AmeliaBooking\Infrastructure\Licence\InfrastructureService::getWooCommerceService($c);
+};
+
+/**
  * Expo Push API client
  *
  * @param Container $c
@@ -324,4 +350,20 @@ $entries['infrastructure.mobile.expoPushApi.client'] = function ($c) {
  */
 $entries['domain.mobile.pushGateway'] = function ($c) {
     return $c->get('infrastructure.mobile.expoPushApi.client');
+};
+
+/**
+ * Admin page slug resolver.
+ *
+ * Holds domain.settings.service so PageSlugService::resolvePrefix() does not construct
+ * SettingsService or SettingsStorage itself.
+ *
+ * @param Container $c
+ *
+ * @return \AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService
+ */
+$entries['infrastructure.wp.pageSlug.service'] = function ($c) {
+    return new AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService(
+        $c->get('domain.settings.service')
+    );
 };

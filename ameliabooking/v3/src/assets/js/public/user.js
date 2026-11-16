@@ -1,4 +1,5 @@
 import httpClient from '../../../plugins/axios.js'
+import { normalizeCustomerBirthday } from '../common/date'
 
 function useCurrentUser(store) {
   if (!('ameliaUser' in window)) {
@@ -28,6 +29,7 @@ function setCurrentUser(store, user) {
   store.commit('booking/setCustomerLastName', user.lastName)
   store.commit('booking/setCustomerEmail', user.email)
   store.commit('booking/setCustomerPhone', user.phone)
+  store.commit('booking/setCustomerBirthday', normalizeCustomerBirthday(user.birthday))
   store.commit('booking/setCustomerCountryPhoneIso', user.countryPhoneIso)
   store.commit('booking/setCustomerId', user.id)
   store.commit('booking/setCustomerExternalId', user.externalid)

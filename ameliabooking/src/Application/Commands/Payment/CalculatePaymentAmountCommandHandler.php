@@ -12,6 +12,7 @@ use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Services\Reservation\ReservationServiceInterface;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\String\PaymentType;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Services\Payment\SquareService;
 use Exception;
@@ -63,7 +64,8 @@ class CalculatePaymentAmountCommandHandler extends CommandHandler
         $paymentAmount = $reservationService->getReservationPaymentAmount($reservation);
 
         $countryCode = null;
-        if ($squareSettings['enabled']) {
+
+        if ($squareSettings['enabled'] && !empty($requestData['payment']['gateway']) && $requestData['payment']['gateway'] === PaymentType::SQUARE) {
             /** @var SquareService $squareService */
             $squareService = $this->container->get('infrastructure.payment.square.service');
 
@@ -74,6 +76,7 @@ class CalculatePaymentAmountCommandHandler extends CommandHandler
         $result->setData(
             [
                 'amount'      => $paymentAmount,
+                'items'       => $reservationService->getReservationPaymentSummary($reservation),
                 'currency'    => $settingsService->getCategorySettings('payments')['currency'],
                 'countryCode' => $countryCode,
             ]

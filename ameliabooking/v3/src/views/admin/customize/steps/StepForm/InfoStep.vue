@@ -61,6 +61,7 @@
 <script setup>
 import FirstNameFormField from '../../fields/FirstNameFormField.vue'
 import LastNameFormField from '../../fields/LastNameFormField.vue'
+import BirthdayFormField from '../../fields/BirthdayFormField.vue'
 import EmailFormField from '../../fields/EmailFormField.vue'
 import PhoneFormField from '../../fields/PhoneFormField.vue'
 import AmCheckbox from '../../../../_components/checkbox/AmCheckbox.vue'
@@ -113,6 +114,7 @@ let infoFormData = ref({
   lastName: '',
   email: '',
   phone: '',
+  birthday: '',
 })
 provide('infoFormData', infoFormData)
 
@@ -147,6 +149,14 @@ let rules = computed(() => {
         trigger: ['blur', 'submit'],
       },
     ],
+    birthday: [
+      {
+        required:
+          amCustomize.value[pageRenderKey.value].infoStep.options.birthday?.required || false,
+        message: labelsDisplay('enter_date_of_birth_warning'),
+        trigger: ['blur', 'submit'],
+      },
+    ],
   }
 })
 
@@ -156,6 +166,7 @@ let formFields = ref({
   lastName: markRaw(LastNameFormField),
   email: markRaw(EmailFormField),
   phone: markRaw(PhoneFormField),
+  birthday: markRaw(BirthdayFormField),
 })
 </script>
 

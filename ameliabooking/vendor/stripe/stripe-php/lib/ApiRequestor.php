@@ -115,6 +115,7 @@ class ApiRequestor
         $params = $params ?: [];
         $headers = $headers ?: [];
         list($rbody, $rcode, $rheaders, $myApiKey) = $this->_requestRaw($method, $url, $params, $headers, $apiMode, $usage, $maxNetworkRetries);
+        $this->_maybeEmitStripeNotice($rheaders);
         $json = $this->_interpretResponse($rbody, $rcode, $rheaders, $apiMode);
         $resp = new ApiResponse($rbody, $rcode, $rheaders, $json);
         return [$resp, $myApiKey];
@@ -136,6 +137,7 @@ class ApiRequestor
         $params = $params ?: [];
         $headers = $headers ?: [];
         list($rbody, $rcode, $rheaders, $myApiKey) = $this->_requestRawStreaming($method, $url, $params, $headers, $apiMode, $usage, $readBodyChunkCallable, $maxNetworkRetries);
+        $this->_maybeEmitStripeNotice($rheaders);
         if ($rcode >= 300) {
             $this->_interpretResponse($rbody, $rcode, $rheaders, $apiMode);
         }
@@ -229,10 +231,12 @@ class ApiRequestor
         switch ($type) {
             case 'idempotency_error':
                 return \AmeliaVendor\Stripe\Exception\IdempotencyException::factory($msg, $rcode, $rbody, $resp, $rheaders, $code);
-            // The beginning of the section generated from our OpenAPI spec
+            // switchCases: The beginning of the section generated from our OpenAPI spec
+            case 'rate_limit':
+                return \AmeliaVendor\Stripe\Exception\RateLimitException::factory($msg, $rcode, $rbody, $resp, $rheaders, $code);
             case 'temporary_session_expired':
                 return \AmeliaVendor\Stripe\Exception\TemporarySessionExpiredException::factory($msg, $rcode, $rbody, $resp, $rheaders, $code);
-            // The end of the section generated from our OpenAPI spec
+            // switchCases: The end of the section generated from our OpenAPI spec
             default:
                 return self::_specificV1APIError($rbody, $rcode, $rheaders, $resp, $errorData);
         }
@@ -310,6 +314,39 @@ class ApiRequestor
     /**
      * @static
      *
+     * @return string the detected AI agent slug, or empty string if none detected
+     */
+    const AI_AGENTS = [
+        // aiAgents: The beginning of the section generated from our OpenAPI spec
+        ['ANTIGRAVITY_CLI_ALIAS', 'antigravity'],
+        ['CLAUDECODE', 'claude_code'],
+        ['CLINE_ACTIVE', 'cline'],
+        ['CODEX_SANDBOX', 'codex_cli'],
+        ['CODEX_THREAD_ID', 'codex_cli'],
+        ['CODEX_SANDBOX_NETWORK_DISABLED', 'codex_cli'],
+        ['CODEX_CI', 'codex_cli'],
+        ['CURSOR_AGENT', 'cursor'],
+        ['GEMINI_CLI', 'gemini_cli'],
+        ['HERMES_AGENT', 'hermes'],
+        ['OPENCLAW_SHELL', 'openclaw'],
+        ['OPENCODE', 'open_code'],
+    ];
+    private static function _detectAIAgent($getEnv = null)
+    {
+        if (null === $getEnv) {
+            $getEnv = '\getenv';
+        }
+        foreach (self::AI_AGENTS as $agent) {
+            $val = $getEnv($agent[0]);
+            if (false !== $val && '' !== $val) {
+                return $agent[1];
+            }
+        }
+        return '';
+    }
+    /**
+     * @static
+     *
      * @param string     $apiKey the Stripe API key, to be used in regular API requests
      * @param null       $clientInfo client user agent information
      * @param null       $appInfo information to identify a plugin that integrates Stripe using this library
@@ -321,11 +358,17 @@ class ApiRequestor
     {
         $uaString = "Stripe/{$apiMode} PhpBindings/" . Stripe::VERSION;
         $langVersion = \PHP_VERSION;
-        $uname_disabled = self::_isDisabled(\ini_get('disable_functions'), 'php_uname');
-        $uname = $uname_disabled ? '(disabled)' : \php_uname();
         // Fallback to global configuration to maintain backwards compatibility.
         $appInfo = $appInfo ?: Stripe::getAppInfo();
-        $ua = ['bindings_version' => Stripe::VERSION, 'lang' => 'php', 'lang_version' => $langVersion, 'publisher' => 'stripe', 'uname' => $uname];
+        $ua = ['bindings_version' => Stripe::VERSION, 'lang' => 'php', 'lang_version' => $langVersion];
+        if (Stripe::getEnableTelemetry()) {
+            $telemetryId = TelemetryId::get();
+            if (null !== $telemetryId) {
+                $ua['telemetry_id'] = $telemetryId;
+            }
+            $uname_disabled = self::_isDisabled(\ini_get('disable_functions'), 'php_uname');
+            $ua['platform'] = $uname_disabled ? '(disabled)' : \php_uname('s') . ' ' . \php_uname('r') . ' ' . \php_uname('m');
+        }
         if ($clientInfo) {
             $ua = \array_merge($clientInfo, $ua);
         }
@@ -333,7 +376,67 @@ class ApiRequestor
             $uaString .= ' ' . self::_formatAppInfo($appInfo);
             $ua['application'] = $appInfo;
         }
+        $aiAgent = self::_detectAIAgent();
+        if ('' !== $aiAgent) {
+            $uaString .= ' AIAgent/' . $aiAgent;
+            $ua['ai_agent'] = $aiAgent;
+        }
         return ['X-Stripe-Client-User-Agent' => \json_encode($ua), 'User-Agent' => $uaString, 'Authorization' => 'Bearer ' . $apiKey, 'Stripe-Version' => Stripe::getApiVersion()];
+    }
+    /**
+     * Asserts that a request path is origin-relative: that it begins with a
+     * single "/" and carries no scheme, authority or userinfo.
+     *
+     * The absolute URL is built by concatenating the API base onto this path,
+     * and no base URL ends in a slash. A path like "@evil.example/v1/x" or
+     * ".evil.example/v1/x" would modify the resulting host and direct the
+     * request (including the API key) to a non-Stripe host.
+     *
+     * Because some relative urls arrive from potentially untrusted sources (like
+     * webhook bodies), we have to be a little defensive.
+     *
+     * So, we require that a path starts with a leading slash and that
+     * parse_url() finds no scheme or authority in it.
+     *
+     * @param string $url
+     *
+     * @throws Exception\InvalidArgumentException
+     */
+    private static function validatePath($url)
+    {
+        if (!\is_string($url) || '/' !== \substr($url, 0, 1) || '//' === \substr($url, 0, 2)) {
+            throw new Exception\InvalidArgumentException('Request path must be a string beginning with a single "/".');
+        }
+        $parts = \parse_url($url);
+        if (false === $parts || isset($parts['scheme']) || isset($parts['host']) || isset($parts['user'])) {
+            throw new Exception\InvalidArgumentException('Request path may not contain a scheme or authority.');
+        }
+    }
+    /**
+     * Rejects CR, LF and NUL in a header name or value.
+     *
+     * Header lines are assembled by concatenation, so a newline in either half
+     * would let the remainder be parsed as additional headers. Some of these
+     * values originate in remote data - fetchRelatedObject() sets Stripe-Context
+     * and Stripe-Request-Trigger from the webhook body - and a per-request
+     * api_key reaches the Authorization value without the whitespace check that
+     * Stripe::setApiKey() applies.
+     *
+     * @param string $header
+     * @param mixed  $value
+     *
+     * @throws Exception\InvalidArgumentException
+     */
+    private static function assertNoHeaderInjection($header, $value)
+    {
+        foreach ([$header, $value] as $part) {
+            if (!\is_string($part)) {
+                continue;
+            }
+            if (false !== \strpbrk($part, "\r\n") || false !== \strpos($part, "\x00")) {
+                throw new Exception\InvalidArgumentException('Header names and values may not contain CR, LF or NUL characters.');
+            }
+        }
     }
     /**
      * @param 'delete'|'get'|'post' $method
@@ -344,6 +447,7 @@ class ApiRequestor
      */
     private function _prepareRequest($method, $url, $params, $headers, $apiMode)
     {
+        \AmeliaVendor\Stripe\Util\AgentPluginHint::maybeEmit();
         $myApiKey = $this->_apiKey;
         if (!$myApiKey) {
             $myApiKey = Stripe::$apiKey;
@@ -368,6 +472,7 @@ class ApiRequestor
                 \trigger_error($message, \E_USER_WARNING);
             }
         }
+        self::validatePath($url);
         $absUrl = $this->_apiBase . $url;
         if ('v1' === $apiMode) {
             $params = self::_encodeObjects($params);
@@ -400,9 +505,30 @@ class ApiRequestor
         $combinedHeaders = \array_merge($defaultHeaders, $headers);
         $rawHeaders = [];
         foreach ($combinedHeaders as $header => $value) {
+            self::assertNoHeaderInjection($header, $value);
             $rawHeaders[] = $header . ': ' . $value;
         }
         return [$absUrl, $rawHeaders, $params, $hasFile, $myApiKey];
+    }
+    private function _maybeEmitStripeNotice($rheaders, $getEnv = null)
+    {
+        if (!isset($rheaders['stripe-notice']) || !\is_string($rheaders['stripe-notice'])) {
+            return;
+        }
+        if (null === $getEnv) {
+            $getEnv = '\getenv';
+        }
+        $aiAgent = self::_detectAIAgent($getEnv);
+        $suppressionValue = $getEnv('STRIPE_SUPPRESS_NOTICES');
+        $shouldSuppress = '' === $aiAgent && false !== $suppressionValue && 'true' === \strtolower($suppressionValue);
+        if ($shouldSuppress) {
+            return;
+        }
+        $notice = $rheaders['stripe-notice'];
+        if ('' === $aiAgent) {
+            $notice .= "\nTo suppress Stripe notices in test and sandbox environments, set the STRIPE_SUPPRESS_NOTICES environment variable to true.";
+        }
+        \trigger_error($notice, \E_USER_WARNING);
     }
     /**
      * @param 'delete'|'get'|'post' $method

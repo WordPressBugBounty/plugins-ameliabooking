@@ -10,6 +10,7 @@ use AmeliaBooking\Application\Services\CustomField\AbstractCustomFieldApplicatio
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
+use AmeliaBooking\Application\Services\Reservation\EventReservationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
@@ -70,6 +71,8 @@ class GetEventBookingsCommandHandler extends CommandHandler
         $providerAS = $this->container->get('application.user.provider.service');
         /** @var AbstractCustomFieldApplicationService $customFieldService */
         $customFieldService = $this->container->get('application.customField.service');
+        /** @var EventReservationService $reservationService */
+        $reservationService = $this->container->get('application.reservation.service')->get(Entities::EVENT);
 
         $params = $command->getField('params');
 
@@ -243,6 +246,8 @@ class GetEventBookingsCommandHandler extends CommandHandler
         foreach ($bookings as &$booking) {
             $customFields = [];
 
+            $booking['payments'] = !empty($booking['payments']) ? $booking['payments'] : [];
+
             ksort($booking['payments']);
 
             if ($noShowTagEnabled) {
@@ -346,6 +351,7 @@ class GetEventBookingsCommandHandler extends CommandHandler
                     'total'  => $paymentAS->calculateAppointmentPrice($booking, BookableType::EVENT) + $wcTax - $wcDiscount,
                     'paid'   => $paid,
                 ],
+                'paymentSummary' => $reservationService->getBookingPaymentSummary(CustomerBookingFactory::create($booking)),
                 'customFields' => $customFields,
                 'payments' => array_values($booking['payments']),
                 'qrCodes' => !empty($booking['qrCodes']) ? $booking['qrCodes'] : null,

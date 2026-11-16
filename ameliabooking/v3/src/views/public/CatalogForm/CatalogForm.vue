@@ -70,9 +70,9 @@ onMounted(() => {
 
   store.commit('shortcodeParams/setForm', 'catalogForm')
 
-  document
-    .getElementById('amelia-v2-booking-' + shortcodeData.value.counter)
-    .classList.add('amelia-v2-booking-' + shortcodeData.value.counter + '-loaded')
+  if (ameliaMountElement) {
+    ameliaMountElement.classList.add('amelia-v2-booking-' + shortcodeData.value.counter + '-loaded')
+  }
 
   useAction(store, {}, 'ViewContent', 'appointment', null, null)
 
@@ -95,6 +95,7 @@ const amSettings = inject('settings')
 
 // * Shortcode
 const shortcodeData = inject('shortcodeData')
+const ameliaMountElement = inject('ameliaMountElement', null)
 
 // * Define store
 const store = useStore()

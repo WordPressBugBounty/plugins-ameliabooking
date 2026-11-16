@@ -261,11 +261,6 @@ import {
 } from '../../../../../../assets/js/admin/payment'
 import { getFrontedFormattedDate } from '../../../../../../assets/js/common/date'
 import { useFormattedPrice } from '../../../../../../assets/js/common/formatting'
-import {
-  useAppointmentBookingAmountData,
-  useAppointmentServicePrice,
-  useChangedBookingPrice,
-} from '../../../../../../assets/js/common/appointments'
 import { useColorTransparency } from '../../../../../../assets/js/common/colorManipulation'
 
 // * Props
@@ -321,33 +316,13 @@ let paymentData = computed(() => {
   let amountData = []
 
   appointmentBookings.value.forEach((booking, index) => {
-    let changedBookingPrice = useChangedBookingPrice(
-      store.getters['appointment/getAppointmentData'],
-      props.savedAppointment,
-      booking,
-      service.value,
-    )
-
-    amountData.push(
-      useAppointmentBookingAmountData(
-        store,
-        {
-          price: !changedBookingPrice
-            ? booking.price
-            : useAppointmentServicePrice(service.value, booking.persons, booking.duration),
-          persons: booking.persons,
-          aggregatedPrice: booking.aggregatedPrice,
-          extras: booking.extras.filter((e) => 'id' in e && e.id),
-          serviceId: store.getters['appointment/getServiceId'],
-          tax: booking.tax,
-          coupon: booking.coupon,
-          wcTax: booking.payments
-            .filter((p) => p.wcOrderId && p.wcItemTaxValue)
-            .reduce((sum, payment) => sum + payment.wcItemTaxValue, 0),
-        },
-        false,
-      ),
-    )
+    amountData.push({
+      total: booking.paymentSummary.subtotal,
+      bookable: booking.paymentSummary.bookable,
+      discount: booking.paymentSummary.discount,
+      tax: booking.paymentSummary.tax,
+      wcTax: booking.paymentSummary.wcTax,
+    })
 
     amountData[index].deposit =
       booking.payments.length &&

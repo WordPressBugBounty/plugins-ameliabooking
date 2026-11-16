@@ -14,6 +14,7 @@ use AmeliaBooking\Domain\Factory\Bookable\Service\PackageFactory;
 use AmeliaBooking\Infrastructure\Connection;
 use AmeliaBooking\Infrastructure\DB\WPDB\Statement;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
+use AmeliaBooking\Infrastructure\Common\LikeSearchHelper;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Bookable\PackagesServicesLocationsTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Bookable\PackagesServicesProvidersTable;
@@ -215,7 +216,7 @@ class PackageRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getByCriteria($criteria)
+    public function getByCriteria($criteria): Collection
     {
         $params = [];
         $where = [];
@@ -262,7 +263,7 @@ class PackageRepository extends AbstractRepository
 
             foreach ($terms as $term) {
                 $param = ":search{$termIndex}";
-                $params[$param] = "%{$term}%";
+                $params[$param] = LikeSearchHelper::contains($term);
 
                 $where[] = "(
                         p.name LIKE {$param}
@@ -548,7 +549,7 @@ class PackageRepository extends AbstractRepository
         return call_user_func([static::FACTORY, 'createCollection'], $rows)->getItem($id);
     }
 
-    public function getCount($criteria)
+    public function getCount($criteria): int
     {
         $params = [];
         $where = [];
@@ -561,7 +562,7 @@ class PackageRepository extends AbstractRepository
 
                 foreach ($terms as $term) {
                     $param = ":search{$termIndex}";
-                    $params[$param] = "%{$term}%";
+                    $params[$param] = LikeSearchHelper::contains($term);
 
                     $where[] = "(
                         p.name LIKE {$param}
