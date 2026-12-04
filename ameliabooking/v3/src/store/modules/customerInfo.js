@@ -183,7 +183,7 @@ export default {
 
     setCurrentUser(state, payload) {
       state.id = payload.id
-      state.externalid = payload.externalid
+      state.externalId = payload.externalId
       state.firstName = payload.firstName
       state.lastName = payload.lastName
       state.email = payload.email

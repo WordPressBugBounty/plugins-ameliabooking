@@ -3312,6 +3312,29 @@ namespace AmeliaVendor {
     array (
     ),
   ),
+  'Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaStayCollector' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AmeliaStayCollector',
+    'isabstract' => false,
+    'namespace' => 'Melograno\\UsageTracker\\Collectors\\Plugin',
+    'extends' => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaStayCollector',
+    'implements' => 
+    array (
+      0 => 'Melograno\\UsageTracker\\Collectors\\ConsentNoticeCollectorInterface',
+    ),
+  ),
+  'Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaStayFeatureTelemetry' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AmeliaStayFeatureTelemetry',
+    'isabstract' => false,
+    'namespace' => 'Melograno\\UsageTracker\\Collectors\\Plugin',
+    'extends' => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaStayFeatureTelemetry',
+    'implements' => 
+    array (
+    ),
+  ),
   'Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsCollector' => 
   array (
     'type' => 'class',
@@ -3322,6 +3345,17 @@ namespace AmeliaVendor {
     'implements' => 
     array (
       0 => 'Melograno\\UsageTracker\\Collectors\\ConsentNoticeCollectorInterface',
+    ),
+  ),
+  'Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsFeatureTelemetry' => 
+  array (
+    'type' => 'class',
+    'classname' => 'IvyFormsFeatureTelemetry',
+    'isabstract' => false,
+    'namespace' => 'Melograno\\UsageTracker\\Collectors\\Plugin',
+    'extends' => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsFeatureTelemetry',
+    'implements' => 
+    array (
     ),
   ),
   'Melograno\\UsageTracker\\Collectors\\Plugin\\WpDataTablesCollector' => 

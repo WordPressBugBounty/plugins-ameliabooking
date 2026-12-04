@@ -52,7 +52,7 @@ class IcsApplicationService
      *
      * @return array
      */
-    private function getIcsStatuses(): array
+    public function getIcsStatuses(): array
     {
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');

@@ -67,9 +67,9 @@ into the provider cabinet (see §3).
 ## 2. Make authenticated requests
 
 Send the token as a Bearer header on every subsequent `/mobile/v1/*` call
-(`MobileV1.php`). Cabinet context is forced by `MobileV1Controller` — do **not**
-send `?source=cabinet-provider` (the web Employee Panel still does; the mobile
-controllers unset client `source` and call `forceCabinetContext()`). List endpoints
+(`MobileV1.php`). The mobile context (`mobile-provider`) is forced by `MobileV1Controller` —
+do **not** send `?source=` (the web Employee Panel still sends `cabinet-provider`; the mobile
+controllers unset client `source` and call `forceMobileContext()`). List endpoints
 also strip client `providerId` / `providers` so the token owner cannot be overridden.
 
 ```http
@@ -93,7 +93,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ## 2a. Mobile data endpoints (use these, not `/api/v1/*`)
 
 The `/api/v1/*` routes require the admin API key and won't accept the JWT. Use the
-`/mobile/v1/*` routes. All take `Authorization: Bearer <token>`; cabinet-provider
+`/mobile/v1/*` routes. All take `Authorization: Bearer <token>`; mobile-provider
 context is forced by the route.
 
 | Operation                | Method & path                                | Body         | Scoping |
@@ -101,9 +101,10 @@ context is forced by the route.
 | List appointments        | `GET /mobile/v1/appointments`                | —            | server forces the token provider; client `providerId` / `providers` are stripped |
 | Appointment detail       | `GET /mobile/v1/appointments/{id}`           | —            | provider-checked |
 | Update appt. status       | `POST /mobile/v1/appointments/status/{id}`   | `{ status }` | provider-checked; returns new status in `data.status` |
+| Edit appointment         | `POST /mobile/v1/appointments/{id}`          | the appointment as the web panel sends it: `{ bookings, removedBookings, bookingStart, timeZone?, serviceId, providerId, locationId, notifyParticipants, … }` | same handler as the web update; provider-checked (own appointments, `allowWriteAppointments`); a booking without `status` gets the service default |
 | List events              | `GET /mobile/v1/events`                      | —            | provider-scoped |
 | Event detail             | `GET /mobile/v1/events/{id}`                 | —            | provider-scoped |
-| Filter entities          | `GET /mobile/v1/entities`                    | —            | cabinet-provider; `types` e.g. `categories,employees,locations,packages` |
+| Filter entities          | `GET /mobile/v1/entities`                    | —            | mobile-provider; `types` e.g. `categories,employees,locations,packages` |
 | Filter customers         | `GET /mobile/v1/customers`                   | —            | provider-scoped; `page`, `limit`, `search`, `skipCount` |
 
 ### Pagination (for infinite scroll / load-on-scroll)
@@ -152,7 +153,8 @@ Different sites run different plugin builds, so the app negotiates compatibility
 ```http
 GET {site}/wp-admin/admin-ajax.php?action=wpamelia_api&call=/mobile/info
 → 200 { "message": "success",
-        "data": { "pluginVersion": "9.5", "mobileApi": { "min": 1, "max": 1 } } }
+        "data": { "pluginVersion": "9.10", "mobileApi": { "min": 1, "max": 3 },
+                  "licenseOk": true, "features": { "pushNotifications": true } } }
 ```
 
 - `mobileApi.{min,max}` = inclusive range of mobile-API **contract** versions this
@@ -187,9 +189,15 @@ no-Bearer `/mobile/v1/*` → `409 {reauthorize:true}`).
 > raise `MOBILE_API_MIN` only when deliberately dropping support for an old app
 > contract (this forces those app builds to update).
 
+Contract versions: v2 adds `POST /mobile/v1/authenticate`; v3 adds booking and event
+booking status updates, appointment creation and editing (options, slots, customers,
+appointments) and the calendar routes. The app keeps declaring the oldest contract it needs (2) for
+the table above and enables a newer contract's features when `mobileApi.max` reaches
+it, so a newer app still works against an older plugin.
+
 ## 2c. Push notifications (`/mobile/v1/*`)
 
-Bearer JWT only — `source=cabinet-provider` is **not** required (cabinet context is forced
+Bearer JWT only — no `source` param is required (mobile context is forced
 server-side by `MobileV1Controller`).
 
 | Operation | Method & path | Body | Notes |
@@ -265,7 +273,7 @@ employee) or `admin` (an admin using the employee panel). Branch the UI on
 | Employee-only check           | `getAuthenticatedUserResponse` (`type !== cabinetType`) |
 | Role constants / WP mapping   | `src/Domain/Entity/User/AbstractUser.php`, `src/Infrastructure/WP/UserRoles/UserRoles.php` |
 | Mobile data routes            | `src/Infrastructure/Routes/Mobile/MobileV1.php` (`/mobile/v1/appointments`, `/mobile/v1/events`, …) |
-| Cabinet context (forced)      | `src/Application/Controller/Mobile/MobileV1Controller.php` → `forceCabinetContext()` |
+| Mobile context (forced)       | `src/Application/Controller/Mobile/MobileV1Controller.php` → `forceMobileContext()` |
 | `reauthorize` (not 401)       | `src/Application/Controller/Controller.php` → `__invoke` (maps RESULT_ERROR to 409/500) |
 | Version handshake             | `src/Application/Controller/Mobile/GetMobileInfoController.php`, route in `src/Infrastructure/Routes/Mobile/MobileV1.php` |
 | Mobile payment settings       | `GET /mobile/v1/settings` → `GetMobileSettingsMobileController` / `GetMobileSettingsCommandHandler` |
@@ -285,4 +293,4 @@ employee) or `admin` (an admin using the employee panel). Branch the UI on
 - **Mobile app:** `__tests__/api.test.ts` (`npm test`) locks the security-critical client
   invariants: never sends the admin `Amelia` key, never sends a client `providerId`, and
   re-logs-in on the `reauthorize` body flag. `/mobile/v1/*` does not require a client
-  `source` param (`MobileV1Controller` forces cabinet-provider).
+  `source` param (`MobileV1Controller` forces mobile-provider).

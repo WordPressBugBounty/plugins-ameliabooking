@@ -116,7 +116,7 @@ class GetEventCommandHandler extends CommandHandler
 
         $timeZone = !empty($command->getField('params')['timeZone'])
             ? $command->getField('params')['timeZone']
-            : ($user->getType() === Entities::PROVIDER ? $providerAS->getTimeZone($user) : null);
+            : ($user->getType() === Entities::PROVIDER ? $providerAS->getUserTimeZone($user) : null);
 
         if ($timeZone) {
             /** @var EventPeriod $period */

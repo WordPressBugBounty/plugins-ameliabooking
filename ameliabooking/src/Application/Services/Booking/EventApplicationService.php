@@ -1844,7 +1844,7 @@ class EventApplicationService
      * @return array
      * @throws InvalidArgumentException
      */
-    public function getEventInfo($event, $isFrontEnd = false)
+    public function getEventInfo($event, $isFrontEnd = false): array
     {
         /** @var EventReservationService $reservationService */
         $reservationService = $this->container->get('application.reservation.service')->get(Entities::EVENT);
@@ -1907,14 +1907,19 @@ class EventApplicationService
             }
         }
 
+        $isAllowedWaiting = $waitingListService->isAllowedWaitingForEventBooking($event, null);
+
         $info = [
             'bookable'   =>
                 $reservationService->isBookable($event, $currentDateTime) &&
-                ($reservationService->hasFreePlaces($event, null) || $waitingListService->isAllowedWaitingForEventBooking($event, null)) &&
+                ($reservationService->hasFreePlaces($event, null) || $isAllowedWaiting) &&
                 !$minimumReached,
             'upcoming'   => $currentDateTime < $bookingOpens,
             'full'       => ($event->getMaxCapacity()->getValue() <= $persons['booked']
-                    && $currentDateTime < $event->getPeriods()->getItem(0)->getPeriodStart()->getValue())
+                    && (
+                        $currentDateTime < $event->getPeriods()->getItem(0)->getPeriodStart()->getValue() ||
+                        $currentDateTime < $bookingCloses
+                    ))
                 || ($peopleWaiting && !($currentDateTime > $bookingCloses || $minimumReached)),
             'opened'      => ($currentDateTime > $bookingOpens) && ($currentDateTime < $bookingCloses),
             'closed'      => $currentDateTime > $bookingCloses || $minimumReached,
@@ -1941,7 +1946,7 @@ class EventApplicationService
                     }
                 }
             } else {
-                $waitingCapacity = $eventSettings['waitingList']['maxCapacity'];
+                $waitingCapacity = (int)($eventSettings['waitingList']['maxCapacity'] ?? 0);
             }
         }
 

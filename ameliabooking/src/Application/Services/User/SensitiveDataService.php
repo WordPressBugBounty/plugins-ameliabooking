@@ -184,4 +184,54 @@ class SensitiveDataService
 
         return false;
     }
+
+    /**
+     * Strips staff-only fields (internal notes and Zoom host start URL) from a serialized appointment array.
+     *
+     * @param array<string, mixed> $appointment
+     * @param int|null             $onlyBookingId
+     *
+     * @return array<string, mixed>
+     */
+    public static function stripStaffAppointmentFields(array $appointment, ?int $onlyBookingId = null): array
+    {
+        if (array_key_exists('internalNotes', $appointment)) {
+            $appointment['internalNotes'] = null;
+        }
+
+        if (array_key_exists('note', $appointment)) {
+            $appointment['note'] = null;
+        }
+
+        if (array_key_exists('zoomHostLink', $appointment)) {
+            $appointment['zoomHostLink'] = null;
+        }
+
+        if (
+            isset($appointment['zoomMeeting']) &&
+            is_array($appointment['zoomMeeting']) &&
+            array_key_exists('startUrl', $appointment['zoomMeeting'])
+        ) {
+            $appointment['zoomMeeting']['startUrl'] = null;
+        }
+
+        if (
+            $onlyBookingId !== null &&
+            isset($appointment['bookings']) &&
+            is_array($appointment['bookings'])
+        ) {
+            $appointment['bookings'] = array_values(
+                array_filter(
+                    $appointment['bookings'],
+                    static function ($bookingItem) use ($onlyBookingId): bool {
+                        return is_array($bookingItem) &&
+                            isset($bookingItem['id']) &&
+                            (int)$bookingItem['id'] === $onlyBookingId;
+                    }
+                )
+            );
+        }
+
+        return $appointment;
+    }
 }

@@ -23,12 +23,15 @@
       :label-slots-selected="props.labelSlotsSelected"
       :label-waiting-list="props.labelWaitingList"
       :busyness="busyness"
-      :date="props.date"
+      :date="keepsViewSelection ? calendarEventDate : props.date"
       :service-id="props.serviceId"
       :tax-visibility="props.taxVisibility"
       :tax-label="props.taxLabel"
       :tax-label-incl="props.taxLabelIncl"
       :period-pricing="periodPricing"
+      :view="activeView"
+      :view-switch="props.showListView"
+      :view-labels="props.viewLabels"
       @selected-date="setSelectedDate"
       @selected-time="setSelectedTime"
       @changed-month="changeMonth"
@@ -36,8 +39,20 @@
       @unselect-date="unselectDate"
       @selected-duration="setSelectedDuration"
       @waiting-list-slot="setWaitingListSlot"
+      @change-view="changeView"
+      @more-dates="loadMoreDates"
     ></AmAdvancedSlotCalendar>
   </div>
+
+  <!-- List Skeleton -->
+  <div
+    v-else-if="isListView"
+    class="am-advsc__list"
+    :class="{ 'am-advsc__list-mobile': listSkeletonMobile }"
+  >
+    <AmAdvancedSlotListSkeleton />
+  </div>
+  <!-- /List Skeleton -->
 
   <!-- Skeleton -->
   <el-skeleton
@@ -68,13 +83,22 @@ import { ref, provide, inject, computed, nextTick } from 'vue'
 // * Import from vuex
 import { useStore } from 'vuex'
 
+// * Import Libraries
+import moment from 'moment'
+
 //  * Dedicated component
 import AmAdvancedSlotCalendar from '../../_components/advanced-slot-calendar/AmAdvancedSlotCalendar'
+import AmAdvancedSlotListSkeleton from '../../_components/advanced-slot-calendar/AmAdvancedSlotListSkeleton.vue'
 
 // * Composables
 import { useCartHasItems, useCartItem, useCartStep } from '../../../assets/js/public/cart.js'
 import { useCalendarEvents, useDuration } from '../../../assets/js/common/appointments.js'
 import { useAppointmentSlots, useSlotsPricing } from '../../../assets/js/public/slots'
+import {
+  CALENDAR_PERIOD_WEEKS,
+  useCalendarPeriodWeeks,
+} from '../../../assets/js/common/calendarView'
+import { useSortedDateStrings } from '../../../assets/js/common/helper'
 
 // * Plugin Licence
 let licence = inject('licence')
@@ -177,6 +201,15 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the Step-by-step "Show list view" option: List view first, with the Month / List switch
+  showListView: {
+    type: Boolean,
+    default: false,
+  },
+  viewLabels: {
+    type: Object,
+    default: () => ({}),
+  },
 })
 
 const emits = defineEmits(['loadingSlots'])
@@ -194,6 +227,29 @@ let searchStart = ref(null)
 let searchEnd = ref(null)
 
 let selectedYearMonth = ref('')
+
+// * Calendar view - with the List view shown, the customer can switch to the Month view and back
+let activeView = ref(props.showListView ? 'list' : 'month')
+
+let isListView = computed(() => activeView.value === 'list')
+
+// A switch to the other view kept a selection that the form does not return (rescheduling always
+// returns the booked date), so the Month view marks the kept date until a load applies the form's one
+let keepsViewSelection = ref(false)
+
+// * List view - the loaded weeks, merged with every "More dates" load
+let listPeriod = ref(null)
+
+let listData = ref({ slots: {}, occupied: {}, waitingListSlots: {}, busyness: {} })
+
+let listLoadId = 0
+
+let calendarListState = ref({
+  canLoadMore: false,
+  loadingMore: false,
+  weeks: CALENDAR_PERIOD_WEEKS,
+  emptyWeeks: 0,
+})
 
 function loadSlots(customCallback) {
   let range = useRange(store)
@@ -217,6 +273,10 @@ watch(
 let cWidth = inject('containerWidth', 0)
 
 let checkScreen = computed(() => cWidth.value < 560 || cWidth.value - 240 < 520)
+
+let listSkeletonMobile = computed(
+  () => cWidth.value < 560 || (cWidth.value > 560 && cWidth.value < 640),
+)
 
 let busyness = computed(() => store.getters['booking/getBusyness'])
 
@@ -260,6 +320,8 @@ let useBusySlots = inject('useBusySlots')
 let useSelectedTime = inject('useSelectedTime')
 let useDeselectedDate = inject('useDeselectedDate')
 let useRange = inject('useRange')
+// Free times of a date without those the cart already takes (List view), when the form provides it
+let useDateAvailableSlots = inject('useDateAvailableSlots', null)
 // Cart step controls (optional injections - not needed in customer panel)
 const injectedAddCartStep = inject('addCartStep', null)
 const injectedRemoveCartStep = inject('removeCartStep', null)
@@ -267,6 +329,68 @@ const injectedRemoveCartStep = inject('removeCartStep', null)
 const stepsArray = inject('stepsArray', null)
 // Origin key to detect context (capc = customer panel, cape = employee panel)
 const originKey = inject('originKey', null)
+
+// * List view - days with free (or waiting list) slots and their times
+let calendarListDays = computed(() => {
+  if (!isListView.value) {
+    return []
+  }
+
+  let slots = listData.value.slots
+
+  let waitingSlots = skipWaitingListSlots() ? {} : listData.value.waitingListSlots
+
+  let occupied = props.showBusySlots ? listData.value.occupied : {}
+
+  return useSortedDateStrings([...new Set([...Object.keys(slots), ...Object.keys(waitingSlots)])])
+    .map((date) => {
+      let freeTimes =
+        date in slots
+          ? useDateAvailableSlots
+            ? useDateAvailableSlots(store, date)
+            : Object.keys(slots[date])
+          : []
+
+      let waitingTimes =
+        date in waitingSlots
+          ? filterWaitingListTimes(
+              date,
+              Object.keys(waitingSlots[date]),
+              calendarMinimumDate.value,
+            ).filter((time) => !freeTimes.includes(time))
+          : []
+
+      let busyTimes =
+        date in occupied
+          ? Object.keys(occupied[date]).filter(
+              (time) => !freeTimes.includes(time) && !waitingTimes.includes(time),
+            )
+          : []
+
+      return {
+        date: date,
+        slots: [
+          ...freeTimes.map((time) => ({ time: time, waiting: false, busy: false })),
+          ...waitingTimes.map((time) => ({
+            time: time,
+            waiting: true,
+            busy: false,
+            peopleWaiting: getPeopleWaiting(waitingSlots, date, time),
+          })),
+          ...busyTimes.map((time) => ({ time: time, waiting: false, busy: true })),
+        ].sort((a, b) => a.time.localeCompare(b.time)),
+      }
+    })
+    .filter((day) => day.slots.some((slot) => !slot.busy))
+})
+
+function getPeopleWaiting(waitingSlots, date, time) {
+  let providers = waitingSlots[date][time]
+
+  let peopleWaiting = Array.isArray(providers) && providers.length ? Number(providers[0].w) : 0
+
+  return Number.isFinite(peopleWaiting) ? peopleWaiting : 0
+}
 
 provide('calendarEvents', calendarEvents)
 
@@ -285,6 +409,10 @@ provide('calendarEventSlot', calendarEventSlot)
 provide('calendarStartDate', calendarStartDate)
 
 provide('calendarChangeSideBar', calendarChangeSideBar)
+
+provide('calendarListDays', calendarListDays)
+
+provide('calendarListState', calendarListState)
 
 // Capture DOM clicks inside calendar to compare real day-number clicks vs. gap/padding
 function onCalendarClick(e) {
@@ -495,6 +623,48 @@ function skipWaitingListSlots() {
   )
 }
 
+// Waiting list times of the selected date, none where the waiting list is not offered
+function getSelectedDateWaitingListTimes(minimumDateTime) {
+  if (skipWaitingListSlots()) {
+    return []
+  }
+
+  const selectedDate = store.getters['booking/getMultipleAppointmentsDate']
+
+  return selectedDate && calendarWaitingListSlots.value[selectedDate]
+    ? filterWaitingListTimes(
+        selectedDate,
+        Object.keys(calendarWaitingListSlots.value[selectedDate]),
+        minimumDateTime,
+      )
+    : []
+}
+
+// Checks a kept waiting list selection against reloaded slots, as selecting the time again would
+function refreshWaitingListSelection() {
+  const selectedTime = store.getters['booking/getMultipleAppointmentsTime']
+
+  // The time was cleared or is a free slot now, so the regular steps come back
+  if (!calendarWaitingListTimes.value.includes(selectedTime)) {
+    setWaitingListSlot(false)
+
+    return
+  }
+
+  const providers =
+    calendarWaitingListSlots.value[store.getters['booking/getMultipleAppointmentsDate']][
+      selectedTime
+    ]
+
+  const providerId =
+    store.getters['appointmentWaitingListOptions/getWaitingListOptions'].selectedProviderId
+
+  // Listed providers are fully booked and have waiting list room, so the chosen one stays while listed
+  const provider = providers.find((p) => p.e === providerId) || providers[0]
+
+  setWaitingListSlot(true, Number(provider.w) || 0, provider.e)
+}
+
 function unselectDate() {
   useDeselectedDate(store)
 
@@ -521,7 +691,129 @@ function renderedMonth(data) {
   searchEnd.value = data.end
 }
 
+function changeView(view) {
+  if (activeView.value === view) {
+    return
+  }
+
+  activeView.value = view
+
+  // drop the list loads that are still on the way
+  listLoadId++
+
+  listPeriod.value = null
+
+  listData.value = { slots: {}, occupied: {}, waitingListSlots: {}, busyness: {} }
+
+  calendarListState.value = {
+    canLoadMore: false,
+    loadingMore: false,
+    weeks: CALENDAR_PERIOD_WEEKS,
+    emptyWeeks: 0,
+  }
+
+  selectedYearMonth.value = ''
+
+  // load the dates around the selected one, so the selection stays (List view: listSlotsParams)
+  let date = calendarEventDate.value
+
+  searchStart.value =
+    date && view === 'month'
+      ? moment(date, 'YYYY-MM-DD').startOf('month').subtract(6, 'days').format('YYYY-MM-DD')
+      : null
+
+  searchEnd.value =
+    date && view === 'month'
+      ? moment(date, 'YYYY-MM-DD').endOf('month').add(12, 'days').format('YYYY-MM-DD')
+      : null
+
+  getSlots(() => {}, false, true)
+}
+
+function loadMoreDates() {
+  if (!listPeriod.value || listPeriod.value.last || calendarListState.value.loadingMore) {
+    return
+  }
+
+  getSlots(() => {}, true)
+}
+
+// List view loads four weeks at a time, from the first date that can be booked. Back on the step,
+// it loads again up to the end of the weeks loaded before, so the selected date is listed
+function listSlotsParams(loadMore, viewChange) {
+  return {
+    startDateTime:
+      loadMore && listPeriod.value
+        ? moment(listPeriod.value.end, 'YYYY-MM-DD').add(1, 'days').format('YYYY-MM-DD')
+        : null,
+    endDateTime: loadMore ? null : searchEnd.value,
+    monthsLoad: 0,
+    // a switch from the Month view loads the four week blocks up to the selected date
+    weeksLoad:
+      viewChange && calendarEventDate.value
+        ? useCalendarPeriodWeeks(calendarEventDate.value)
+        : CALENDAR_PERIOD_WEEKS,
+  }
+}
+
+function setListData(listLoad, slots, occupied, waitingListSlots, busyness, period) {
+  let loadedWeeksEmpty =
+    !Object.keys(slots).length &&
+    (skipWaitingListSlots() || !Object.keys(waitingListSlots || {}).length)
+
+  // More dates searches four weeks, a load again with the saved end date (Back, duration change)
+  // searches the whole period, so count its full weeks
+  let loadedWeeks = CALENDAR_PERIOD_WEEKS
+
+  if (!listLoad.more && period) {
+    let periodStart = moment(period.start, 'YYYY-MM-DD')
+
+    let periodDays = moment(period.end, 'YYYY-MM-DD').diff(periodStart, 'days') + 1
+
+    loadedWeeks = Math.max(CALENDAR_PERIOD_WEEKS, Math.floor(periodDays / 7))
+  }
+
+  let data = listLoad.more
+    ? {
+        slots: { ...listData.value.slots, ...slots },
+        occupied: { ...listData.value.occupied, ...occupied },
+        waitingListSlots: { ...listData.value.waitingListSlots, ...waitingListSlots },
+        busyness: { ...listData.value.busyness, ...busyness },
+      }
+    : { slots, occupied, waitingListSlots: waitingListSlots || {}, busyness }
+
+  listData.value = data
+
+  listPeriod.value = period
+    ? {
+        start: listLoad.more && listPeriod.value ? listPeriod.value.start : period.start,
+        end: period.end,
+        last: period.last,
+      }
+    : null
+
+  // saved with the selected date, so these weeks are loaded again when the customer comes back
+  searchStart.value = listPeriod.value ? listPeriod.value.start : null
+
+  searchEnd.value = listPeriod.value ? listPeriod.value.end : null
+
+  calendarListState.value = {
+    canLoadMore: !!listPeriod.value && !listPeriod.value.last,
+    loadingMore: false,
+    // weeks in the list, so the heading counts every More dates load
+    weeks: (listLoad.more ? calendarListState.value.weeks : 0) + loadedWeeks,
+    // weeks loaded in a row without free dates, so the message counts every More dates load
+    emptyWeeks: loadedWeeksEmpty
+      ? (listLoad.more ? calendarListState.value.emptyWeeks : 0) + loadedWeeks
+      : 0,
+  }
+
+  return data
+}
+
 function getSlotsCallback(
+  listLoad,
+  keptSelection,
   slots,
   occupied,
   minimumDateTime,
@@ -533,7 +825,25 @@ function getSlotsCallback(
   waitingListSlots = {},
   requestedServiceId,
   requestedCartItemIndex,
+  period = null,
 ) {
+  if (listLoad) {
+    // another view or a newer load has replaced this one
+    if (listLoad.id !== listLoadId) {
+      return
+    }
+
+    let data = setListData(listLoad, slots, occupied, waitingListSlots, busyness, period)
+
+    slots = data.slots
+
+    occupied = data.occupied
+
+    waitingListSlots = data.waitingListSlots
+
+    busyness = data.busyness
+  }
+
   calendarMinimumDate.value = minimumDateTime
   calendarMaximumDate.value = maximumDateTime
 
@@ -554,6 +864,7 @@ function getSlotsCallback(
     searchEnd,
     requestedServiceId,
     requestedCartItemIndex,
+    getSelectedDateWaitingListTimes(minimumDateTime),
   )
 
   if (props.serviceId) {
@@ -577,34 +888,52 @@ function getSlotsCallback(
       : result.calendarStartDate
   }
 
-  if ('calendarEventSlot' in result) {
-    calendarEventSlot.value = result.calendarEventSlot
+  // More dates only adds the next weeks, so the selected date and time stay as they are
+  if (!listLoad || !listLoad.more) {
+    keepsViewSelection.value = false
+
+    if ('calendarEventSlot' in result) {
+      calendarEventSlot.value = result.calendarEventSlot
+    }
+
+    if ('calendarEventSlots' in result) {
+      calendarEventSlots.value = result.calendarEventSlots
+    }
+
+    if ('calendarEventDate' in result) {
+      calendarEventDate.value = result.calendarEventDate
+    }
   }
 
-  if ('calendarEventSlots' in result) {
-    calendarEventSlots.value = result.calendarEventSlots
-  }
+  // A switch to the other view keeps the selected date and time, also when the form selects
+  // another one on every load (rescheduling selects the booked time)
+  if (
+    keptSelection &&
+    keptSelection.date in slots &&
+    (!keptSelection.time || keptSelection.time in slots[keptSelection.date]) &&
+    (keptSelection.date !== calendarEventDate.value ||
+      keptSelection.time !== calendarEventSlot.value)
+  ) {
+    keepsViewSelection.value = true
 
-  if ('calendarEventDate' in result) {
-    calendarEventDate.value = result.calendarEventDate
+    calendarStartDate.value = keptSelection.date
+
+    calendarEventDate.value = keptSelection.date
+
+    calendarEventSlot.value = keptSelection.time
+
+    calendarEventSlots.value = useDateAvailableSlots
+      ? useDateAvailableSlots(store, keptSelection.date)
+      : Object.keys(slots[keptSelection.date])
   }
 
   calendarEventBusySlots.value = calendarEventDate.value ? useBusySlots(store) : []
 
   // Refresh waiting list times for currently selected date (clear if none)
-  if (!skipWaitingListSlots()) {
-    const selectedDate = store.getters['booking/getMultipleAppointmentsDate']
-    if (selectedDate && calendarWaitingListSlots.value[selectedDate]) {
-      calendarWaitingListTimes.value = filterWaitingListTimes(
-        selectedDate,
-        Object.keys(calendarWaitingListSlots.value[selectedDate] || {}),
-        minimumDateTime,
-      )
-    } else {
-      calendarWaitingListTimes.value = []
-    }
-  } else {
-    calendarWaitingListTimes.value = []
+  calendarWaitingListTimes.value = getSelectedDateWaitingListTimes(minimumDateTime)
+
+  if (store.getters['appointmentWaitingListOptions/getIsWaitingListSlot']) {
+    refreshWaitingListSelection()
   }
 
   nextTick(() => {
@@ -616,8 +945,17 @@ function getSlotsCallback(
   })
 }
 
-function getSlots(customCallback) {
-  calendarSlotsLoading.value = true
+function getSlots(customCallback, loadMore = false, viewChange = false) {
+  if (loadMore) {
+    calendarListState.value.loadingMore = true
+  } else {
+    calendarSlotsLoading.value = true
+  }
+
+  // the selection before a switch to the other view, kept by the reload
+  const keptSelection = viewChange
+    ? { date: calendarEventDate.value, time: calendarEventSlot.value }
+    : null
 
   emits('loadingSlots', true)
 
@@ -627,7 +965,10 @@ function getSlots(customCallback) {
       endDateTime: searchEnd.value,
     },
     props.slotsParams,
+    isListView.value ? listSlotsParams(loadMore, viewChange) : {},
   )
+
+  const listLoad = isListView.value ? { id: ++listLoadId, more: loadMore } : null
 
   const cartItemIndex = store.getters['booking/getCartItemIndex']
 
@@ -642,7 +983,7 @@ function getSlots(customCallback) {
   useAppointmentSlots(
     slotsParams,
     props.fetchedSlots,
-    getSlotsCallback,
+    (...response) => getSlotsCallback(listLoad, keptSelection, ...response),
     customCallback,
     store.getters['appointmentWaitingListOptions/getOptions'],
     // Resolve at response time from reactive sources so a service switch can
@@ -658,7 +999,16 @@ function getSlots(customCallback) {
       return props.isPackage ? slotsParams.serviceId : null
     },
     cartItemIndex,
-  )
+  ).catch((error) => {
+    // a failed More dates load must not keep the button disabled
+    if (listLoad && listLoad.more && listLoad.id === listLoadId) {
+      calendarListState.value.loadingMore = false
+
+      emits('loadingSlots', false)
+    }
+
+    throw error
+  })
 }
 
 function unsetData() {

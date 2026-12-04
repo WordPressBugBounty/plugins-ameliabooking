@@ -126,11 +126,13 @@ class HelperService
      * @param string   $secret
      * @param int|null $expireTimeStamp
      * @param int      $loginType
+     * @param int|null $userId
+     * @param int|null $wpUserId
      *
      * @return mixed
      * @throws Exception
      */
-    public function getGeneratedJWT($email, $secret, $expireTimeStamp, $loginType)
+    public function getGeneratedJWT($email, $secret, $expireTimeStamp, $loginType, $userId = null, $wpUserId = null)
     {
         $now = new DateTime();
 
@@ -140,6 +142,14 @@ class HelperService
             'email' => $email,
             'wp'    => $loginType
         ];
+
+        if ($userId !== null && (int)$userId > 0) {
+            $data['id'] = (int)$userId;
+        }
+
+        if ($wpUserId !== null && (int)$wpUserId > 0) {
+            $data['wpUserId'] = (int)$wpUserId;
+        }
 
         if ($expireTimeStamp !== null) {
             $data['exp'] = $expireTimeStamp;
@@ -151,12 +161,32 @@ class HelperService
     /**
      * Short signature for employee approve links. The booking id is already in the URL,
      * so the token only proves the link was issued with the provider panel secret.
-     *
-     * @param int $bookingId
-     *
-     * @return string
      */
     public function getEmployeeApproveToken(int $bookingId): string
+    {
+        return $this->getEmployeeLinkToken('approve', $bookingId);
+    }
+
+    public function isEmployeeApproveToken(int $bookingId, string $token): bool
+    {
+        return $this->isEmployeeLinkToken('approve', $bookingId, $token);
+    }
+
+    /**
+     * Short signature for employee reject links. Signed over a different action than the
+     * approve link, so neither token works on the other link.
+     */
+    public function getEmployeeRejectToken(int $bookingId): string
+    {
+        return $this->getEmployeeLinkToken('reject', $bookingId);
+    }
+
+    public function isEmployeeRejectToken(int $bookingId, string $token): bool
+    {
+        return $this->isEmployeeLinkToken('reject', $bookingId, $token);
+    }
+
+    private function getEmployeeLinkToken(string $action, int $bookingId): string
     {
         $secret = $this->getProviderUrlJwtSecret();
 
@@ -164,20 +194,14 @@ class HelperService
             return '';
         }
 
-        $mac = hash_hmac('sha256', 'approve|' . $bookingId, $secret, true);
+        $mac = hash_hmac('sha256', $action . '|' . $bookingId, $secret, true);
 
         return substr(rtrim(strtr(base64_encode($mac), '+/', '-_'), '='), 0, 10);
     }
 
-    /**
-     * @param int    $bookingId
-     * @param string $token
-     *
-     * @return bool
-     */
-    public function isEmployeeApproveToken(int $bookingId, string $token): bool
+    private function isEmployeeLinkToken(string $action, int $bookingId, string $token): bool
     {
-        $expected = $this->getEmployeeApproveToken($bookingId);
+        $expected = $this->getEmployeeLinkToken($action, $bookingId);
 
         if ($expected === '' || strlen($token) !== strlen($expected)) {
             return false;
@@ -200,17 +224,19 @@ class HelperService
     }
 
     /**
-     * @param string $email
-     * @param string $type
-     * @param string $dateStartString
-     * @param string $dateEndString
-     * @param string $locale
+     * @param string      $email
+     * @param string|null $type
+     * @param string|null $dateStartString
+     * @param string|null $dateEndString
+     * @param string|null $locale
+     * @param bool        $changePass
+     * @param int|null    $customerId
      *
      * @return string
      *
      * @throws Exception
      */
-    public function getCustomerCabinetUrl($email, $type, $dateStartString, $dateEndString, $locale, $changePass = false): string
+    public function getCustomerCabinetUrl($email, $type, $dateStartString, $dateEndString, $locale, $changePass = false, $customerId = null): string
     {
         $cabinetSettings = $this->container->get('domain.settings.service')->getSetting('roles', 'customerCabinet');
 
@@ -226,24 +252,28 @@ class HelperService
             $cabinetSettings['translations']['url'][$locale] : $cabinetSettings['pageUrl']
         );
 
+        $resolvedCustomerId = is_numeric($customerId) && (int)$customerId > 0 ? (int)$customerId : null;
+
         if ($cabinetURL) {
-            $tokenParam = $type === 'email' || $type === 'whatsapp' ?
+            $tokenParam = ($type === 'email' || $type === 'whatsapp') && !empty($email) && $resolvedCustomerId !== null ?
                 (strpos($cabinetURL, '?') === false ? '?token=' : '&token=') .
                 $this->getGeneratedJWT(
                     $email,
                     $cabinetSettings['urlJwtSecret'],
                     DateTimeService::getNowDateTimeObject()->getTimestamp() + $cabinetSettings['tokenValidTime'],
-                    LoginType::AMELIA_URL_TOKEN
+                    LoginType::AMELIA_URL_TOKEN,
+                    $resolvedCustomerId
                 ) : '';
 
             $cabinetPlaceholder = substr($cabinetURL, -1) === '/' ?
                 substr($cabinetURL, 0, -1) . $tokenParam : $cabinetURL . $tokenParam;
 
             if ($cabinetSettings['filterDate'] && $dateStartString && $dateEndString) {
-                $cabinetPlaceholder .= '&end=' . $dateEndString . '&start=' . $dateStartString;
+                $cabinetPlaceholder .= (strpos($cabinetPlaceholder, '?') === false ? '?' : '&') .
+                    'end=' . $dateEndString . '&start=' . $dateStartString;
             }
 
-            if ($changePass) {
+            if ($changePass && $tokenParam !== '') {
                 $cabinetPlaceholder .= '&changePass=' . $changePass;
             }
 
@@ -254,17 +284,18 @@ class HelperService
     }
 
     /**
-     * @param string $email
-     * @param string $type
-     * @param string $dateStartString
-     * @param string $dateEndString
-     * @param bool $changePass
+     * @param string      $email
+     * @param string|null $type
+     * @param string|null $dateStartString
+     * @param string|null $dateEndString
+     * @param bool        $changePass
+     * @param int|null    $providerId
      *
      * @return string
      *
      * @throws Exception
      */
-    public function getProviderCabinetUrl($email, $type, $dateStartString, $dateEndString, $changePass = false): string
+    public function getProviderCabinetUrl($email, $type, $dateStartString, $dateEndString, $changePass = false, $providerId = null): string
     {
         $cabinetSettings = $this->container->get('domain.settings.service')->getSetting('roles', 'providerCabinet');
 
@@ -272,23 +303,28 @@ class HelperService
 
         $cabinetURL = trim($cabinetSettings['pageUrl']);
 
+        $resolvedProviderId = is_numeric($providerId) && (int)$providerId > 0 ? (int)$providerId : null;
+
         if ($cabinetURL) {
-            $tokenParam = $type === 'email' ? (strpos($cabinetURL, '?') === false ? '?token=' : '&token=') .
+            $tokenParam = $type === 'email' && !empty($email) && $resolvedProviderId !== null ?
+                (strpos($cabinetURL, '?') === false ? '?token=' : '&token=') .
                 $this->getGeneratedJWT(
                     $email,
                     $cabinetSettings['urlJwtSecret'],
                     DateTimeService::getNowDateTimeObject()->getTimestamp() + $cabinetSettings['tokenValidTime'],
-                    LoginType::AMELIA_URL_TOKEN
+                    LoginType::AMELIA_URL_TOKEN,
+                    $resolvedProviderId
                 ) : '';
 
             $cabinetPlaceholder = substr($cabinetURL, -1) === '/' ?
                 substr($cabinetURL, 0, -1) . $tokenParam : $cabinetURL . $tokenParam;
 
             if ($cabinetSettings['filterDate'] && $dateStartString && $dateEndString) {
-                $cabinetPlaceholder .= '&end=' . $dateEndString . '&start=' . $dateStartString;
+                $cabinetPlaceholder .= (strpos($cabinetPlaceholder, '?') === false ? '?' : '&') .
+                    'end=' . $dateEndString . '&start=' . $dateStartString;
             }
 
-            if ($changePass) {
+            if ($changePass && $tokenParam !== '') {
                 $cabinetPlaceholder .= '&changePass=' . $changePass;
             }
 

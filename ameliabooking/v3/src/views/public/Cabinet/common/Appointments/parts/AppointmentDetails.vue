@@ -658,6 +658,10 @@ function selectTime(value) {
 function selectDate(value) {
   if (!value) {
     removeSlots()
+
+    // With no date the picker reopens on the current month, and the cleared slots left all of its days
+    // disabled; the focus handler that loads them doesn't run again while the input keeps focus
+    fetchSlots(null, null, true)
   } else {
     emits('selectDate', value)
   }

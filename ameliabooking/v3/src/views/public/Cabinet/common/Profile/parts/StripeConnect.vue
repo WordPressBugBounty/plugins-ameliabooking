@@ -119,6 +119,7 @@ let store = useStore()
 
 // * Labels
 let amLabels = inject('amLabels')
+const amSettings = inject('settings')
 
 let stripeProvider = computed(() => store.getters['auth/getStripeProvider'])
 
@@ -131,13 +132,13 @@ function clickItem(e) {
 }
 
 function stripeConnect(accountType) {
-  useStripeConnect(store, accountType)
+  useStripeConnect(store, accountType, amSettings)
 
   close()
 }
 
 function stripePreview() {
-  useStripePreview(store)
+  useStripePreview(store, amSettings)
 
   close()
 }

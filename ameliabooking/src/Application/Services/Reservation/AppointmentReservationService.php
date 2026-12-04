@@ -371,11 +371,13 @@ class AppointmentReservationService extends AbstractReservationService
         $maximumAppointmentDateTime,
         $inspectTimeSlot,
         $save
-    ) {
+    ): void {
         /** @var AppointmentApplicationService $appointmentAS */
         $appointmentAS = $this->container->get('application.booking.appointment.service');
         /** @var AppointmentDomainService $appointmentDS */
         $appointmentDS = $this->container->get('domain.booking.appointment.service');
+        /** @var BookingApplicationService $bookingAS */
+        $bookingAS = $this->container->get('application.booking.booking.service');
         /** @var LocationRepository $locationRepository */
         $locationRepository = $this->container->get('domain.locations.repository');
         /** @var UserRepository $userRepository */
@@ -386,6 +388,8 @@ class AppointmentReservationService extends AbstractReservationService
         $settingsDS = $this->container->get('domain.settings.service');
         /** @var WaitingListService $waitingListService */
         $waitingListService = $this->container->get('application.waitingList.service');
+
+        unset($appointmentData['bookings'][0]['id']);
 
         $appointmentStatusChanged = false;
 
@@ -412,17 +416,53 @@ class AppointmentReservationService extends AbstractReservationService
             ->getGeneralSettings()
             ->getDefaultAppointmentStatus();
 
-        $appointmentData['bookings'][0]['status'] = (!empty($appointmentData['packageBookingFromBackend']) ||
-            isset($appointmentData['bookings'][0]['status']) &&
-            $appointmentData['bookings'][0]['status'] === BookingStatus::WAITING) ?
-            $appointmentData['bookings'][0]['status'] : $bookingStatus;
+        $canUseBackendBooking =
+            !empty($appointmentData['packageBookingFromBackend']) &&
+            $bookingAS->isBackendAdminOrManager();
 
-        /** @var Appointment $existingAppointment */
+        if (!$canUseBackendBooking) {
+            unset($appointmentData['packageBookingFromBackend']);
+        }
+
+        $requestedWaitingStatus =
+            !$canUseBackendBooking &&
+            isset($appointmentData['bookings'][0]['status']) &&
+            $appointmentData['bookings'][0]['status'] === BookingStatus::WAITING &&
+            $waitingListService->isWaitingListEnabledForService($service);
+
+        if ($requestedWaitingStatus) {
+            $appointmentData['bookings'][0]['status'] = BookingStatus::WAITING;
+        } elseif (!$canUseBackendBooking || empty($appointmentData['bookings'][0]['status'])) {
+            $appointmentData['bookings'][0]['status'] = $bookingStatus;
+        }
+
+        /** @var Appointment|null $existingAppointment */
         $existingAppointment = $appointmentAS->getAlreadyBookedAppointment(
             $appointmentData,
-            empty($appointmentData['packageBookingFromBackend']),
+            !$canUseBackendBooking,
             $service
         );
+
+        if ($requestedWaitingStatus) {
+            $probeBooking = CustomerBookingFactory::create(
+                [
+                    'persons' => $appointmentData['bookings'][0]['persons'] ?? 1,
+                ]
+            );
+
+            if (
+                !$existingAppointment ||
+                !$waitingListService->isAllowedWaitingForAppointmentBooking($service, $existingAppointment, $probeBooking)
+            ) {
+                $appointmentData['bookings'][0]['status'] = $bookingStatus;
+
+                $existingAppointment = $appointmentAS->getAlreadyBookedAppointment(
+                    $appointmentData,
+                    true,
+                    $service
+                );
+            }
+        }
 
         // an order status only exists for WooCommerce, where Amelia reads it off the actual order - it is
         // never taken from the request, so it must not map the booking status for any other gateway
@@ -910,6 +950,8 @@ class AppointmentReservationService extends AbstractReservationService
             $this->inspectMinimumCancellationTime($appointment->getBookingStart()->getValue(), $minimumCancelTime);
         }
 
+        $previousBookingsCount = $appointmentDS->getBookingsStatusesCount($appointment);
+
         $appointment->getBookings()->getItem($booking->getId()->getValue())->setStatus(
             new BookingStatus($requestedStatus)
         );
@@ -920,16 +962,24 @@ class AppointmentReservationService extends AbstractReservationService
 
         $bookingsCount = $appointmentDS->getBookingsStatusesCount($appointment);
 
+        $pendingTakesSpot = !$settingsDS->getSetting('appointments', 'allowBookingIfPending');
+
         $currentBookedPersons = $bookingsCount['approvedBookings'] +
-            ($settingsDS->getSetting('appointments', 'allowBookingIfPending') ? 0 : $bookingsCount['pendingBookings']);
+            ($pendingTakesSpot ? $bookingsCount['pendingBookings'] : 0);
+
+        $previousBookedPersons = $previousBookingsCount['approvedBookings'] +
+            ($pendingTakesSpot ? $previousBookingsCount['pendingBookings'] : 0);
 
         $serviceSettings = $service->getSettings() && json_decode($service->getSettings()->getValue(), true) ?
             json_decode($service->getSettings()->getValue(), true) : null;
 
+        // Only a change that adds people is checked: an appointment can already be over capacity (e.g. the
+        // capacity was lowered after booking), and cancelling or rejecting a booking there must still work.
         if (
-            $currentBookedPersons > $capacity || (
+            ($currentBookedPersons > $capacity && $currentBookedPersons > $previousBookedPersons) || (
             isset($serviceSettings['waitingList']['enabled']) && $serviceSettings['waitingList']['enabled'] &&
-            $bookingsCount['waitingBookings'] > $serviceSettings['waitingList']['maxCapacity'])
+            $bookingsCount['waitingBookings'] > $serviceSettings['waitingList']['maxCapacity'] &&
+            $bookingsCount['waitingBookings'] > $previousBookingsCount['waitingBookings'])
         ) {
             throw new BookingUnavailableException();
         }
@@ -1897,12 +1947,17 @@ class AppointmentReservationService extends AbstractReservationService
             /** @var HelperService $helperService */
             $helperService = $this->container->get('application.helper.service');
 
+            /** @var Id|null $customerEntityId */
+            $customerEntityId = $customer->getId();
+
             $customerCabinetUrl = $helperService->getCustomerCabinetUrl(
                 $customer->getEmail()->getValue(),
-                'email',
+                null,
                 $appointment->getBookingStart()->getValue()->format('Y-m-d'),
                 $appointment->getBookingEnd()->getValue()->format('Y-m-d'),
-                $infoJson['locale']
+                is_array($infoJson) && !empty($infoJson['locale']) ? $infoJson['locale'] : '',
+                false,
+                $customerEntityId ? $customerEntityId->getValue() : null
             );
         }
 
@@ -2004,12 +2059,17 @@ class AppointmentReservationService extends AbstractReservationService
             /** @var HelperService $helperService */
             $helperService = $this->container->get('application.helper.service');
 
+            /** @var Id|null $customerEntityId */
+            $customerEntityId = $customer->getId();
+
             $customerCabinetUrl = $helperService->getCustomerCabinetUrl(
                 $customer->getEmail()->getValue(),
-                'email',
+                null,
                 $appointment->getBookingStart()->getValue()->format('Y-m-d'),
                 $appointment->getBookingEnd()->getValue()->format('Y-m-d'),
-                $infoJson['locale']
+                is_array($infoJson) && !empty($infoJson['locale']) ? $infoJson['locale'] : '',
+                false,
+                $customerEntityId ? $customerEntityId->getValue() : null
             );
         }
 

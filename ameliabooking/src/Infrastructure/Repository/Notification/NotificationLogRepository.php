@@ -300,7 +300,7 @@ class NotificationLogRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws \Exception
      */
-    public function getCustomersNextDayEvents($notificationId, $nextDay = true)
+    public function getCustomersNextDayEvents($notificationId, $nextDay = true): Collection
     {
         $couponsTable  = CouponsTable::getTableName();
         $paymentsTable = PaymentsTable::getTableName();
@@ -371,6 +371,7 @@ class NotificationLogRepository extends AbstractRepository
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,
+                    cb.qrCodes AS booking_qrCodes,
                     cb.info AS booking_info,
                     cb.utcOffset AS booking_utcOffset,
                     cb.aggregatedPrice AS booking_aggregatedPrice,
@@ -575,7 +576,7 @@ class NotificationLogRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws \Exception
      */
-    public function getProvidersNextDayEvents($notificationId, $nextDay)
+    public function getProvidersNextDayEvents($notificationId, $nextDay): Collection
     {
         $couponsTable       = CouponsTable::getTableName();
         $eventsTable        = EventsTable::getTableName();
@@ -656,6 +657,7 @@ class NotificationLogRepository extends AbstractRepository
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,
+                    cb.qrCodes AS booking_qrCodes,
                     cb.persons AS booking_persons,
                     cb.aggregatedPrice AS booking_aggregatedPrice,
                     cb.created AS booking_created,
@@ -860,7 +862,7 @@ class NotificationLogRepository extends AbstractRepository
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function getScheduledEvents($notification)
+    public function getScheduledEvents($notification): Collection
     {
         $eventsTable = EventsTable::getTableName();
 
@@ -945,6 +947,7 @@ class NotificationLogRepository extends AbstractRepository
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,
+                    cb.qrCodes AS booking_qrCodes,
                     cb.info AS booking_info,
                     cb.utcOffset AS booking_utcOffset,
                     cb.aggregatedPrice AS booking_aggregatedPrice,
@@ -1001,9 +1004,9 @@ class NotificationLogRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws \Exception
      */
-    public function getBirthdayCustomers($notificationType)
+    public function getBirthdayCustomers($notificationType): Collection
     {
-        $currentDate = "STR_TO_DATE('" . DateTimeService::getNowDateTimeInUtc() . "', '%Y-%m-%d')";
+        $currentDate = "STR_TO_DATE('" . DateTimeService::getNowDateTimeObjectInUtc()->format('Y-m-d') . "', '%Y-%m-%d')";
 
         $params = [
             ':type'          => AbstractUser::USER_ROLE_CUSTOMER,

@@ -16,6 +16,13 @@
       <span class="am-divider-text">{{ labels.payment_or_pay_with_card }}</span>
     </div>
 
+    <div
+      v-if="settingsValue.payments.stripe.address"
+      class="am-fs__payment-stripe__address-element"
+    >
+      <div :id="'am-stripe-event-address-' + shortcode.counter" class="am-stripe-address"></div>
+    </div>
+
     <div class="am-fs__payment-stripe__payment-element">
       <div :id="'am-stripe-event-pe-' + shortcode.counter" class="am-stripe-pe"></div>
     </div>
@@ -77,8 +84,10 @@ import {
   buildStripeIntentCacheKey,
   cancelActiveStripePaymentIntent,
   clearStripePendingPayment,
+  createStripeAddressElement,
   createStripePaymentElementOptions,
   getActiveStripeCacheName,
+  getStripeBillingDetails,
   invalidateStripePaymentIntentRequest,
   handleStripeCompletionError,
   persistStripePendingPayment,
@@ -122,6 +131,7 @@ let pendingRecaptchaPurpose = null
 let stripeClient = null
 let paymentElements = null
 let paymentElement = null
+let addressElement = null
 let expressCheckoutElement = null
 let intentData = null
 let pendingIntentCacheName = null
@@ -279,8 +289,15 @@ function resetStripeState() {
     // Stripe may already have detached the element during re-initialization.
   }
 
+  try {
+    addressElement?.unmount()
+  } catch (e) {
+    // Stripe may already have detached the element during re-initialization.
+  }
+
   expressCheckoutElement = null
   paymentElement = null
+  addressElement = null
   paymentElements = null
   stripeClient = null
   intentData = null
@@ -295,6 +312,17 @@ function hasExpressPaymentMethods(availablePaymentMethods) {
   }
 
   return Object.keys(availablePaymentMethods).some((key) => !!availablePaymentMethods[key])
+}
+
+function getCustomerBillingDetails() {
+  return {
+    name: (
+      (store.getters['customerInfo/getCustomerFirstName'] || '') +
+      ' ' +
+      (store.getters['customerInfo/getCustomerLastName'] || '')
+    ).trim(),
+    email: store.getters['customerInfo/getCustomerEmail'] || '',
+  }
 }
 
 function stripePaymentReadyForBooking(paymentIntent) {
@@ -394,17 +422,16 @@ async function initializeStripePayment() {
     paymentElement = paymentElements.create(
       'payment',
       createStripePaymentElementOptions({
-        billingDetails: {
-          name: (
-            (store.getters['customerInfo/getCustomerFirstName'] || '') +
-            ' ' +
-            (store.getters['customerInfo/getCustomerLastName'] || '')
-          ).trim(),
-          email: store.getters['customerInfo/getCustomerEmail'] || '',
-        },
+        billingDetails: getCustomerBillingDetails(),
         includeAddress: !!settingsValue.value.payments.stripe.address,
       }),
     )
+
+    if (settingsValue.value.payments.stripe.address) {
+      addressElement = createStripeAddressElement(paymentElements, {
+        name: getCustomerBillingDetails().name,
+      })
+    }
 
     expressCheckoutElement = paymentElements.create('expressCheckout', {
       layout: {
@@ -417,6 +444,13 @@ async function initializeStripePayment() {
 
     if (initVersion !== stripeInitVersion) {
       return
+    }
+
+    const addressTarget = document.getElementById(
+      'am-stripe-event-address-' + shortcode.value.counter,
+    )
+    if (addressElement && addressTarget) {
+      addressElement.mount('#am-stripe-event-address-' + shortcode.value.counter)
     }
 
     const peTarget = document.getElementById('am-stripe-event-pe-' + shortcode.value.counter)
@@ -541,6 +575,9 @@ async function confirmStripePayment(isExpressCheckout = false) {
   store.commit('setLoading', true)
   emits('payment-error', '')
 
+  // Express checkout wallets supply their own billing details.
+  let billingDetails = null
+
   if (!isExpressCheckout) {
     const { error: submitError } = await paymentElements.submit()
 
@@ -551,6 +588,15 @@ async function confirmStripePayment(isExpressCheckout = false) {
           ? 'Please complete the selected payment method'
           : 'Please complete the payment form'
       emits('payment-error', submitError.message || fallbackMessage)
+      store.commit('setLoading', false)
+      return
+    }
+
+    billingDetails = await getStripeBillingDetails(addressElement, getCustomerBillingDetails())
+
+    if (!billingDetails) {
+      paymentInProgress.value = false
+      emits('payment-error', labels.value.payment_address_error)
       store.commit('setLoading', false)
       return
     }
@@ -573,6 +619,7 @@ async function confirmStripePayment(isExpressCheckout = false) {
       elements: paymentElements,
       confirmParams: {
         return_url: completionReturnUrl,
+        ...(billingDetails ? { payment_method_data: { billing_details: billingDetails } } : {}),
       },
       redirect: 'if_required',
     })
@@ -841,6 +888,19 @@ export default {
 
       &__payment-element {
         .am-stripe-pe {
+          background-color: var(--am-c-inp-bgr);
+          border: 1px solid var(--am-c-inp-border);
+          border-radius: 6px;
+          box-shadow: 0 2px 2px rgb(14 25 32 / 3%);
+          box-sizing: border-box;
+          padding: 12px;
+        }
+      }
+
+      &__address-element {
+        margin-bottom: 16px;
+
+        .am-stripe-address {
           background-color: var(--am-c-inp-bgr);
           border: 1px solid var(--am-c-inp-border);
           border-radius: 6px;

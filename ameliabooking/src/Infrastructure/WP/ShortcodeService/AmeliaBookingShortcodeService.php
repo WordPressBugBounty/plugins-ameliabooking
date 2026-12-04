@@ -401,6 +401,10 @@ class AmeliaBookingShortcodeService
 
         ob_start();
 
+        if (!empty($params['in_dialog']) && empty($params['ivy'])) {
+            include AMELIA_PATH . '/view/frontend/popup-trigger.inc.php';
+        }
+
         include AMELIA_PATH . '/view/frontend/' . $viewPath;
 
         $html .= ob_get_contents();

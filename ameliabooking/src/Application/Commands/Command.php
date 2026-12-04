@@ -8,6 +8,7 @@ use AmeliaBooking\Application\Commands\Booking\Appointment\CancelBookingRemotely
 use AmeliaBooking\Application\Commands\Booking\Appointment\DeleteBookingRemotelyCommand;
 use AmeliaBooking\Application\Commands\Booking\Appointment\SuccessfulBookingCommand;
 use AmeliaBooking\Application\Commands\Google\FetchGoogleMiddlewareAccessTokenCommand;
+use AmeliaBooking\Application\Commands\Mollie\FetchAccessTokenMollieCommand;
 use AmeliaBooking\Application\Commands\Notification\SendUndeliveredNotificationsCommand;
 use AmeliaBooking\Application\Commands\Notification\UpdateSMSNotificationHistoryCommand;
 use AmeliaBooking\Application\Commands\Outlook\FetchAccessTokenWithAuthCodeOutlookCommand;
@@ -21,6 +22,7 @@ use AmeliaBooking\Application\Commands\Square\FetchAccessTokenSquareCommand;
 use AmeliaBooking\Application\Commands\Square\SquareDevicePairedWebhookCommand;
 use AmeliaBooking\Application\Commands\Square\SquareRefundWebhookCommand;
 use AmeliaBooking\Application\Commands\Square\SquareTerminalCheckoutWebhookCommand;
+use AmeliaBooking\Application\Commands\Stripe\FetchAccessTokenStripeCommand;
 use AmeliaBooking\Application\Commands\Stripe\StripePaymentWebhookCommand;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Entity\Entities;
@@ -149,20 +151,24 @@ abstract class Command
     /**
      * Cabinet/mobile JWT from a Bearer header or the ameliaToken cookie.
      *
-     * @param string $authorization
-     * @param array  $cookies
+     * @param string               $authorization
+     * @param array<string, mixed> $cookies
+     * @param SettingsService|null $settingsService
      *
      * @return string|null
      */
-    public static function getCabinetToken($authorization = '', $cookies = []): ?string
+    public static function getCabinetToken($authorization = '', $cookies = [], $settingsService = null): ?string
     {
-        /** @var SettingsService $settingsService */
-        $settingsService = new SettingsService(new SettingsStorage());
+        if ($settingsService === null) {
+            /** @var SettingsService $settingsService */
+            $settingsService = new SettingsService(new SettingsStorage());
+        }
 
         if (
             $authorization !== '' &&
             ($values = explode(' ', $authorization)) &&
             count($values) === 2 &&
+            $values[1] !== '' &&
             strcasecmp($values[0], 'Bearer') === 0 &&
             $settingsService->getSetting('roles', 'enabledHttpAuthorization')
         ) {
@@ -205,6 +211,23 @@ abstract class Command
     }
 
     /**
+     * Caller of an API-key request (no WP session), as authorized by the command's user service.
+     *
+     * @return AbstractUser|null Null when the request has a WP session or no valid API key
+     *
+     * @throws AccessDeniedException
+     * @throws AuthorizationException
+     */
+    public function getApiKeyCaller(): ?AbstractUser
+    {
+        if (!$this->isValidApiCall() || $this->getPermissionService()->getCurrentUser() !== null) {
+            return null;
+        }
+
+        return $this->getUserApplicationService()->authorization($this->getToken(), $this->getCabinetType());
+    }
+
+    /**
      * Set page
      *
      * @param string $page
@@ -224,6 +247,16 @@ abstract class Command
     public function getPage()
     {
         return $this->page;
+    }
+
+    public function isMobilePage(): bool
+    {
+        return $this->page === 'mobile';
+    }
+
+    public function isCabinetOrMobilePage(): bool
+    {
+        return $this->page === 'cabinet' || $this->page === 'mobile';
     }
 
     /**
@@ -249,6 +282,8 @@ abstract class Command
             !($this instanceof FetchGoogleMiddlewareAccessTokenCommand) &&
             !($this instanceof FetchOutlookMiddlewareAccessTokenCommand) &&
             !($this instanceof FetchAccessTokenSquareCommand) &&
+            !($this instanceof FetchAccessTokenStripeCommand) &&
+            !($this instanceof FetchAccessTokenMollieCommand) &&
             !($this instanceof StripePaymentWebhookCommand) &&
             !($this instanceof UpdateSMSNotificationHistoryCommand) &&
             !($this instanceof GetPublicReviewCommand) &&
@@ -349,40 +384,40 @@ abstract class Command
     public function authorize($type = null): AbstractUser
     {
         if ($type === AbstractUser::USER_ROLE_PROVIDER || $type === AbstractUser::USER_ROLE_CUSTOMER) {
-            /** @var AbstractUser $user */
-            $user = $this->getUserApplicationService()->authorization(
-                $this->getToken(),
-                $type
-            );
+            return $this->authorizeCabinetUser($type);
+        }
 
-            // If user is admin or manager, return user
-            if (
-                $user && (
-                    $user->getType() === AbstractUser::USER_ROLE_ADMIN ||
-                    $user->getType() === AbstractUser::USER_ROLE_MANAGER
-                )
-            ) {
-                $this->authorizedUser = $user;
-
-                return $user;
-            }
-
-            // If user is not admin or manager, check if user is of the given type
-            if (!$user || $user->getType() !== $type) {
-                throw new AccessDeniedException('You are not allowed');
-            }
-
-            $this->authorizedUser = $user;
-
-            return $user;
+        if ($this->isCabinetOrMobilePage() && $this->getCabinetType()) {
+            return $this->authorizeCabinetUser($this->getCabinetType());
         }
 
         $this->authorizedUser = $this->getUserApplicationService()->authorization(
-            $this->getPage() === 'cabinet' ? $this->getToken() : null,
+            $this->isCabinetOrMobilePage() ? $this->getToken() : null,
             $this->getCabinetType()
         );
 
         return $this->authorizedUser;
+    }
+
+    private function authorizeCabinetUser(string $cabinetType): AbstractUser
+    {
+        /** @var AbstractUser|null $user */
+        $user = $this->getUserApplicationService()->authorization($this->getToken(), $cabinetType);
+
+        if (
+            !$user ||
+            !in_array(
+                $user->getType(),
+                [$cabinetType, AbstractUser::USER_ROLE_ADMIN, AbstractUser::USER_ROLE_MANAGER],
+                true
+            )
+        ) {
+            throw new AccessDeniedException('You are not allowed');
+        }
+
+        $this->authorizedUser = $user;
+
+        return $user;
     }
 
     /**
@@ -478,7 +513,7 @@ abstract class Command
     {
         if ($this->getPermissionService()->currentUserCanWriteStatus(Entities::APPOINTMENTS)) {
             return $this->getUserApplicationService()->authorization(
-                $this->getPage() === 'cabinet' ? $this->getToken() : null,
+                $this->isCabinetOrMobilePage() ? $this->getToken() : null,
                 $this->getCabinetType()
             );
         }

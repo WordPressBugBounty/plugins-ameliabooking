@@ -13,7 +13,9 @@ use AmeliaBooking\Domain\Entity\Booking\Event\Event;
 use AmeliaBooking\Domain\Entity\Booking\Event\EventTicket;
 use AmeliaBooking\Domain\Entity\Booking\Event\CustomerBookingEventTicket;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\BooleanValueObject;
 use AmeliaBooking\Domain\ValueObjects\Json;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\IntegerValue;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Infrastructure\Repository\User\ProviderRepository;
 use AmeliaBooking\Infrastructure\Common\Container;
@@ -115,7 +117,7 @@ class WaitingListService
     }
 
     /**
-    * Determine if current booking qualifies as a waiting list booking.
+     * Determine if current booking qualifies as a waiting list booking.
      *
      * @param Service         $service
      * @param Appointment     $appointment
@@ -125,6 +127,94 @@ class WaitingListService
      * @throws QueryExecutionException
      */
     public function isAllowedWaitingForAppointmentBooking($service, $appointment, $newBooking): bool
+    {
+        $waitingCapacity = $this->getAppointmentWaitingListCapacity($service);
+
+        if ($waitingCapacity <= 0) {
+            return false; // feature not enabled / no capacity defined
+        }
+
+        /** @var BookingStatus|null $appointmentStatus */
+        $appointmentStatus = $appointment->getStatus();
+        $status = $appointmentStatus ? $appointmentStatus->getValue() : null;
+
+        if (!in_array($status, [BookingStatus::APPROVED, BookingStatus::PENDING], true)) {
+            return false;
+        }
+
+        /** @var SettingsService $settingsDS */
+        $settingsDS = $this->container->get('domain.settings.service');
+
+        $bookedPersons = 0;
+        $currentWaitingPersons = 0;
+
+        /** @var CustomerBooking $existingBooking */
+        foreach ($appointment->getBookings()->getItems() as $existingBooking) {
+            $existingStatus = $existingBooking->getStatus()->getValue();
+            $existingPersons = $existingBooking->getPersons() ? $existingBooking->getPersons()->getValue() : 1;
+
+            if (in_array($existingStatus, [BookingStatus::APPROVED, BookingStatus::PENDING], true)) {
+                $bookedPersons += $existingPersons;
+            } elseif ($existingStatus === BookingStatus::WAITING) {
+                $currentWaitingPersons += $existingPersons;
+            }
+        }
+
+        $newPersons = $newBooking->getPersons() ? $newBooking->getPersons()->getValue() : 1;
+
+        /** @var IntegerValue|null $serviceMaxCapacity */
+        $serviceMaxCapacity = $service->getMaxCapacity();
+        $maxCapacity = $serviceMaxCapacity ? $serviceMaxCapacity->getValue() : 0;
+
+        /** @var BooleanValueObject|null $appointmentIsFull */
+        $appointmentIsFull = $appointment->isFull();
+        $hasCapacity =
+            ($bookedPersons + $newPersons) <= $maxCapacity &&
+            !($appointmentIsFull && $appointmentIsFull->getValue());
+
+        $bookIfPending = (bool)$settingsDS->getSetting('appointments', 'allowBookingIfPending');
+
+        $isRegularSlotAvailable =
+            ($status === BookingStatus::APPROVED && $hasCapacity) ||
+            ($status === BookingStatus::PENDING && ($bookIfPending || $hasCapacity));
+
+        if ($isRegularSlotAvailable) {
+            return false;
+        }
+
+        return ($currentWaitingPersons + $newPersons) <= $waitingCapacity;
+    }
+
+    /**
+     * @param Service $service
+     *
+     * @return bool
+     */
+    public function isWaitingListEnabledForService(Service $service): bool
+    {
+        return $this->getAppointmentWaitingListCapacity($service) > 0;
+    }
+
+    public function hasAppointmentWaitingListCapacity(Service $service, Appointment $appointment): bool
+    {
+        $waitingPersons = 0;
+
+        /** @var CustomerBooking $booking */
+        foreach ($appointment->getBookings()->getItems() as $booking) {
+            if ($booking->getStatus()->getValue() === BookingStatus::WAITING) {
+                $waitingPersons += $booking->getPersons()->getValue();
+            }
+        }
+
+        return $waitingPersons <= $this->getAppointmentWaitingListCapacity($service);
+    }
+
+    /**
+     * @param Service $service
+     *
+     * @return int
+     */
+    public function getAppointmentWaitingListCapacity(Service $service): int
     {
         /** @var SettingsService $settingsDS */
         $settingsDS = $this->container->get('domain.settings.service');
@@ -144,29 +234,12 @@ class WaitingListService
         }
 
         $waitingSettings = $decoded['waitingList'] ?? [];
-        $waitingEnabled = !empty($waitingSettings['enabled']) && $settingsDS->isFeatureEnabled('waitingListAppointments');
-        $waitingCapacity = isset($waitingSettings['maxCapacity']) ? (int)$waitingSettings['maxCapacity'] : 0;
 
-        if (!$waitingEnabled || $waitingCapacity <= 0) {
-            return false; // feature not enabled / no capacity defined
+        if (empty($waitingSettings['enabled']) || !$settingsDS->isFeatureEnabled('waitingListAppointments')) {
+            return 0;
         }
 
-        $currentWaitingPersons = 0;
-
-        /** @var CustomerBooking $existingBooking */
-        foreach ($appointment->getBookings()->getItems() as $existingBooking) {
-            if ($existingBooking->getStatus()->getValue() === BookingStatus::WAITING) {
-                $currentWaitingPersons += $existingBooking->getPersons()->getValue();
-            }
-        }
-
-        $newPersons = $newBooking->getPersons() ? $newBooking->getPersons()->getValue() : 1;
-
-        if ($currentWaitingPersons + $newPersons <= $waitingCapacity) {
-            return true;
-        }
-
-        return false;
+        return isset($waitingSettings['maxCapacity']) ? max(0, (int)$waitingSettings['maxCapacity']) : 0;
     }
 
     /**
@@ -175,7 +248,7 @@ class WaitingListService
      *
      * @return boolean
      */
-    public function isAllowedWaitingForEventBooking($reservation, $newBooking)
+    public function isAllowedWaitingForEventBooking($reservation, $newBooking): bool
     {
         $hasWaitingList = false;
 
@@ -241,7 +314,7 @@ class WaitingListService
                 }
             }
 
-            $hasSharedWaitingCapacity = $eventSettings['waitingList']['maxCapacity'] >=
+            $hasSharedWaitingCapacity = (int)($eventSettings['waitingList']['maxCapacity'] ?? 0) >=
                 $waitingCustomers + ($newBooking ? $newWaitingPersons : 1);
 
             if ($newBooking && $reservation->getCustomPricing() && $reservation->getCustomPricing()->getValue()) {

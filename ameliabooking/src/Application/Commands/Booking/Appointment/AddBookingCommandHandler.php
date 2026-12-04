@@ -13,6 +13,7 @@ use AmeliaBooking\Domain\Entity\Booking\Reservation;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Domain\ValueObjects\String\PaymentType;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use Exception;
@@ -99,6 +100,9 @@ class AddBookingCommandHandler extends CommandHandler
         /** @var Reservation $reservation */
         $reservation = $reservationService->getNew($validateCoupon, true, true);
 
+        // booked on the customer's behalf (admin or manager, or an API call), not by the customer
+        $isBackendPackageBooking = $isPackageBooking && $command->isValidApiCall();
+
         // package appointment booking is available only for logged in users (WP dashboard or panel),
         // or for an API call, which is already authenticated by its key
         if ($isPackageBooking && !$command->isValidApiCall()) {
@@ -148,10 +152,40 @@ class AddBookingCommandHandler extends CommandHandler
 
                 return $result;
             }
+
+            $isBackendPackageBooking = in_array(
+                $user->getType(),
+                [AbstractUser::USER_ROLE_ADMIN, AbstractUser::USER_ROLE_MANAGER],
+                true
+            );
+
             $appointmentData['payment'] = null;
         }
 
         $result = $reservationService->processRequest($appointmentData, $reservation, true);
+
+        // The admin panel books a package appointment through this flow with instant post-booking
+        // actions, which send the notifications from the result data, so both values have to be in it
+        // by then. The notifications trust them, so only a booking made on the customer's behalf sets them.
+        if (
+            $isBackendPackageBooking &&
+            !empty($appointmentData['packageBookingFromBackend']) &&
+            $result->getResult() === CommandResult::RESULT_SUCCESS &&
+            is_array($result->getData())
+        ) {
+            $result->setData(
+                array_merge(
+                    $result->getData(),
+                    [
+                        'packageBookingFromBackend' => true,
+                        // "Notify the customer(s)" of this request; a booking added to an existing appointment
+                        // must not take that appointment's own setting (absent means on, as for the appointment)
+                        'notifyCustomer'            => !isset($appointmentData['notifyParticipants']) ||
+                            !empty($appointmentData['notifyParticipants']),
+                    ]
+                )
+            );
+        }
 
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
@@ -171,18 +205,18 @@ class AddBookingCommandHandler extends CommandHandler
             $customer = $reservation->getCustomer();
 
             if ($customer && $customer->getEmail() && $customer->getEmail()->getValue()) {
+                /** @var Id|null $customerId */
+                $customerId = $customer->getId();
+
                 $data['customerCabinetUrl'] = $helperService->getCustomerCabinetUrl(
                     $customer->getEmail()->getValue(),
                     $reservation->isNewUser()->getValue() ? 'email' : null,
                     null,
                     null,
                     $reservation->getLocale() ? $reservation->getLocale()->getValue() : '',
-                    $reservation->isNewUser()->getValue()
+                    $reservation->isNewUser()->getValue(),
+                    $customerId ? $customerId->getValue() : null
                 );
-
-                if (!empty($appointmentData['packageBookingFromBackend'])) {
-                    $data['packageBookingFromBackend'] = $appointmentData['packageBookingFromBackend'];
-                }
             }
 
             $result->setData($data);

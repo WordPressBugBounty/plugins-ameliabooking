@@ -6,6 +6,7 @@ $vendorDir = dirname(__DIR__);
 $baseDir = dirname($vendorDir);
 
 return array(
+    'cweagans\\Composer\\' => array($vendorDir . '/cweagans/composer-patches/src'),
     'apimatic\\jsonmapper\\' => array($vendorDir . '/apimatic/jsonmapper/src'),
     'WP\\McpSchema\\' => array($vendorDir . '/wordpress/php-mcp-schema/src'),
     'WP\\MCP\\' => array($vendorDir . '/wordpress/mcp-adapter/includes'),
@@ -62,7 +63,7 @@ return array(
     'AmeliaVendor\\Sabre\\Uri\\' => array($vendorDir . '/sabre/uri/lib'),
     'AmeliaVendor\\Sabberworm\\CSS\\' => array($vendorDir . '/sabberworm/php-css-parser/src'),
     'AmeliaVendor\\Psr\\Log\\' => array($vendorDir . '/psr/log/Psr/Log'),
-    'AmeliaVendor\\Psr\\Http\\Server\\' => array($vendorDir . '/psr/http-server-handler/src', $vendorDir . '/psr/http-server-middleware/src'),
+    'AmeliaVendor\\Psr\\Http\\Server\\' => array($vendorDir . '/psr/http-server-middleware/src', $vendorDir . '/psr/http-server-handler/src'),
     'AmeliaVendor\\Psr\\Http\\Message\\' => array($vendorDir . '/psr/http-factory/src', $vendorDir . '/psr/http-message/src'),
     'AmeliaVendor\\Psr\\Http\\Client\\' => array($vendorDir . '/psr/http-client/src'),
     'AmeliaVendor\\Psr\\Container\\' => array($vendorDir . '/psr/container/src'),

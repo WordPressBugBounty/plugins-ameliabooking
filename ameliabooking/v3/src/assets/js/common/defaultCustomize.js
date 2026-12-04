@@ -350,6 +350,10 @@ let defaultCustomizeSettings = {
     },
     dateTimeStep: {
       options: {
+        showListView: {
+          name: globalLabels.calendar_show_list_view,
+          enabled: false,
+        },
         endTimeVisibility: {
           name: globalLabels.calendar_slot_end_time,
           visibility: true,
@@ -2370,6 +2374,14 @@ let defaultTranslations = {
           total_tax_colon: null,
           incl_tax: null,
           waiting_list: null,
+          date_time_available_dates: null,
+          date_time_more_dates: null,
+          date_time_no_available_dates: null,
+          date_time_check_next_weeks: null,
+          date_time_view_month: null,
+          date_time_view_list: null,
+          date_time_today: null,
+          date_time_tomorrow: null,
         },
       },
       footer: {
@@ -3266,6 +3278,14 @@ let defaultTranslations = {
           date_time_slots_selected: null,
           time_slot_unavailable: null,
           booking_reschedule_exception: null,
+          date_time_available_dates: null,
+          date_time_more_dates: null,
+          date_time_no_available_dates: null,
+          date_time_check_next_weeks: null,
+          date_time_view_month: null,
+          date_time_view_list: null,
+          date_time_today: null,
+          date_time_tomorrow: null,
         },
       },
       message: {

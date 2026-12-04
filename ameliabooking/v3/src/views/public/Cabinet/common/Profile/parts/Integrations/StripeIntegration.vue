@@ -15,15 +15,23 @@
         {{ amLabels.red_employee_stripe_description }}
       </p>
 
-      <StripeConnect />
+      <AmAlert
+        v-if="!stripeEmployeeConnectAvailable"
+        type="warning"
+        :description="amLabels.stripe_employee_connect_oauth_unavailable"
+      />
+
+      <StripeConnect v-else />
     </div>
     <!-- /Content -->
   </div>
 </template>
 
 <script setup>
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 import StripeConnect from '../StripeConnect.vue'
+import AmAlert from '../../../../../../_components/alert/AmAlert.vue'
+import { isStripeEmployeeConnectAvailable } from '../../../../../../../assets/js/common/utilStripeEmployeeConnect'
 
 const emit = defineEmits(['back'])
 
@@ -35,6 +43,11 @@ const props = defineProps({
 })
 
 const amLabels = inject('amLabels')
+const amSettings = inject('settings')
+
+const stripeEmployeeConnectAvailable = computed(() =>
+  isStripeEmployeeConnectAvailable(amSettings.payments.stripe),
+)
 
 const handleBack = () => {
   emit('back')

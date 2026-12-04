@@ -114,6 +114,16 @@ class PermissionsService
         return $this->userCan($user, $object, self::DELETE_PERMISSIONS);
     }
 
+    public function userCanWriteStatus(AbstractUser $user, string $object): bool
+    {
+        return $this->userCan($user, $object, self::WRITE_STATUS_PERMISSIONS);
+    }
+
+    public function userCanWriteTime(AbstractUser $user, string $object): bool
+    {
+        return $this->userCan($user, $object, self::WRITE_TIME_PERMISSIONS);
+    }
+
     /**
      * @param $object
      *

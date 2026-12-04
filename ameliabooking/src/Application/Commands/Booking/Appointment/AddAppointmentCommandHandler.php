@@ -20,6 +20,8 @@ use AmeliaBooking\Domain\Entity\Coupon\Coupon;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\Payment\Payment;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
+use AmeliaBooking\Domain\Services\Booking\AppointmentDomainService;
+use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Reservation\ReservationServiceInterface;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\ValueObjects\PositiveDuration;
@@ -59,7 +61,7 @@ class AddAppointmentCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws Exception
      */
-    public function handle(AddAppointmentCommand $command)
+    public function handle(AddAppointmentCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -88,30 +90,36 @@ class AddAppointmentCommandHandler extends CommandHandler
                 throw new AccessDeniedException('You are not allowed to write appointments');
             }
 
-            // Without amelia_write_others_appointments a provider may only book for themselves,
+            // A provider may only book for themselves,
             // in the appointment itself and in every recurring occurrence it generates.
-            if (!$command->getPermissionService()->currentUserCanWriteOthers(Entities::APPOINTMENTS)) {
-                $providerIds = $command->getField('providerId') !== null
-                    ? [(int)$command->getField('providerId')]
-                    : [];
+            $providerIds = $command->getField('providerId') !== null
+                ? [(int)$command->getField('providerId')]
+                : [];
 
-                foreach ((array)$command->getField('recurring') as $recurringData) {
-                    if (!empty($recurringData['providerId'])) {
-                        $providerIds[] = (int)$recurringData['providerId'];
-                    }
+            foreach ((array)$command->getField('recurring') as $recurringData) {
+                if (!empty($recurringData['providerId'])) {
+                    $providerIds[] = (int)$recurringData['providerId'];
                 }
+            }
 
-                foreach ($providerIds as $providerId) {
-                    if ($providerId !== $user->getId()->getValue()) {
-                        throw new AccessDeniedException(
-                            'You are not allowed to add appointments for this provider'
-                        );
-                    }
+            foreach ($providerIds as $providerId) {
+                if ($providerId !== $user->getId()->getValue()) {
+                    throw new AccessDeniedException(
+                        'You are not allowed to add appointments for this provider'
+                    );
                 }
             }
         }
 
-        $this->checkMandatoryFields($command);
+        try {
+            $this->checkMandatoryFields($command);
+        } catch (InvalidArgumentException $e) {
+            return $this->getInvalidParametersResult($e->getMessage());
+        }
+
+        if (!$this->hasValidAppointmentData($command)) {
+            return $this->getInvalidParametersResult('Invalid appointment data');
+        }
 
         /** @var AppointmentRepository $appointmentRepository */
         $appointmentRepository = $this->container->get('domain.booking.appointment.repository');
@@ -123,8 +131,12 @@ class AddAppointmentCommandHandler extends CommandHandler
         $entityService = $this->container->get('application.entity.service');
         /** @var ReservationServiceInterface $reservationService */
         $reservationService = $this->container->get('application.reservation.service')->get(Entities::APPOINTMENT);
+        /** @var AppointmentDomainService $appointmentDS */
+        $appointmentDS = $this->container->get('domain.booking.appointment.service');
 
         $appointmentData = $command->getFields();
+
+        $appointmentData['bookings'] = $this->withoutIds($appointmentData['bookings']);
 
         if ($missingEntity = $entityService->getMissingEntityForAppointment($appointmentData)) {
             return $entityService->getMissingEntityResponse($missingEntity);
@@ -144,16 +156,62 @@ class AddAppointmentCommandHandler extends CommandHandler
                 ]
             );
 
+            if (!$appointmentDS->hasUniqueCustomers($recurringData['bookings'])) {
+                return $this->getInvalidParametersResult('Invalid appointment data');
+            }
+
             if ($missingEntity = $entityService->getMissingEntityForAppointment($recurringData)) {
                 return $entityService->getMissingEntityResponse($missingEntity);
+            }
+
+            /** @var Service|null $recurringService */
+            $recurringService = $bookableAS->getAppointmentService(
+                $recurringData['serviceId'],
+                $recurringData['providerId']
+            );
+
+            if ($recurringService && !$appointmentDS->hasValidExtras($recurringData['bookings'], $recurringService)) {
+                return $this->getInvalidParametersResult('Invalid appointment data');
             }
         }
 
         $paymentData = !empty($command->getField('payment')) ? array_merge($command->getField('payment'), ['isBackendBooking' => true]) :
             ['amount' => 0, 'gateway' => 'onSite', 'isBackendBooking' => true];
 
-        /** @var Service $service */
+        /** @var Service|null $service */
         $service = $bookableAS->getAppointmentService($appointmentData['serviceId'], $appointmentData['providerId']);
+
+        if ($service && !$appointmentDS->hasValidExtras($appointmentData['bookings'], $service)) {
+            return $this->getInvalidParametersResult('Invalid appointment data');
+        }
+
+        $convertedAppointmentData = $appointmentData;
+
+        $appointmentAS->convertTime($convertedAppointmentData);
+
+        $missingStatusIndexes = array_keys(
+            array_filter(
+                $appointmentData['bookings'],
+                function ($bookingData) {
+                    return empty($bookingData['status']);
+                }
+            )
+        );
+
+        if ($service) {
+            $bookings = $appointmentAS->assignMissingBookingStatuses(
+                $appointmentData['bookings'],
+                $service,
+                (int)$appointmentData['providerId'],
+                $convertedAppointmentData['bookingStart']
+            );
+
+            if ($bookings === null) {
+                return $appointmentAS->getCapacityExceededResult();
+            }
+
+            $appointmentData['bookings'] = $bookings;
+        }
 
         $appointmentData = apply_filters('amelia_before_appointment_added_filter', $appointmentData, $service ? $service->toArray() : null, $paymentData);
 
@@ -238,7 +296,8 @@ class AddAppointmentCommandHandler extends CommandHandler
                     'serviceId'          => !empty($recurringData['serviceId']) ?
                         $recurringData['serviceId'] : $appointmentData['serviceId'],
                     'bookings'           => !empty($recurringData['bookings']) ?
-                        $recurringData['bookings'] : $appointmentData['bookings'],
+                        $this->withoutIds($recurringData['bookings']) :
+                        $this->withoutStatuses($appointmentData['bookings'], $missingStatusIndexes),
                     'timeZone'           => !empty($recurringData['timeZone']) ?
                         $recurringData['timeZone'] : ($appointmentData['timeZone'] ?? null),
                     // Cart appointments carry their own values, generated recurring occurrences
@@ -257,11 +316,33 @@ class AddAppointmentCommandHandler extends CommandHandler
 
             $reservationService->manageTaxes($recurringAppointmentData);
 
-            /** @var Service $recurringService */
+            /** @var Service|null $recurringService */
             $recurringService = $bookableAS->getAppointmentService(
                 $recurringAppointmentData['serviceId'],
                 $recurringAppointmentData['providerId']
             );
+
+            $recurringBookings = $recurringService ? $appointmentAS->assignMissingBookingStatuses(
+                $recurringAppointmentData['bookings'],
+                $recurringService,
+                (int)$recurringAppointmentData['providerId'],
+                $recurringAppointmentData['bookingStart']
+            ) : $recurringAppointmentData['bookings'];
+
+            if ($recurringBookings === null) {
+                $appointmentRepository->rollback();
+
+                $this->restoreAppointment($appointment, $ignoredData);
+
+                /** @var Appointment $savedRecurringAppointment */
+                foreach ($recurringAppointments->getItems() as $savedRecurringAppointment) {
+                    $this->restoreAppointment($savedRecurringAppointment, $ignoredData);
+                }
+
+                return $appointmentAS->getCapacityExceededResult();
+            }
+
+            $recurringAppointmentData['bookings'] = $recurringBookings;
 
             /** @var Appointment $existingRecurringAppointment */
             $existingRecurringAppointment = $appointmentAS->getAlreadyBookedAppointment(
@@ -328,6 +409,57 @@ class AddAppointmentCommandHandler extends CommandHandler
     }
 
     /**
+     * @param array<int|string, mixed> $bookings
+     *
+     * @return array<int|string, mixed>
+     */
+    private function withoutIds(array $bookings): array
+    {
+        foreach ($bookings as $index => $booking) {
+            if (is_array($booking)) {
+                unset($bookings[$index]['id']);
+            }
+        }
+
+        return $bookings;
+    }
+
+    /**
+     * @param array<int|string, mixed> $bookings
+     * @param array<int, int|string>   $indexes
+     *
+     * @return array<int|string, mixed>
+     */
+    private function withoutStatuses(array $bookings, array $indexes): array
+    {
+        foreach ($indexes as $index) {
+            unset($bookings[$index]['status']);
+        }
+
+        return $bookings;
+    }
+
+    private function hasValidAppointmentData(AddAppointmentCommand $command): bool
+    {
+        /** @var AppointmentDomainService $appointmentDS */
+        $appointmentDS = $this->container->get('domain.booking.appointment.service');
+
+        if (!$appointmentDS->hasUniqueCustomers($command->getField('bookings'))) {
+            return false;
+        }
+
+        $bookingStart = $command->getField('bookingStart');
+
+        if (!is_string($bookingStart) || !DateTimeService::isValidDateTimeString($bookingStart)) {
+            return false;
+        }
+
+        $timeZone = $command->getField('timeZone');
+
+        return empty($timeZone) || (is_string($timeZone) && DateTimeService::isValidTimeZone($timeZone));
+    }
+
+    /**
      * @param Appointment $appointment
      * @param array       $ignoredData
      *
@@ -354,11 +486,15 @@ class AddAppointmentCommandHandler extends CommandHandler
         $appointmentAS->delete($appointment, $ignoredData);
 
         if ($appointmentId && !empty($ignoredData[$appointmentId])) {
-            $appointmentRepository->updateFieldById(
-                $appointmentId,
-                $ignoredData[$appointmentId]['status'],
-                'status'
-            );
+            foreach (['status', 'bookingEnd', 'internalNotes'] as $field) {
+                if (array_key_exists($field, $ignoredData[$appointmentId])) {
+                    $appointmentRepository->updateFieldById(
+                        $appointmentId,
+                        $ignoredData[$appointmentId][$field],
+                        $field
+                    );
+                }
+            }
         }
     }
 
@@ -420,18 +556,14 @@ class AddAppointmentCommandHandler extends CommandHandler
             $service->setDuration(new PositiveDuration($maxDuration));
         }
 
-        if (
-            $existingAppointment &&
-            $existingAppointment->getInternalNotes() &&
-            $existingAppointment->getInternalNotes()->getValue()
-        ) {
-            $newNotes = $appointment->getInternalNotes() ? $appointment->getInternalNotes()->getValue() : '';
+        $newNotes = isset($appointmentData['internalNotes']) ? (string)$appointmentData['internalNotes'] : '';
+
+        if ($existingAppointment && $newNotes !== '') {
+            $existingNotes = $existingAppointment->getInternalNotes() ?
+                $existingAppointment->getInternalNotes()->getValue() : '';
 
             $appointment->setInternalNotes(
-                new Description(
-                    $existingAppointment->getInternalNotes()->getValue() .
-                    ($newNotes !== '' ? PHP_EOL . PHP_EOL . $newNotes : '')
-                )
+                new Description($existingNotes !== '' ? $existingNotes . PHP_EOL . PHP_EOL . $newNotes : $newNotes)
             );
         }
 
@@ -439,8 +571,13 @@ class AddAppointmentCommandHandler extends CommandHandler
             $existingAppointmentId = $existingAppointment->getId()->getValue();
 
             $ignoredData[$existingAppointmentId] = [
-                'status'      => $existingAppointment->getStatus()->getValue(),
-                'bookingsIds' => [],
+                'status'        => $existingAppointment->getStatus()->getValue(),
+                'bookingEnd'    => DateTimeService::getCustomDateTimeInUtc(
+                    $existingAppointment->getBookingEnd()->getValue()->format('Y-m-d H:i:s')
+                ),
+                'internalNotes' => $existingAppointment->getInternalNotes() ?
+                    $existingAppointment->getInternalNotes()->getValue() : null,
+                'bookingsIds'   => [],
             ];
 
             /** @var CustomerBooking $booking */

@@ -6,7 +6,7 @@ Donate link: https://wpamelia.com/
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.4.15
+Stable tag: 2.4.16
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -292,6 +292,25 @@ Installing Amelia Lite WordPress Booking Plugin is as easy as 1-2-3!
 
 
 == Changelog ==
+v2.4.16
+This update introduces a new feature, several improvements, multiple bug fixes, and security improvements. We strongly recommend updating to this version immediately:
+*Feature: Date & Time list view – Added a list view on the Date & Time step in the Step-by-step and Catalog booking forms, showing only dates with available time slots.
+*Improvement: Added the ability to sort transactions by Appointment Date.
+*Improvement: The last used sorting preference is now saved.
+*Improvement: Added a live preview of Amelia booking forms in the Gutenberg block editor.
+*Improvement: Added links to the Divi, Elementor, and Gutenberg integrations on the Integrations page.
+*BugFix: Fixed an issue where the Amelia Booking Button widget did not work when placed inside an Elementor Header template.
+*BugFix: Fixed an issue where a global “dark” class was added to the page’s HTML element when the system was in Dark Mode.
+*BugFix: Fixed an issue where customers who paid with Square stopped receiving a receipt after the switch to the embedded Web Payments SDK. The Square receipt link is now included in customer emails through the new %payment_receipt_url% placeholder, which is added automatically to unedited default emails. If you customized the appointment or event approval emails, add the placeholder to them manually.
+*BugFix: Fixed an issue where the old “Mandatory phone field” setting was incorrectly applied to employees.
+*BugFix: Fixed an issue where event description formatting (bold, italic, and line breaks) was not applied on the front end.
+*BugFix: Fixed an issue where busy time slots outside employee working hours were still shown on the front end when “Show busy timeslots” was enabled.
+*BugFix: Fixed an issue where SMS messages for failed or invalid phone numbers stayed in “Prepared” status and were re-queued on every cron run.
+*BugFix: Fixed an issue where the SMS account password reset message reported success even when the reset link had expired or had already been used.
+*BugFix: Fixed a fatal error that occurred on PHP 8.6.
+*BugFix: Resolved security vulnerabilities and implemented additional security improvements.
+*Additional minor bug fixes and overall stability improvements.
+
 v2.4.15
 This update includes several improvements and multiple bug fixes:
 *Improvement: Improved customer loading performance on the Calendar, Bookings, and Customers pages.

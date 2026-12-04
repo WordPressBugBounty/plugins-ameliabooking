@@ -59,6 +59,22 @@
     padding: 0;
   }
 
+  // The editor saves a blank line as an empty paragraph, which would collapse without content
+  p:empty::before {
+    content: '\00a0';
+  }
+
+  // The front-end reset gives these `font: inherit`, so bring back what the editor applied
+  strong,
+  b {
+    font-weight: 700;
+  }
+
+  em,
+  i {
+    font-style: italic;
+  }
+
   sub {
     vertical-align: sub;
     font-size: smaller;

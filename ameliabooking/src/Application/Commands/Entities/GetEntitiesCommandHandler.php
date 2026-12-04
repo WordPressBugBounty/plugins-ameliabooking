@@ -458,7 +458,10 @@ class GetEntitiesCommandHandler extends CommandHandler
                 'dates' => [null, null]
             ];
 
-            if (!$command->getPermissionService()->currentUserCanReadOthers(Entities::APPOINTMENTS)) {
+            if (
+                $currentUser->getType() === AbstractUser::USER_ROLE_PROVIDER ||
+                !$command->getPermissionService()->currentUserCanReadOthers(Entities::APPOINTMENTS)
+            ) {
                 if ($currentUser->getId() === null) {
                     $userParams[$currentUser->getType() . 'Id'] = 0;
                 } else {

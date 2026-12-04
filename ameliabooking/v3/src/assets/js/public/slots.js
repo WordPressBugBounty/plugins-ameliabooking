@@ -73,7 +73,7 @@ function useAppointmentSlots(
 ) {
   const requestedServiceId = params.serviceId
 
-  httpClient.get('/slots', { params: useUrlParams(params) }).then((response) => {
+  return httpClient.get('/slots', { params: useUrlParams(params) }).then((response) => {
     const activeServiceId = getActiveServiceId ? getActiveServiceId() : null
 
     // Ignore only when the active service is known and differs (stale response).
@@ -178,6 +178,8 @@ function useAppointmentSlots(
       waitingListSlots,
       requestedServiceId,
       requestedCartItemIndex,
+      // the searched weeks, when the List view asked for weeksLoad
+      response.data.data.period || null,
     )
   })
 }
@@ -232,6 +234,7 @@ function useSlotsCallback(
   searchEnd,
   requestedServiceId,
   requestedCartItemIndex,
+  waitingListTimes = [],
 ) {
   store.commit('booking/setMultipleAppointmentsSlots', slots)
   store.commit('booking/setMultipleAppointmentsOccupied', occupied)
@@ -263,7 +266,15 @@ function useSlotsCallback(
       ? activeService.list[cartItem.index].date
       : ''
 
-    if (!(activeService.list[cartItem.index].date in slots)) {
+    // A waiting list time is never a free slot, so it stays selected while it is on the waiting list
+    if (
+      waitingListTimes.includes(activeService.list[cartItem.index].time) &&
+      store.getters['appointmentWaitingListOptions/getIsWaitingListSlot']
+    ) {
+      result['calendarEventSlot'] = activeService.list[cartItem.index].time
+
+      result['calendarEventSlots'] = []
+    } else if (!(activeService.list[cartItem.index].date in slots)) {
       store.commit('booking/setMultipleAppointmentsDate', null)
       store.commit('booking/setMultipleAppointmentsTime', null)
 

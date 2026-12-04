@@ -143,11 +143,13 @@ class Submenu
             // The id lets utilWhiteLabel remove this style when the logo is re-enabled without a reload.
             if (!empty($whiteLabel['hideLogo'])) {
                 $menu[$key][6] = 'none';
-                add_action('admin_head', static function () {
+                add_action('admin_head', static function () use ($parentSlug) {
+                    $menuItem = '#toplevel_page_' . $parentSlug;
+
                     echo '<style id="amelia-white-label-menu-hide-logo">'
-                        . '#adminmenu #toplevel_page_amelia .wp-menu-image{display:none!important;}'
-                        . '#adminmenu #toplevel_page_amelia .wp-menu-name{padding-left:8px!important;}'
-                        . '.rtl #adminmenu #toplevel_page_amelia .wp-menu-name{padding-right:8px!important;}'
+                        . '#adminmenu ' . $menuItem . ' .wp-menu-image{display:none!important;}'
+                        . '#adminmenu ' . $menuItem . ' .wp-menu-name{padding-left:8px!important;}'
+                        . '.rtl #adminmenu ' . $menuItem . ' .wp-menu-name{padding-right:8px!important;}'
                         . '</style>';
                 }, 10, 0);
 
@@ -180,21 +182,45 @@ class Submenu
         $menuTitle = $needsActivation
             ? esc_html__('Activate', 'wpamelia')
             : esc_html__('Upgrade', 'wpamelia');
-        $menuSlug = $needsActivation
-            ? PageSlugService::relativeUrl('wpamelia-settings', '/activation')
-            : PageSlugService::resolve('wpamelia-upgrade');
+        $parentSlug = PageSlugService::getParentSlug();
 
-        $this->addSubmenuPage(
-            PageSlugService::getParentSlug(),
-            '',
-            $menuTitle,
-            'amelia_read_menu',
-            $menuSlug,
-            $needsActivation ? '' : '__return_null'
-        );
+        global $submenu;
 
-        if (!$needsActivation) {
+        if ($needsActivation) {
+            $activationSlug = PageSlugService::relativeUrl('wpamelia-settings', '/activation');
+
+            $this->addSubmenuPage(
+                $parentSlug,
+                '',
+                $menuTitle,
+                'amelia_read_menu',
+                $activationSlug
+            );
+
+            // Style the item by class, as White Label changes both the menu id and the link
+            foreach ($submenu[$parentSlug] ?? [] as $key => $item) {
+                if ($item[2] === $activationSlug) {
+                    $submenu[$parentSlug][$key][4] = 'amelia-activate-link';
+                }
+            }
+        } else {
             $upgradeUrl = UpgradeUrlService::get(UpgradeUrlService::CONTEXT_ADMIN_MENU);
+
+            // Link straight to the pricing page instead of a plugin page that redirects to it, as the redirect breaks
+            // where admin requests are proxied (e.g. WordPress Playground). add_submenu_page() normalizes the slug
+            // and can't take an external URL, so the item is added to the submenu directly.
+            $submenu[$parentSlug][] = [$menuTitle, 'amelia_read_menu', esc_url($upgradeUrl), '', 'amelia-upgrade-link'];
+
+            // Keep old links to the upgrade page working. The page stays registered, hidden from the menu, because
+            // WordPress denies access to an unregistered plugin page before admin_init, where the redirect happens.
+            $this->addSubmenuPage(
+                '',
+                '',
+                $menuTitle,
+                'amelia_read_menu',
+                PageSlugService::resolve('wpamelia-upgrade'),
+                '__return_null'
+            );
 
             add_action('admin_init', function () use ($upgradeUrl) {
                 $page = isset($_GET['page']) ? sanitize_key($_GET['page']) : '';

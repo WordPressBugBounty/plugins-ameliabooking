@@ -233,6 +233,61 @@ export function createStripePaymentElementOptions({ billingDetails, includeAddre
   }
 }
 
+// Created in the Payment Element's group, so elements.submit() validates it together with the payment
+// fields, Stripe autocompletes the address, and the Payment Element stops asking for a country of its own.
+export function createStripeAddressElement(elements, { name }) {
+  return elements.create('address', {
+    mode: 'billing',
+    defaultValues: {
+      name,
+    },
+  })
+}
+
+/**
+ * Billing details for confirmPayment.
+ *
+ * The Stripe customer is created with the PaymentIntent, before the customer has entered an address,
+ * so the PaymentMethod is the only place this address can reach Stripe from; the server copies it onto
+ * the customer once the payment has gone through.
+ *
+ * Resolves to null when the Address Element is not complete.
+ *
+ * @param {Object|null} addressElement
+ * @param {{name: string, email: string}} customer
+ */
+export async function getStripeBillingDetails(addressElement, { name, email }) {
+  const billingDetails = {}
+
+  if (name) {
+    billingDetails.name = name
+  }
+
+  if (email) {
+    billingDetails.email = email
+  }
+
+  if (!addressElement) {
+    return billingDetails
+  }
+
+  const { complete, value } = await addressElement.getValue()
+
+  if (!complete) {
+    return null
+  }
+
+  if (value.name) {
+    billingDetails.name = value.name
+  }
+
+  billingDetails.address = Object.fromEntries(
+    Object.entries(value.address || {}).filter(([, part]) => part !== null && part !== undefined),
+  )
+
+  return billingDetails
+}
+
 export function bindStripePaymentElementChange(
   paymentElement,
   initVersion,

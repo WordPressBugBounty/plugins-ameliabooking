@@ -323,7 +323,7 @@ class CalendarExternalIntegrationEventsService
      * @return array<string, mixed>|null
      * @throws \DateInvalidTimeZoneException
      */
-    private function mapGoogleEvent($event, $timeZone)
+    private function mapGoogleEvent($event, $timeZone): ?array
     {
         // Respect Busy/Free: "transparent" means the event does not block time, so it is not shown as busy.
         if (method_exists($event, 'getTransparency') && $event->getTransparency() === 'transparent') {
@@ -342,21 +342,19 @@ class CalendarExternalIntegrationEventsService
         $start = $event->getStart();
         $end   = $event->getEnd();
 
+        $tz = $this->displayTimeZone($timeZone);
+
         if ($start->getDateTime()) {
-            $startDt = DateTimeService::getCustomDateTimeObject($start->getDateTime());
-            $endDt   = DateTimeService::getCustomDateTimeObject($end->getDateTime());
+            // RFC3339 with an offset: convert the instant into the zone the rest of the grid is drawn in.
+            $startDt = DateTimeService::getCustomDateTimeObject($start->getDateTime())->setTimezone($tz);
+            $endDt   = DateTimeService::getCustomDateTimeObject($end->getDateTime())->setTimezone($tz);
         } elseif ($start->getDate()) {
-            $startDt = new DateTime($start->getDate() . ' 00:00:00', new DateTimeZone('UTC'));
-            $endDt   = new DateTime($end->getDate() . ' 00:00:00', new DateTimeZone('UTC'));
+            // All-day events are calendar dates, not instants - keep them on the same date in the display zone.
+            $startDt = new DateTime($start->getDate() . ' 00:00:00', $tz);
+            $endDt   = new DateTime($end->getDate() . ' 00:00:00', $tz);
             $endDt->modify('-1 day')->setTime(23, 59, 59);
         } else {
             return null;
-        }
-
-        if ($timeZone) {
-            $tz = new DateTimeZone($timeZone);
-            $startDt = $startDt->setTimezone($tz);
-            $endDt = $endDt->setTimezone($tz);
         }
 
         // Respect privacy: do not reveal titles of private/confidential events.
@@ -376,12 +374,45 @@ class CalendarExternalIntegrationEventsService
     }
 
     /**
+     * Zone the calendar grid is drawn in: the employee's when one is given, otherwise the site's - the same zone
+     * GetCalendarEventsCommandHandler renders Amelia appointments, events and block times in.
+     *
+     * @param string $timeZone
+     *
+     * @return DateTimeZone
+     */
+    private function displayTimeZone($timeZone): DateTimeZone
+    {
+        return $timeZone ? new DateTimeZone($timeZone) : DateTimeService::getTimeZone();
+    }
+
+    /**
+     * Zone a Graph dateTimeTimeZone's wall-clock value is expressed in; UTC when it is missing or unknown to PHP.
+     *
+     * @param object|null $dateTimeTimeZone
+     *
+     * @return DateTimeZone
+     */
+    private function outlookTimeZone($dateTimeTimeZone): DateTimeZone
+    {
+        $name = $dateTimeTimeZone && method_exists($dateTimeTimeZone, 'getTimeZone')
+            ? (string)$dateTimeTimeZone->getTimeZone()
+            : '';
+
+        try {
+            return new DateTimeZone($name !== '' ? $name : 'UTC');
+        } catch (Exception $e) {
+            return new DateTimeZone('UTC');
+        }
+    }
+
+    /**
      * @param object   $event Microsoft Graph calendar event.
      * @param string   $timeZone
      *
      * @return array<string, mixed>|null
      */
-    private function mapOutlookEvent($event, $timeZone)
+    private function mapOutlookEvent($event, $timeZone): ?array
     {
         // Respect Busy/Free: "free" means the event does not block time, so it is not shown as busy.
         $showAs = method_exists($event, 'getShowAs') ? $event->getShowAs() : null;
@@ -415,14 +446,14 @@ class CalendarExternalIntegrationEventsService
             return null;
         }
 
-        $startDt = DateTimeService::getCustomDateTimeObject($startDateTime);
-        $endDt   = DateTimeService::getCustomDateTimeObject($endDateTime);
+        // Graph returns wall-clock times in the dateTimeTimeZone's own zone - UTC unless a Prefer header asked
+        // otherwise - so read them in that zone, not in the site's.
+        $startDt = new DateTime($startDateTime, $this->outlookTimeZone($start));
+        $endDt   = new DateTime($endDateTime, $this->outlookTimeZone($end));
 
-        if ($timeZone) {
-            $tz = new DateTimeZone($timeZone);
-            $startDt = $startDt->setTimezone($tz);
-            $endDt = $endDt->setTimezone($tz);
-        }
+        $tz      = $this->displayTimeZone($timeZone);
+        $startDt = $startDt->setTimezone($tz);
+        $endDt   = $endDt->setTimezone($tz);
 
         // Respect privacy: do not reveal subjects of private/confidential events.
         $sensitivity = method_exists($event, 'getSensitivity') ? $event->getSensitivity() : null;
@@ -514,14 +545,13 @@ class CalendarExternalIntegrationEventsService
             return $rows;
         }
 
-        $startDateTime = new DateTime(
-            $queryParams['calendarStartDate'] . ' 00:00:00',
-            new DateTimeZone($timeZone ?: 'UTC')
-        );
-        $endDateTime = new DateTime(
-            $queryParams['calendarEndDate'] . ' 23:59:59',
-            new DateTimeZone($timeZone ?: 'UTC')
-        );
+        // The displayed dates are days in the grid's zone. getCalendarEvents() stamps the bounds with a literal
+        // "Z" without converting them, so hand it the UTC instants of those days' edges.
+        $displayTimeZone = $this->displayTimeZone($timeZone);
+        $startDateTime   = (new DateTime($queryParams['calendarStartDate'] . ' 00:00:00', $displayTimeZone))
+            ->setTimezone(new DateTimeZone('UTC'));
+        $endDateTime     = (new DateTime($queryParams['calendarEndDate'] . ' 23:59:59', $displayTimeZone))
+            ->setTimezone(new DateTimeZone('UTC'));
 
         $serializedList = $apple->getCalendarEvents(
             $appleId,
@@ -549,13 +579,9 @@ class CalendarExternalIntegrationEventsService
             if (!isset($fb->DTSTART) || !isset($fb->DTEND)) {
                 continue;
             }
-            $startDt = $fb->DTSTART->getDateTime();
-            $endDt   = $fb->DTEND->getDateTime();
-            if ($timeZone) {
-                $tz = new DateTimeZone($timeZone);
-                $startDt = $startDt->setTimezone($tz);
-                $endDt = $endDt->setTimezone($tz);
-            }
+            $tz      = $this->displayTimeZone($timeZone);
+            $startDt = $fb->DTSTART->getDateTime()->setTimezone($tz);
+            $endDt   = $fb->DTEND->getDateTime()->setTimezone($tz);
             $summary = (isset($data->SUMMARY) && (string)$data->SUMMARY->getValue() !== '')
                 ? (string)$data->SUMMARY->getValue()
                 : __('Busy', 'wpamelia');

@@ -13,7 +13,7 @@ use AmeliaBooking\Domain\Services\Logger\LoggerInterface;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 
 /**
- * Connects Google Calendar, Outlook, Mailchimp and Square through the Amelia middleware.
+ * Connects Google Calendar, Outlook, Mailchimp, Square, Stripe and Mollie through the Amelia middleware.
  *
  * The admin's browser opens the middleware with this site's admin-ajax URL and a one-time handoff ID.
  * After consent the middleware POSTs the token back, signed together with that URL and ID. The handoff
@@ -27,6 +27,8 @@ class MiddlewareConnectService
         'outlook'   => '/outlook-calendar/authorization/token',
         'mailchimp' => '/mailchimp/authorization/token',
         'square'    => '/square/authorization/token',
+        'stripe'    => '/stripe/authorization/token',
+        'mollie'    => '/mollie/authorization/token',
     ];
 
     /** Matches the middleware's state lifetime. */
@@ -53,9 +55,16 @@ class MiddlewareConnectService
     /**
      * The URL the admin's browser opens to connect $provider. Who the account is for and where to return
      * stay on this site, keyed by the handoff ID.
+     *
+     * @param array<string, string> $options
      */
-    public function getStartUrl(string $provider, string $middlewareUrl, ?int $providerId = null, ?string $returnUrl = null): string
-    {
+    public function getStartUrl(
+        string $provider,
+        string $middlewareUrl,
+        ?int $providerId = null,
+        ?string $returnUrl = null,
+        array $options = []
+    ): string {
         $handoff = bin2hex(random_bytes(32));
 
         set_transient(
@@ -64,6 +73,7 @@ class MiddlewareConnectService
                 'provider'   => $provider,
                 'providerId' => $providerId ?: null,
                 'returnUrl'  => $returnUrl ? (wp_validate_redirect($returnUrl, '') ?: null) : null,
+                'options'    => $options,
             ],
             self::HANDOFF_TTL
         );
@@ -71,7 +81,7 @@ class MiddlewareConnectService
         $params = [
             'admin_ajax_url' => $this->getAdminAjaxUrl(),
             'handoff'        => $handoff,
-        ];
+        ] + $options;
 
         // The middleware connects Google, Outlook and Square only for a site it knows, so a cached
         // registration is not trusted here.
@@ -92,7 +102,7 @@ class MiddlewareConnectService
      * @param mixed $handoff
      * @param mixed $signature
      *
-     * @return array{accessToken: string, providerId: ?int, returnUrl: ?string}
+     * @return array{accessToken: string, providerId: ?int, returnUrl: ?string, options: array<string, string>}
      *
      * @throws AccessDeniedException
      */
@@ -121,12 +131,12 @@ class MiddlewareConnectService
      *
      * @param mixed $handoff
      *
-     * @return array{providerId: ?int, returnUrl: ?string}
+     * @return array{providerId: ?int, returnUrl: ?string, options: array<string, string>}
      */
     public function cancelHandoff(string $provider, $handoff): array
     {
         return $this->takeHandoff($provider, is_string($handoff) ? wp_unslash($handoff) : '')
-            ?: ['providerId' => null, 'returnUrl' => null];
+            ?: ['providerId' => null, 'returnUrl' => null, 'options' => []];
     }
 
     /**
@@ -165,6 +175,38 @@ class MiddlewareConnectService
     }
 
     /**
+     * @param array<string, mixed> $fields
+     *
+     * @return array{status: int, body: array<string, mixed>|null}
+     */
+    public function post(string $middlewareUrl, string $path, array $fields): array
+    {
+        $send = function (?array $site) use ($middlewareUrl, $path, $fields) {
+            return wp_remote_post(
+                $middlewareUrl . $path,
+                [
+                    'timeout'     => 20,
+                    'redirection' => 0,
+                    'headers'     => $site ? ['X-Amelia-Site' => $site['id'] . '.' . $site['secret']] : [],
+                    'body'        => $fields,
+                ]
+            );
+        };
+
+        $response = $send($this->getSiteCredentials($middlewareUrl));
+
+        if ((int)wp_remote_retrieve_response_code($response) === 401) {
+            $this->forgetSite($middlewareUrl);
+
+            $response = $send($this->getSiteCredentials($middlewareUrl, true));
+        }
+
+        $body = json_decode((string)wp_remote_retrieve_body($response), true);
+
+        return ['status' => (int)wp_remote_retrieve_response_code($response), 'body' => is_array($body) ? $body : null];
+    }
+
+    /**
      * Kept apart so tests can stand in for the middleware's private key.
      */
     protected function isSignedByMiddleware(string $provider, string $handoff, string $accessToken, string $signature): bool
@@ -179,7 +221,7 @@ class MiddlewareConnectService
     }
 
     /**
-     * @return array{providerId: ?int, returnUrl: ?string}|null
+     * @return array{providerId: ?int, returnUrl: ?string, options: array<string, string>}|null
      */
     private function takeHandoff(string $provider, string $handoff): ?array
     {
@@ -201,6 +243,7 @@ class MiddlewareConnectService
         return [
             'providerId' => !empty($context['providerId']) ? (int)$context['providerId'] : null,
             'returnUrl'  => !empty($context['returnUrl']) ? $context['returnUrl'] : null,
+            'options'    => !empty($context['options']) && is_array($context['options']) ? $context['options'] : [],
         ];
     }
 
@@ -241,8 +284,9 @@ class MiddlewareConnectService
         $response = wp_remote_post(
             $middlewareUrl . 'sites',
             [
-                'timeout' => 10,
-                'body'    => ['site_id' => $site['id'], 'site_secret' => $site['secret']],
+                'timeout'     => 10,
+                'redirection' => 0,
+                'body'        => ['site_id' => $site['id'], 'site_secret' => $site['secret']],
             ]
         );
 

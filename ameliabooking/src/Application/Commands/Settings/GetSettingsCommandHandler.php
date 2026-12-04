@@ -5,6 +5,7 @@ namespace AmeliaBooking\Application\Commands\Settings;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\Payment\PaymentConnectSettings;
 use AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
@@ -70,6 +71,8 @@ class GetSettingsCommandHandler extends CommandHandler
             $settings['payments']['square']['isConnected'] = is_array($accessToken) && !empty($accessToken['access_token']);
             $settings['payments']['square']['accessToken'] = null;
         }
+
+        $settings = PaymentConnectSettings::forResponse($settings);
 
         $mailchimpLists = [];
         if ($settingsService->isFeatureEnabled('mailchimp') && !empty($settings['mailchimp']['accessToken'])) {

@@ -428,6 +428,49 @@ class UserRepository extends AbstractRepository implements UserRepositoryInterfa
     }
 
     /**
+     * @param int  $id
+     * @param bool $setPassword
+     * @param bool $setUsedTokens
+     *
+     * @return Admin|Customer|Manager|Provider|null
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    public function findById(int $id, bool $setPassword = false, bool $setUsedTokens = false): ?AbstractUser
+    {
+        try {
+            $statement = $this->connection->prepare($this->selectQuery() . " WHERE {$this->table}.id = :id");
+
+            $statement->execute(
+                [
+                    ':id' => $id,
+                ]
+            );
+
+            $row = $statement->fetch();
+        } catch (\Exception $e) {
+            throw new QueryExecutionException('Unable to get data from ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
+        }
+
+        if (!$row) {
+            return null;
+        }
+
+        /** @var Admin|Customer|Manager|Provider $user */
+        $user = UserFactory::create($row);
+
+        if ($setPassword) {
+            $user->setPassword(Password::createFromHashedPassword($row['password']));
+        }
+
+        if ($setUsedTokens) {
+            $user->setUsedTokens(new Json($row['usedTokens']));
+        }
+
+        return $user;
+    }
+
+    /**
      * @param string  $email
      * @param boolean $setPassword
      * @param boolean $setUsedTokens

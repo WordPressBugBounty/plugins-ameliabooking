@@ -103,6 +103,10 @@ class ReassignBookingCommandHandler extends CommandHandler
             throw new AccessDeniedException('You are not allowed to update booking');
         }
 
+        if ($userAS->isProvider($user) && !$settingsDS->getSetting('roles', 'allowWriteAppointments')) {
+            throw new AccessDeniedException('You are not allowed to update booking');
+        }
+
         /** @var Appointment $oldAppointment */
         $oldAppointment = $reservationService->getReservationByBookingId((int)$command->getArg('id'));
 
@@ -149,6 +153,19 @@ class ReassignBookingCommandHandler extends CommandHandler
 
         $requiredProviderId = $command->getField('providerId') ?: $oldAppointment->getProviderId()->getValue();
 
+        if ($userAS->isProvider($user)) {
+            /** @var Id|null $providerUserId */
+            $providerUserId = $user->getId();
+
+            if (
+                !$providerUserId ||
+                $providerUserId->getValue() !== $oldAppointment->getProviderId()->getValue() ||
+                (int)$requiredProviderId !== $oldAppointment->getProviderId()->getValue()
+            ) {
+                throw new AccessDeniedException('You are not allowed to update booking');
+            }
+        }
+
         $requiredLocationId = $command->getField('locationId')
             ?: (
                     $oldAppointment->getLocationId() ? $oldAppointment->getLocationId()->getValue() : null
@@ -164,7 +181,8 @@ class ReassignBookingCommandHandler extends CommandHandler
                 $requiredProviderId !== $oldAppointment->getProviderId()->getValue() ||
                 $requiredLocationId !== (
                 $oldAppointment->getLocationId() ? $oldAppointment->getLocationId()->getValue() : null
-                )
+                ) ||
+                $command->getField('internalNotes')
             )
         ) {
             throw new AccessDeniedException('You are not allowed to update booking');
@@ -493,7 +511,7 @@ class ReassignBookingCommandHandler extends CommandHandler
                 $oldAppointment->getStatus()->getValue()
             );
 
-            if ($command->getField('internalNotes')) {
+            if ($command->getField('internalNotes') && !$userAS->isCustomer($user)) {
                 $oldAppointment->setInternalNotes(new Description($command->getField('internalNotes')));
             }
 

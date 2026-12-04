@@ -71,9 +71,9 @@ class GutenbergBlock
     }
 
     /**
-     * Enqueue shared Amelia block icon script
+     * Enqueue shared Amelia block icon script and the live preview component
      */
-    public static function enqueueSharedIcon()
+    public static function enqueueSharedIcon(): void
     {
         static $enqueued = false;
 
@@ -92,6 +92,8 @@ class GutenbergBlock
                 . 'window.wpAmeliaShortcodeAliases=' . wp_json_encode(ShortcodeAliasService::getAliases()) . ';'
                 . 'window.wpAmeliaPluginImage=' . wp_json_encode(ShortcodeAliasService::getWhiteLabelPluginImage($settingsService)) . ';';
             wp_add_inline_script('amelia_block_icon', $localize, 'before');
+
+            LivePreview::enqueueEditorAssets();
 
             $enqueued = true;
         }
@@ -116,21 +118,19 @@ class GutenbergBlock
     }
 
     /**
-     * Localize desktop/mobile preview image URLs for a Gutenberg block script.
+     * Localize the inserter preview image URL for a Gutenberg block script.
      *
      * @param string $scriptHandle
      * @param string $objectName
-     * @param string $desktopFile
-     * @param string $mobileFile
+     * @param string $file Image in public/img/shortcode.
      */
-    public static function localizePreviewImages($scriptHandle, $objectName, $desktopFile, $mobileFile)
+    public static function localizePreviewImage(string $scriptHandle, string $objectName, string $file): void
     {
         wp_localize_script(
             $scriptHandle,
             $objectName,
             [
-                'desktop' => AMELIA_URL . 'public/img/shortcode/' . $desktopFile,
-                'mobile'  => AMELIA_URL . 'public/img/shortcode/' . $mobileFile,
+                'src' => AMELIA_URL . 'public/img/shortcode/' . $file,
             ]
         );
     }

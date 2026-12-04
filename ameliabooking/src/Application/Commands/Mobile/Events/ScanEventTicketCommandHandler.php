@@ -24,7 +24,7 @@ class ScanEventTicketCommandHandler extends ScanQrCodeCommandHandler
         'all_already_scanned',
     ];
 
-    public function handle(ScanQrCodeCommand $command)
+    public function handle(ScanQrCodeCommand $command): CommandResult
     {
         // Generate the scan date server-side so the client cannot forge it.
         $command->setField('scannedAt', date('Y-m-d'));

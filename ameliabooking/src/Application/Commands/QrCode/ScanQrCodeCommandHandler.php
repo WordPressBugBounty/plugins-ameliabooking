@@ -41,7 +41,7 @@ class ScanQrCodeCommandHandler extends CommandHandler
      * @throws ContainerException
      * @throws ContainerValueNotFoundException
      */
-    public function handle(ScanQrCodeCommand $command)
+    public function handle(ScanQrCodeCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -72,9 +72,13 @@ class ScanQrCodeCommandHandler extends CommandHandler
 
         /** @var CustomerBookingRepository $bookingRepository */
         $bookingRepository = $this->container->get('domain.booking.customerBooking.repository');
-        $ticketManualCode = $command->getField('ticketManualCode');
+        // The e-ticket prints the code as "#code"
+        $ticketManualCode = ltrim(trim((string)$command->getField('ticketManualCode')), '#');
 
-        $ticketData = $bookingRepository->getQrTicketNumber($ticketManualCode);
+        $ticketData = $ticketManualCode !== ''
+            ? $this->findQrTicket($bookingRepository->getByQrTicketCode($ticketManualCode), $ticketManualCode)
+            : null;
+
         if (!$ticketData) {
             $result->setResult(CommandResult::RESULT_ERROR);
             $result->setMessage('Ticket not found');
@@ -85,6 +89,8 @@ class ScanQrCodeCommandHandler extends CommandHandler
 
             return $result;
         }
+
+        $ticketManualCode = $ticketData['ticketManualCode'];
 
         $qrCodes = json_decode($ticketData['qrCodes'], true);
         $bookingId = $ticketData['id'];
@@ -262,6 +268,39 @@ class ScanQrCodeCommandHandler extends CommandHandler
         ]);
 
         return $result;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @param string                           $ticketManualCode
+     *
+     * @return array<string, mixed>|null the row, with ticketManualCode set to the stored code
+     */
+    private function findQrTicket(array $rows, string $ticketManualCode): ?array
+    {
+        $caseInsensitiveMatches = [];
+
+        foreach ($rows as $row) {
+            $qrCodes = json_decode($row['qrCodes'], true);
+
+            foreach (is_array($qrCodes) ? $qrCodes : [] as $qrCode) {
+                $code = isset($qrCode['ticketManualCode']) ? (string)$qrCode['ticketManualCode'] : '';
+
+                if ($code === '') {
+                    continue;
+                }
+
+                if (hash_equals($code, $ticketManualCode)) {
+                    return array_merge($row, ['ticketManualCode' => $code]);
+                }
+
+                if (strcasecmp($code, $ticketManualCode) === 0) {
+                    $caseInsensitiveMatches[] = array_merge($row, ['ticketManualCode' => $code]);
+                }
+            }
+        }
+
+        return count($caseInsensitiveMatches) === 1 ? $caseInsensitiveMatches[0] : null;
     }
 
     private function isDateWithinEventPeriods(Event $event, string $scannedAt): bool

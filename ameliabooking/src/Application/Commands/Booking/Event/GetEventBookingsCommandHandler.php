@@ -80,7 +80,7 @@ class GetEventBookingsCommandHandler extends CommandHandler
             unset($params['dates']);
         }
 
-        $isCabinetPage = $command->getPage() === 'cabinet';
+        $isCabinetPage = $command->isCabinetOrMobilePage();
 
         $visibleCriteria = [];
 
@@ -185,7 +185,7 @@ class GetEventBookingsCommandHandler extends CommandHandler
                         $waitingCapacity += $ticket->getWaitingListSpots()->getValue();
                     }
                 } else {
-                    $waitingCapacity = $eventSettings['waitingList']['maxCapacity'];
+                    $waitingCapacity = (int)($eventSettings['waitingList']['maxCapacity'] ?? 0);
                 }
             }
         }

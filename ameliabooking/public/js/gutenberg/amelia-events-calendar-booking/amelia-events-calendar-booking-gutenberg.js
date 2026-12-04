@@ -9,6 +9,12 @@
   var useEffect = wp.element.useEffect
   var data = wpAmeliaLabels.data
 
+  function renderEventsCalendarBookingEditorPreview (shortCode) {
+    return window.ameliaGutenbergLivePreview.render(shortCode, function () {
+      return window.ameliaGutenbergShared.getBlockPreview(window.wpAmeliaEventsCalendarBookingPreview)
+    })
+  }
+
   var entityNames = ['events', 'tags', 'locations']
   var entities = {}
 
@@ -178,9 +184,7 @@
 
         var shortCode = getShortCode(props.attributes)
 
-        if (props.attributes.short_code !== shortCode) {
-          props.setAttributes({short_code: shortCode})
-        }
+        window.ameliaGutenbergShared.syncShortCode(props, shortCode)
       })
 
       if (window.ameliaGutenbergShared.isInserterPreview(props.attributes)) {
@@ -276,7 +280,7 @@
               inspectorElements
             )
           ),
-          window.ameliaGutenbergShared.getBlockPreview(window.wpAmeliaEventsCalendarBookingPreview)
+          renderEventsCalendarBookingEditorPreview(props.attributes.short_code)
         )
       } else {
         var helpLink = window.ameliaGutenbergHelpLink('https://wpamelia.com/documentation/service-quick-start/', {marginBottom: '1em'})
@@ -294,7 +298,7 @@
               inspectorElements
             )
           ),
-          window.ameliaGutenbergShared.getBlockPreview(window.wpAmeliaEventsCalendarBookingPreview)
+          window.ameliaGutenbergLivePreview.renderNoEvents()
         )
       }
     },

@@ -203,16 +203,14 @@ function usePrepaidPrice(store) {
             item.services[item.serviceId].list.slice(0, prepaidCount),
           )
 
-          item.services[item.serviceId].list
-            .slice(0, prepaidCount)
-            .forEach((appointment) => {
-              appointmentPrice += useAppointmentServiceAmount(
-                useEmployeeService(store, entity.id, appointment.providerId),
-                appointment.persons,
-                appointment.duration,
-                appointment.price,
-              )
-            })
+          item.services[item.serviceId].list.slice(0, prepaidCount).forEach((appointment) => {
+            appointmentPrice += useAppointmentServiceAmount(
+              useEmployeeService(store, entity.id, appointment.providerId),
+              appointment.persons,
+              appointment.duration,
+              appointment.price,
+            )
+          })
         }
       })
 
@@ -343,7 +341,8 @@ function useSelectionDuration(booking, service) {
   )
 }
 
-function useAvailableSlots(store) {
+// Free times of the active appointment's date, or of the given date (List view lists many dates at once)
+function useAvailableSlots(store, date = null) {
   let cart = store.getters['booking/getAllMultipleAppointments']
 
   let cartIndex = store.getters['booking/getCartItemIndex']
@@ -353,7 +352,9 @@ function useAvailableSlots(store) {
 
   let services = useServices(store)
 
-  if (activeAppointment.date) {
+  let targetDate = date || activeAppointment.date
+
+  if (targetDate) {
     let selectedSlots = []
 
     cart.forEach((cartItem, selectedCartIndex) => {
@@ -366,7 +367,7 @@ function useAvailableSlots(store) {
             selectedListIndex === parseInt(cart[cartIndex].index) &&
             (cartItem.packageId ? parseInt(cartItem.serviceId) === parseInt(serviceId) : true)
 
-          if (i.date && i.date === activeAppointment.date && i.time && !isCurrentAppointment) {
+          if (i.date && i.date === targetDate && i.time && !isCurrentAppointment) {
             selectedSlots.push({
               providerId: i.providerId,
               time: i.time,
@@ -384,20 +385,20 @@ function useAvailableSlots(store) {
     let targetDuration = useSelectionDuration(activeAppointment, targetService)
 
     // Date may only exist in waiting list slots (not in regular slots) — guard against undefined
-    if (!(activeAppointment.date in cart[cartIndex].services[cart[cartIndex].serviceId].slots)) {
+    if (!(targetDate in cart[cartIndex].services[cart[cartIndex].serviceId].slots)) {
       return []
     }
 
     let defaultSlots = Object.keys(
-      cart[cartIndex].services[cart[cartIndex].serviceId].slots[activeAppointment.date],
+      cart[cartIndex].services[cart[cartIndex].serviceId].slots[targetDate],
     )
 
     let availableSlots = {}
 
     for (let i = 0; i < defaultSlots.length; i++) {
-      let slotEmployeesIds = cart[cartIndex].services[cart[cartIndex].serviceId].slots[
-        activeAppointment.date
-      ][defaultSlots[i]].map((j) => parseInt(j.e))
+      let slotEmployeesIds = cart[cartIndex].services[cart[cartIndex].serviceId].slots[targetDate][
+        defaultSlots[i]
+      ].map((j) => parseInt(j.e))
 
       let targetSlotSeconds = useTimeInSeconds(defaultSlots[i])
 
@@ -428,9 +429,8 @@ function useAvailableSlots(store) {
         occupiedSlotsEmployeesIds.length
           ? slotEmployeesIds.some((value) => !occupiedSlotsEmployeesIds.includes(value))
           : occupiedSlotsCounter <
-            cart[cartIndex].services[cart[cartIndex].serviceId].slots[activeAppointment.date][
-              defaultSlots[i]
-            ].length
+            cart[cartIndex].services[cart[cartIndex].serviceId].slots[targetDate][defaultSlots[i]]
+              .length
       ) {
         availableSlots[defaultSlots[i]] = targetSlotSeconds
       }

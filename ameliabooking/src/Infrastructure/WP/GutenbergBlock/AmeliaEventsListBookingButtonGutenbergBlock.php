@@ -19,7 +19,7 @@ class AmeliaEventsListBookingButtonGutenbergBlock extends GutenbergBlock
     /**
      * Register Amelia Events List Booking Button block for Gutenberg
      */
-    public static function registerBlockType()
+    public static function registerBlockType(): void
     {
         parent::enqueueSharedIcon();
 
@@ -47,6 +47,12 @@ class AmeliaEventsListBookingButtonGutenbergBlock extends GutenbergBlock
                 self::getEntitiesData(),
                 array('isLite' => !Licence\Licence::isPremium())
             )
+        );
+
+        self::localizePreviewImage(
+            'amelia_events_list_booking_button_gutenberg_block',
+            'wpAmeliaEventsListBookingButtonPreview',
+            'elb-preview.webp'
         );
 
         wp_enqueue_style(

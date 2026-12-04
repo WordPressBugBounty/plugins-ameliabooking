@@ -5,6 +5,7 @@
   var blockControls = wp.blockEditor.BlockControls
   var inspectorControls = wp.blockEditor.InspectorControls
   var useBlockProps = wp.blockEditor.useBlockProps
+  var useEffect = wp.element.useEffect
   var data = wpAmeliaLabels.data
 
   var categories = []
@@ -239,12 +240,14 @@
           shortCode = "Notice: Please create category, service and employee first."
         }
 
-        props.setAttributes({short_code: shortCode})
-
         return shortCode
       }
 
       var blockProps = useBlockProps()
+
+      useEffect(function () {
+        window.ameliaGutenbergShared.syncShortCode(props, getShortCode(props, props.attributes))
+      })
 
       if (categories.length !== 0 && services.length !== 0 && employees.length !== 0) {
         inspectorElements.push(el(components.SelectControl, {
@@ -399,7 +402,8 @@
             el('div', {className: 'amelia-gutenberg-placeholder__shortcode'},
               getShortCode(props, props.attributes)
             )
-          )
+          ),
+          window.ameliaGutenbergLivePreview.render(props.attributes.short_code)
         )
       } else {
         inspectorElements.push(el('p', {style: {marginBottom: '1em'}}, 'Please create category, services and employee first. You can find instructions in our documentation on link below.'));
@@ -423,7 +427,8 @@
             el('div', {className: 'amelia-gutenberg-placeholder__shortcode'},
               getShortCode(props, props.attributes)
             )
-          )
+          ),
+          window.ameliaGutenbergLivePreview.render('[' + window.ameliaShortcodeTag('catalog', 'ameliacatalog') + ']')
         )
       }
 

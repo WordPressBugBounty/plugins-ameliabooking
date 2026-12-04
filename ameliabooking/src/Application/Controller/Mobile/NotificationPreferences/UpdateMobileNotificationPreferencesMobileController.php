@@ -36,8 +36,6 @@ class UpdateMobileNotificationPreferencesMobileController extends MobileV1Contro
 
         $requestBody = $request->getParsedBody();
         $this->setCommandFields($command, $requestBody);
-        $command->setToken($request);
-        $this->forceCabinetContext($command);
 
         return $command;
     }

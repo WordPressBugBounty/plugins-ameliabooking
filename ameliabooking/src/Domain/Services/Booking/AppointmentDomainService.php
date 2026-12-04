@@ -4,11 +4,14 @@ namespace AmeliaBooking\Domain\Services\Booking;
 
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
+use AmeliaBooking\Domain\Entity\Bookable\Service\Extra;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Service;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
+use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBookingExtra;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\ValueObjects\DateTime\DateTimeValue;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\PositiveInteger;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 
 /**
@@ -200,5 +203,166 @@ class AppointmentDomainService
         }
 
         return $sortedAndMergedAppointments;
+    }
+
+    /**
+     * @param array<int|string, mixed> $bookings
+     *
+     * @return array<int|string, mixed>|null
+     */
+    public function assignMissingBookingStatuses(
+        array $bookings,
+        string $defaultStatus,
+        int $regularCapacity,
+        int $waitingCapacity,
+        int $regularPersons,
+        int $waitingPersons
+    ): ?array {
+        foreach ($bookings as $booking) {
+            if (empty($booking['status'])) {
+                continue;
+            }
+
+            $persons = !empty($booking['persons']) ? (int)$booking['persons'] : 1;
+
+            if (in_array($booking['status'], [BookingStatus::APPROVED, BookingStatus::PENDING], true)) {
+                $regularPersons += $persons;
+            } elseif ($booking['status'] === BookingStatus::WAITING) {
+                $waitingPersons += $persons;
+            }
+        }
+
+        foreach ($bookings as $index => $booking) {
+            if (!empty($booking['status'])) {
+                continue;
+            }
+
+            $persons = !empty($booking['persons']) ? (int)$booking['persons'] : 1;
+
+            if ($regularPersons + $persons <= $regularCapacity) {
+                $bookings[$index]['status'] = $defaultStatus;
+
+                $regularPersons += $persons;
+            } elseif ($waitingPersons + $persons <= $waitingCapacity) {
+                $bookings[$index]['status'] = BookingStatus::WAITING;
+
+                $waitingPersons += $persons;
+            } else {
+                return null;
+            }
+        }
+
+        return $bookings;
+    }
+
+    /**
+     * @param mixed $bookings
+     */
+    public function hasUniqueCustomers($bookings): bool
+    {
+        if (!is_array($bookings) || !$bookings) {
+            return false;
+        }
+
+        $customerIds = [];
+
+        foreach ($bookings as $booking) {
+            if (!is_array($booking) || empty($booking['customerId'])) {
+                return false;
+            }
+
+            $customerId = (int)$booking['customerId'];
+
+            if (in_array($customerId, $customerIds, true)) {
+                return false;
+            }
+
+            $customerIds[] = $customerId;
+        }
+
+        return true;
+    }
+
+    /**
+     * @param mixed $bookings
+     */
+    public function hasValidExtras($bookings, Service $service, ?Appointment $storedAppointment = null): bool
+    {
+        $storedQuantities = $storedAppointment ? $this->getExtraQuantities($storedAppointment) : [];
+
+        $bookingIds = [];
+
+        foreach (is_array($bookings) ? $bookings : [] as $booking) {
+            if (!is_array($booking)) {
+                return false;
+            }
+
+            $bookingId = !empty($booking['id']) ? (int)$booking['id'] : 0;
+
+            if ($bookingId) {
+                if (in_array($bookingId, $bookingIds, true)) {
+                    return false;
+                }
+
+                $bookingIds[] = $bookingId;
+            }
+
+            $extraIds = [];
+
+            foreach (!empty($booking['extras']) ? (array)$booking['extras'] : [] as $bookingExtra) {
+                $extraId = is_array($bookingExtra) && !empty($bookingExtra['extraId']) ? (int)$bookingExtra['extraId'] : 0;
+
+                if (!$service->getExtras()->keyExists($extraId) || in_array($extraId, $extraIds, true)) {
+                    return false;
+                }
+
+                /** @var Extra $extra */
+                $extra = $service->getExtras()->getItem($extraId);
+
+                /** @var PositiveInteger|null $maxQuantity */
+                $maxQuantity = $extra->getMaxQuantity();
+
+                $quantity = filter_var(
+                    $bookingExtra['quantity'] ?? null,
+                    FILTER_VALIDATE_INT,
+                    [
+                        'options' => [
+                            'min_range' => 1,
+                            'max_range' => max(
+                                $maxQuantity ? $maxQuantity->getValue() : 1,
+                                $storedQuantities[$bookingId][$extraId] ?? 0
+                            ),
+                        ],
+                    ]
+                );
+
+                if ($quantity === false) {
+                    return false;
+                }
+
+                $extraIds[] = $extraId;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array<int, array<int, int>>
+     */
+    private function getExtraQuantities(Appointment $appointment): array
+    {
+        $quantities = [];
+
+        /** @var CustomerBooking $booking */
+        foreach ($appointment->getBookings()->getItems() as $booking) {
+            /** @var CustomerBookingExtra $bookingExtra */
+            foreach ($booking->getExtras()->getItems() as $bookingExtra) {
+                $quantities[$booking->getId()->getValue()][$bookingExtra->getExtraId()->getValue()] =
+                    $bookingExtra->getQuantity()->getValue();
+            }
+        }
+
+        return $quantities;
     }
 }

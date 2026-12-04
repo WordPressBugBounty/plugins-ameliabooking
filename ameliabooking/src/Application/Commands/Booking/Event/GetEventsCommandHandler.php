@@ -44,7 +44,7 @@ class GetEventsCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws Exception
      */
-    public function handle(GetEventsCommand $command)
+    public function handle(GetEventsCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -67,11 +67,11 @@ class GetEventsCommandHandler extends CommandHandler
         /** @var AbstractUser|null $user */
         $user = null;
 
-        // Cabinet requests (source=cabinet-provider/customer) use page for *pagination*,
+        // Cabinet and mobile requests (cabinet-provider/customer, mobile-provider) use page for *pagination*,
         // not to signal a frontend booking-form context. Without this guard, sending
         // page=1 from a provider JWT makes $isFrontEnd=true, which skips the auth block,
         // clears provider scoping, and adds show=1 — exposing all published events.
-        $isCabinetPage = $command->getPage() === 'cabinet';
+        $isCabinetPage = $command->isCabinetOrMobilePage();
 
         $isFrontEnd = isset($params['page']) && empty($params['group']) && !$isCabinetPage;
 
@@ -310,7 +310,7 @@ class GetEventsCommandHandler extends CommandHandler
             ) {
                 $timeZone = !empty($params['timeZone'])
                     ? $params['timeZone']
-                    : ($user && $user->getType() === Entities::PROVIDER ? $providerAS->getTimeZone($user) : 'UTC');
+                    : ($user && $user->getType() === Entities::PROVIDER ? $providerAS->getUserTimeZone($user) : 'UTC');
 
                 /** @var EventPeriod $period */
                 foreach ($event->getPeriods()->getItems() as $period) {

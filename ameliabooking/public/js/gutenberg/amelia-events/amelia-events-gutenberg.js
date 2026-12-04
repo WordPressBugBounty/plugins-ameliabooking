@@ -6,6 +6,7 @@
   var blockControls = wp.blockEditor.BlockControls
   var inspectorControls = wp.blockEditor.InspectorControls
   var useBlockProps = wp.blockEditor.useBlockProps
+  var useEffect = wp.element.useEffect
   var data = wpAmeliaLabels.data
   var isLite = !!parseInt(wpAmeliaLabels.isLite)
 
@@ -193,12 +194,14 @@
           shortCode = 'Notice: Please create event first.'
         }
 
-        props.setAttributes({short_code: shortCode})
-
         return shortCode
       }
 
       var blockProps = useBlockProps()
+
+      useEffect(function () {
+        window.ameliaGutenbergShared.syncShortCode(props, getShortCode(props, props.attributes))
+      })
 
       if (events.length !== 0) {
         inspectorElements.push(el(components.PanelRow,
@@ -295,7 +298,8 @@
             el('div', {className: 'amelia-gutenberg-placeholder__shortcode'},
               getShortCode(props, props.attributes)
             )
-          )
+          ),
+          window.ameliaGutenbergLivePreview.render(props.attributes.short_code)
         )
       } else {
         var helpLink = window.ameliaGutenbergHelpLink('https://wpamelia.com/documentation/service-quick-start/', {marginBottom: '1em'})
@@ -321,7 +325,8 @@
             el('div', {className: 'amelia-gutenberg-placeholder__shortcode'},
               getShortCode(props, props.attributes)
             )
-          )
+          ),
+          window.ameliaGutenbergLivePreview.renderNoEvents()
         )
       }
     },

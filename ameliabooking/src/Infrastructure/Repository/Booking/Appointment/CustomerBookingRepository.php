@@ -125,10 +125,10 @@ class CustomerBookingRepository extends AbstractRepository
      * @param int             $id
      * @param CustomerBooking $entity
      *
-     * @return mixed
+     * @return bool
      * @throws QueryExecutionException
      */
-    public function update($id, $entity)
+    public function update($id, $entity): bool
     {
         $data = $entity->toArray();
 
@@ -159,42 +159,17 @@ class CustomerBookingRepository extends AbstractRepository
                 `utcOffset`    = :utcOffset";
         }
 
+        $where = 'WHERE id = :id';
+        if (!empty($data['appointmentId'])) {
+            $params[':appointmentId'] = $data['appointmentId'];
+            $where .= ' AND appointmentId = :appointmentId';
+        }
+
         try {
             $statement = $this->connection->prepare(
                 "UPDATE {$this->table} SET
                 {$updateColumns}
-                WHERE id = :id"
-            );
-
-            $statement->execute($params);
-
-            return true;
-        } catch (Exception $e) {
-            throw new QueryExecutionException('Unable to save data in ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
-        }
-    }
-
-    /**
-     * @param int             $id
-     * @param CustomerBooking $entity
-     *
-     * @return mixed
-     * @throws QueryExecutionException
-     */
-    public function updatePrice($id, $entity)
-    {
-        $data = $entity->toArray();
-
-        $params = [
-            ':id'           => $id,
-            ':price'        => $data['price'],
-        ];
-
-        try {
-            $statement = $this->connection->prepare(
-                "UPDATE {$this->table} SET
-                `price`   = :price
-                WHERE id = :id"
+                {$where}"
             );
 
             $statement->execute($params);
@@ -212,7 +187,44 @@ class CustomerBookingRepository extends AbstractRepository
      * @return bool
      * @throws QueryExecutionException
      */
-    public function updateTax($id, $entity)
+    public function updatePrice($id, $entity): bool
+    {
+        $data = $entity->toArray();
+
+        $params = [
+            ':id'           => $id,
+            ':price'        => $data['price'],
+        ];
+
+        $where = 'WHERE id = :id';
+        if (!empty($data['appointmentId'])) {
+            $params[':appointmentId'] = $data['appointmentId'];
+            $where .= ' AND appointmentId = :appointmentId';
+        }
+
+        try {
+            $statement = $this->connection->prepare(
+                "UPDATE {$this->table} SET
+                `price`   = :price
+                {$where}"
+            );
+
+            $statement->execute($params);
+
+            return true;
+        } catch (Exception $e) {
+            throw new QueryExecutionException('Unable to save data in ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
+        }
+    }
+
+    /**
+     * @param int             $id
+     * @param CustomerBooking $entity
+     *
+     * @return bool
+     * @throws QueryExecutionException
+     */
+    public function updateTax($id, $entity): bool
     {
         $data = $entity->toArray();
 
@@ -221,11 +233,17 @@ class CustomerBookingRepository extends AbstractRepository
             ':tax' => !empty($data['tax']) ? (is_array($data['tax']) ? json_encode($data['tax']) : $data['tax']) : null,
         ];
 
+        $where = 'WHERE id = :id';
+        if (!empty($data['appointmentId'])) {
+            $params[':appointmentId'] = $data['appointmentId'];
+            $where .= ' AND appointmentId = :appointmentId';
+        }
+
         try {
             $statement = $this->connection->prepare(
                 "UPDATE {$this->table} SET
                 `tax`   = :tax
-                WHERE id = :id"
+                {$where}"
             );
 
             $statement->execute($params);
@@ -298,24 +316,32 @@ class CustomerBookingRepository extends AbstractRepository
         return $rows;
     }
 
-    public function getQrTicketNumber($ticketNo): ?array
+    /**
+     * Rows (id, qrCodes) of the bookings holding this ticket code, matched case-insensitively.
+     *
+     * @param string $ticketCode
+     *
+     * @return array<int, array<string, mixed>>
+     * @throws QueryExecutionException
+     */
+    public function getByQrTicketCode(string $ticketCode): array
     {
         try {
-            $params[':ticketNo'] = LikeSearchHelper::contains($ticketNo);
-
             $statement = $this->connection->prepare(
                 "SELECT
                 id,
                 qrCodes
                 FROM {$this->table} cb
-                WHERE qrCodes LIKE :ticketNo"
+                WHERE qrCodes LIKE :ticketCode"
             );
 
-            $statement->execute($params);
+            $statement->execute(
+                [
+                    ':ticketCode' => LikeSearchHelper::contains('"ticketManualCode":"' . $ticketCode . '"'),
+                ]
+            );
 
-            $row = $statement->fetch();
-
-            return $row ?: null;
+            return $statement->fetchAll();
         } catch (Exception $e) {
             throw new QueryExecutionException('Unable to return customer bookings from ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
         }

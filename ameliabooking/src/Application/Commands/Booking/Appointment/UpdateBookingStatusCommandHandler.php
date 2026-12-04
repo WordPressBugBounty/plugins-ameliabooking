@@ -39,7 +39,7 @@ class UpdateBookingStatusCommandHandler extends CommandHandler
      * @throws NotFoundException
      * @throws QueryExecutionException
      */
-    public function handle(UpdateBookingStatusCommand $command)
+    public function handle(UpdateBookingStatusCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -47,14 +47,10 @@ class UpdateBookingStatusCommandHandler extends CommandHandler
         $userAS = $this->getContainer()->get('application.user.service');
 
         /** @var AbstractUser $user */
-        $user = $this->container->get('logged.in.user');
+        $user = $command->authorize(Entities::PROVIDER);
 
-        if (!$user) {
-            throw new AccessDeniedException('You are not allowed to update booking status because you are not logged in');
-        }
-
-        $canWriteAppointments = $command->getPermissionService()->currentUserCanWrite(Entities::APPOINTMENTS);
-        $canWriteEvents = $command->getPermissionService()->currentUserCanWrite(Entities::EVENTS);
+        $canWriteAppointments = $command->getPermissionService()->userCanWrite($user, Entities::APPOINTMENTS);
+        $canWriteEvents = $command->getPermissionService()->userCanWrite($user, Entities::EVENTS);
 
         if (!$canWriteAppointments && !$canWriteEvents) {
             throw new AccessDeniedException('You are not allowed to update booking status');

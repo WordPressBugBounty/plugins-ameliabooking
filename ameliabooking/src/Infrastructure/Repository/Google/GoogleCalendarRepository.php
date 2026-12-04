@@ -134,6 +134,26 @@ class GoogleCalendarRepository extends AbstractRepository
     }
 
     /**
+     * @param int    $id
+     * @param string $token
+     *
+     * @return void
+     * @throws QueryExecutionException
+     */
+    public function updateToken(int $id, string $token): void
+    {
+        try {
+            $statement = $this->connection->prepare(
+                "UPDATE {$this->table} SET `token` = :token WHERE id = :id"
+            );
+
+            $statement->execute([':token' => $token, ':id' => $id]);
+        } catch (\Exception $e) {
+            throw new QueryExecutionException('Unable to save token in ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
+        }
+    }
+
+    /**
      * @param int      $id
      * @param int|null $syncId
      *

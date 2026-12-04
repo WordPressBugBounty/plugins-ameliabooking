@@ -22,11 +22,17 @@ class MollieClient
     private string $apiKey;
 
     /**
+     * @var bool
+     */
+    private bool $oauthTestMode;
+
+    /**
      * MollieClient constructor.
      */
-    public function __construct(string $apiKey)
+    public function __construct(string $apiKey, bool $oauthTestMode = false)
     {
-        $this->apiKey = $apiKey;
+        $this->apiKey        = $apiKey;
+        $this->oauthTestMode = $oauthTestMode;
     }
 
     /**
@@ -80,6 +86,14 @@ class MollieClient
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function getProfiles(?string $from = null): array
+    {
+        return $this->request('GET', '/profiles?limit=250' . ($from !== null ? '&from=' . urlencode($from) : ''));
+    }
+
+    /**
      * Convenience helper: fetch the `status` string of a payment.
      */
     public function getPaymentStatus(string $id): ?string
@@ -96,6 +110,14 @@ class MollieClient
      */
     private function request(string $method, string $endpoint, array $body = []): array
     {
+        if ($this->oauthTestMode) {
+            if ($method === 'GET') {
+                $endpoint .= (strpos($endpoint, '?') === false ? '?' : '&') . 'testmode=true';
+            } else {
+                $body['testmode'] = true;
+            }
+        }
+
         $ch = curl_init();
 
         $options = [

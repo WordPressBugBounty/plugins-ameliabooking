@@ -3,6 +3,7 @@
 namespace AmeliaBooking\Application\Commands\Settings;
 
 use AmeliaBooking\Application\Commands\CommandHandler;
+use AmeliaBooking\Application\Services\Payment\PaymentConnectSettings;
 use AmeliaBooking\Application\Services\Payment\StripeWebhookRegistrationService;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
@@ -64,20 +65,34 @@ class UpdateSettingsCommandHandler extends CommandHandler
             /** @var \AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService $reviewNotificationSettingsService */
             $reviewNotificationSettingsService = $this->container->get('application.reviewNotificationSettings.service');
 
+            $previousReviewsSettings = $settingsService->getCategorySettings('reviews');
+
             if (
-                $reviewNotificationSettingsService->hasNotificationSettingsChanged(
-                    $settingsService->getCategorySettings('reviews'),
-                    $reviews
+                $reviewNotificationSettingsService->hasCustomDelayChanged($previousReviewsSettings, $reviews) &&
+                !$reviewNotificationSettingsService->isCustomDelayOnStep(
+                    $reviews['notifications'],
+                    (int)$settingsService->getSetting('general', 'timeSlotLength')
                 )
             ) {
-                try {
-                    $reviewNotificationSettingsService->syncFromSettings($reviews);
-                } catch (Exception $e) {
-                    $result->setResult(CommandResult::RESULT_ERROR);
-                    $result->setMessage('Unable to synchronize review notification settings.');
+                $result->setResult(CommandResult::RESULT_CONFLICT);
+                $result->setMessage(
+                    'The review request delay must be a whole number of hours or days on the default time slot step.'
+                );
 
-                    return $result;
+                return $result;
+            }
+
+            try {
+                if ($reviewNotificationSettingsService->hasAutoSendChanged($previousReviewsSettings, $reviews)) {
+                    $reviewNotificationSettingsService->syncFromSettings($reviews);
+                } else {
+                    $reviewNotificationSettingsService->syncDelayFromSettings($reviews);
                 }
+            } catch (Exception $e) {
+                $result->setResult(CommandResult::RESULT_ERROR);
+                $result->setMessage('Unable to synchronize review notification settings.');
+
+                return $result;
             }
 
             $settingsService->setCategorySettings('reviews', $reviews);
@@ -103,6 +118,32 @@ class UpdateSettingsCommandHandler extends CommandHandler
         $savedActivationSettings = $settingsService->getCategorySettings('activation');
         $settingsFields = $commandFields;
         unset($settingsFields['isSuperAdmin'], $settingsFields['isSuperAdminRoleAvailable'], $settingsFields['superAdminCount']);
+
+        $reviewNotificationSettingsService = null;
+        $previousReviewsSettings = null;
+
+        if (!empty($settingsFields['reviews'])) {
+            /** @var \AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService $reviewNotificationSettingsService */
+            $reviewNotificationSettingsService = $this->container->get('application.reviewNotificationSettings.service');
+            $previousReviewsSettings = $settingsService->getCategorySettings('reviews');
+
+            // a submitted usedLanguages replaces the submitted general category with the stored one below
+            $timeSlotLength = $command->getField('usedLanguages') === null && isset($settingsFields['general']['timeSlotLength'])
+                ? (int)$settingsFields['general']['timeSlotLength']
+                : (int)$settingsService->getSetting('general', 'timeSlotLength');
+
+            if (
+                $reviewNotificationSettingsService->hasCustomDelayChanged($previousReviewsSettings, $settingsFields['reviews']) &&
+                !$reviewNotificationSettingsService->isCustomDelayOnStep($settingsFields['reviews']['notifications'], $timeSlotLength)
+            ) {
+                $result->setResult(CommandResult::RESULT_CONFLICT);
+                $result->setMessage(
+                    'The review request delay must be a whole number of hours or days on the default time slot step.'
+                );
+
+                return $result;
+            }
+        }
 
         if (isset($settingsFields['activation']) && !$superAdminService->canAccessActivationSettings()) {
             unset($settingsFields['activation']);
@@ -447,31 +488,23 @@ class UpdateSettingsCommandHandler extends CommandHandler
 
         do_action('amelia_before_settings_updated', $settingsFields);
 
-        $reviewNotificationSettingsService = null;
-        $previousReviewsSettings = null;
         $reviewNotificationSynced = false;
+        $reviewDelaySynced = false;
 
-        if (!empty($settingsFields['reviews'])) {
-            /** @var \AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService $reviewNotificationSettingsService */
-            $reviewNotificationSettingsService = $this->container->get('application.reviewNotificationSettings.service');
-            $previousReviewsSettings = $settingsService->getCategorySettings('reviews');
-
-            if (
-                $reviewNotificationSettingsService->hasNotificationSettingsChanged(
-                    $previousReviewsSettings,
-                    $settingsFields['reviews']
-                )
-            ) {
-                try {
+        if ($reviewNotificationSettingsService !== null && !empty($settingsFields['reviews'])) {
+            try {
+                if ($reviewNotificationSettingsService->hasAutoSendChanged($previousReviewsSettings, $settingsFields['reviews'])) {
                     $reviewNotificationSettingsService->syncFromSettings($settingsFields['reviews']);
-                } catch (Exception $e) {
-                    $result->setResult(CommandResult::RESULT_ERROR);
-                    $result->setMessage('Unable to synchronize review notification settings.');
 
-                    return $result;
+                    $reviewNotificationSynced = true;
+                } else {
+                    $reviewDelaySynced = $reviewNotificationSettingsService->syncDelayFromSettings($settingsFields['reviews']);
                 }
+            } catch (Exception $e) {
+                $result->setResult(CommandResult::RESULT_ERROR);
+                $result->setMessage('Unable to synchronize review notification settings.');
 
-                $reviewNotificationSynced = true;
+                return $result;
             }
         }
 
@@ -485,16 +518,23 @@ class UpdateSettingsCommandHandler extends CommandHandler
 
         $settingsFields = $stripeWebhookRegistrationService->withServerOwnedSettings($settingsFields);
 
+        if ($command->getField('payments') !== null) {
+            $settingsFields = PaymentConnectSettings::forSave(
+                $settingsFields,
+                $settingsService->getCategorySettings('payments')
+            );
+        }
+
         $settingsUpdated = $settingsService->setAllSettings($settingsFields);
 
         if ($settingsUpdated === false) {
-            if (
-                $reviewNotificationSettingsService !== null &&
-                $reviewNotificationSynced &&
-                is_array($previousReviewsSettings)
-            ) {
+            if ($reviewNotificationSettingsService !== null && is_array($previousReviewsSettings)) {
                 try {
-                    $reviewNotificationSettingsService->syncFromSettings($previousReviewsSettings);
+                    if ($reviewNotificationSynced) {
+                        $reviewNotificationSettingsService->syncFromSettings($previousReviewsSettings);
+                    } elseif ($reviewDelaySynced) {
+                        $reviewNotificationSettingsService->syncDelayFromSettings($previousReviewsSettings);
+                    }
                 } catch (Exception $e) {
                     // Settings write already failed; still report that error below.
                 }
@@ -526,7 +566,7 @@ class UpdateSettingsCommandHandler extends CommandHandler
             UserRoles::syncSuperAdminRoleAvailability();
         }
 
-        $settings = $settingsService->getAllSettingsCategorized();
+        $settings = PaymentConnectSettings::forResponse($settingsService->getAllSettingsCategorized());
         $settings['isSuperAdmin'] = $superAdminService->isCurrentUserSuperAdmin();
         $settings['isSuperAdminRoleAvailable'] = SuperAdminRoleService::isAvailable();
         $settings['superAdminCount'] = $superAdminService->countSuperAdmins();

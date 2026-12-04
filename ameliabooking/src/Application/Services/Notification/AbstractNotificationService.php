@@ -484,8 +484,14 @@ abstract class AbstractNotificationService
 
         $sendDefault = $this->sendDefault($customerNotifications, $appointmentArray);
 
+        // A customer booking for themselves is always notified. A package appointment booked from the
+        // admin panel comes through here too, and "Notify the customer(s)" of that booking is the admin's
+        // call there, not the setting of the appointment it may have been added to.
+        $notifyCustomer = empty($bookingArray['packageBookingFromBackend']) ||
+            !empty($bookingArray['notifyCustomer'] ?? $appointmentArray['notifyParticipants']);
+
         foreach ($customerNotifications->getItems() as $customerNotification) {
-            if ($customerNotification->getStatus()->getValue() === NotificationStatus::ENABLED) {
+            if ($notifyCustomer && $customerNotification->getStatus()->getValue() === NotificationStatus::ENABLED) {
                 if (!$this->checkCustom($customerNotification, $appointmentArray, $sendDefault)) {
                     continue;
                 }

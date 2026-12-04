@@ -22,6 +22,7 @@ use AmeliaBooking\Domain\ValueObjects\Json;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\LoginType;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
+use AmeliaBooking\Domain\ValueObjects\String\Email;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
@@ -445,6 +446,84 @@ class UserApplicationService
     }
 
     /**
+     * Request externalId is empty, -1 (unlink), 0 (create or match) or a WP user ID.
+     *
+     * @param mixed $externalId
+     *
+     * @return bool
+     */
+    public function isValidExternalIdInput($externalId): bool
+    {
+        if ($externalId === null || $externalId === '' || $externalId === -1 || $externalId === '-1') {
+            return true;
+        }
+
+        if (is_int($externalId)) {
+            return $externalId >= 0;
+        }
+
+        return is_string($externalId) && ctype_digit($externalId);
+    }
+
+    /**
+     * @param int      $externalId
+     * @param int|null $ameliaUserId Amelia user being saved, null for a new one
+     *
+     * @return bool
+     *
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    public function isWpUserLinkedToAnotherUser(int $externalId, ?int $ameliaUserId = null): bool
+    {
+        /** @var UserRepository $userRepository */
+        $userRepository = $this->container->get('domain.users.repository');
+
+        /** @var AbstractUser|false $linkedUser */
+        $linkedUser = $userRepository->findByExternalId($externalId);
+
+        if (!$linkedUser) {
+            return false;
+        }
+
+        return $ameliaUserId === null || $linkedUser->getId()->getValue() !== $ameliaUserId;
+    }
+
+    /**
+     * Whether externalId 0 (create or match by email) would match a WP user linked to another Amelia user.
+     *
+     * @param mixed             $rawExternalId
+     * @param string|null       $email
+     * @param AbstractUser|null $currentUser
+     * @param int|null          $ameliaUserId  Amelia user being saved, null for a new one
+     *
+     * @return bool
+     *
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    public function isWpUserMatchLinkedToAnotherUser(
+        $rawExternalId,
+        ?string $email,
+        ?AbstractUser $currentUser,
+        ?int $ameliaUserId = null
+    ): bool {
+        if (
+            $email === null ||
+            trim($email) === '' ||
+            !$this->isWpUserCreateRequested($rawExternalId) ||
+            !$this->isAdminOrManager($currentUser)
+        ) {
+            return false;
+        }
+
+        // Same lookup as CreateWPUser::create(): login first, then email.
+        $wpUser = username_exists($email) ? get_user_by('login', $email) : get_user_by('email', $email);
+
+        return $wpUser && $this->isWpUserLinkedToAnotherUser((int)$wpUser->ID, $ameliaUserId);
+    }
+
+    /**
      * Whether a non-admin/manager is trying to create or relink a WordPress user.
      *
      * @param mixed             $rawExternalId
@@ -580,6 +659,16 @@ class UserApplicationService
     public function isProvider($user)
     {
         return $user === null || $user->getType() === Entities::PROVIDER;
+    }
+
+    public function canProviderWriteCustomers(?AbstractUser $user): bool
+    {
+        /** @var SettingsService $settingsService */
+        $settingsService = $this->container->get('domain.settings.service');
+
+        return $user !== null &&
+            $user->getType() === AbstractUser::USER_ROLE_PROVIDER &&
+            $settingsService->getSetting('roles', 'allowWriteCustomers');
     }
 
     /**
@@ -856,11 +945,18 @@ class UserApplicationService
         if ($sendToken) {
             $secureCookie = WPHelperService::isSSL();
 
+            /** @var Id|null $ameliaUserId */
+            $ameliaUserId = $user->getId();
+            /** @var Id|null $externalUserId */
+            $externalUserId = $user->getExternalId();
+
             $token = $helperService->getGeneratedJWT(
                 $user->getEmail()->getValue(),
                 $cabinetSettings['headerJwtSecret'],
                 DateTimeService::getNowDateTimeObject()->getTimestamp() + $cabinetSettings['tokenValidTime'],
-                $loginType
+                $loginType,
+                $ameliaUserId ? $ameliaUserId->getValue() : null,
+                $externalUserId ? $externalUserId->getValue() : null
             );
 
             setcookie('ameliaToken', $token, [
@@ -897,36 +993,73 @@ class UserApplicationService
      */
     public function getAuthenticatedUser($token, $isUrlToken, $jwtType)
     {
+        if (!is_string($token) || $token === '') {
+            return null;
+        }
+
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
 
-        /** @var array $jwtSettings */
+        /** @var array|null $jwtSettings */
         $jwtSettings = $settingsService->getSetting('roles', $jwtType);
+        if (!is_array($jwtSettings)) {
+            return null;
+        }
 
-        $secretKey = $jwtSettings[$isUrlToken ? 'urlJwtSecret' : 'headerJwtSecret'];
+        $secretKey = $jwtSettings[$isUrlToken ? 'urlJwtSecret' : 'headerJwtSecret'] ?? '';
+        if (!is_string($secretKey) || $secretKey === '') {
+            return null;
+        }
+
         try {
             $jwtObject = JWT::decode(
                 $token,
                 new Key($secretKey, 'HS256')
             );
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        if (empty($jwtObject->email) || !is_string($jwtObject->email) || !isset($jwtObject->wp)) {
+            return null;
+        }
+
+        $tokenEmail = trim($jwtObject->email);
+        if ($tokenEmail === '') {
             return null;
         }
 
         /** @var UserRepository $userRepository */
         $userRepository = $this->container->get('domain.users.repository');
 
-        $wpUser = get_user_by('email', $jwtObject->email);
-        $wpUserAmeliaRole = $wpUser ? UserRoles::getUserAmeliaRole($wpUser) : null;
+        $user = null;
 
-        if (
+        $hasWpSessionClaims =
             !$isUrlToken &&
             in_array((int)$jwtObject->wp, [LoginType::WP_CREDENTIALS, LoginType::WP_USER], true) &&
-            $wpUser &&
-            in_array($wpUserAmeliaRole, [AbstractUser::USER_ROLE_ADMIN, AbstractUser::USER_ROLE_MANAGER], true)
-        ) {
-            $user = UserFactory::create(
-                [
+            isset($jwtObject->wpUserId) &&
+            is_numeric($jwtObject->wpUserId) &&
+            (int)$jwtObject->wpUserId > 0;
+
+        if ($hasWpSessionClaims) {
+            $wpUser = function_exists('get_user_by') ? get_user_by('id', (int)$jwtObject->wpUserId) : false;
+
+            if (!$wpUser) {
+                return null;
+            }
+
+            $wpUserAmeliaRole = UserRoles::getUserAmeliaRole($wpUser);
+
+            if (
+                $jwtType !== 'customerCabinet' &&
+                in_array($wpUserAmeliaRole, [AbstractUser::USER_ROLE_ADMIN, AbstractUser::USER_ROLE_MANAGER], true) &&
+                (!isset($jwtObject->id) || !is_numeric($jwtObject->id) || (int)$jwtObject->id <= 0)
+            ) {
+                if (strtolower(trim((string)$wpUser->user_email)) !== strtolower($tokenEmail)) {
+                    return null;
+                }
+
+                $userData = [
                     'type'       => $wpUserAmeliaRole,
                     'firstName'  => $wpUser->get('first_name') !== ''
                         ? $wpUser->get('first_name')
@@ -936,18 +1069,70 @@ class UserApplicationService
                         : $wpUser->get('user_nicename'),
                     'email'      => $wpUser->get('user_email') ?: 'guest@example.com',
                     'externalId' => $wpUser->ID,
-                ]
-            );
-        } else {
-            /** @var Customer $user */
-            $user = $userRepository->getByEmail($jwtObject->email, true, true);
+                ];
+
+                $user = UserFactory::create($userData);
+            }
+        }
+
+        if ($user === null) {
+            if (!isset($jwtObject->id) || !is_numeric($jwtObject->id) || (int)$jwtObject->id <= 0) {
+                return null;
+            }
+
+            $tokenUserId = (int)$jwtObject->id;
+            $user = $userRepository->findById($tokenUserId, true, true);
 
             if (!($user instanceof AbstractUser)) {
                 return null;
             }
+
+            /** @var Id|null $resolvedUserId */
+            $resolvedUserId = $user->getId();
+            if ($resolvedUserId === null || (int)$resolvedUserId->getValue() !== $tokenUserId) {
+                return null;
+            }
+
+            if ($hasWpSessionClaims) {
+                /** @var Id|null $storedExternalId */
+                $storedExternalId = $user->getExternalId();
+                if ($storedExternalId === null || (int)$storedExternalId->getValue() !== (int)$jwtObject->wpUserId) {
+                    return null;
+                }
+            }
+
+            /** @var Email|null $userEmail */
+            $userEmail = $user->getEmail();
+            $storedEmail = $userEmail ? trim((string)$userEmail->getValue()) : '';
+            if ($storedEmail === '' || strtolower($storedEmail) !== strtolower($tokenEmail)) {
+                return null;
+            }
+
+            $userType = $user->getType();
+            if ($jwtType === 'customerCabinet') {
+                if ($userType !== AbstractUser::USER_ROLE_CUSTOMER) {
+                    return null;
+                }
+            } elseif ($jwtType === 'providerCabinet' || $jwtType === 'urlAttachment') {
+                if (
+                    !in_array(
+                        $userType,
+                        [
+                            AbstractUser::USER_ROLE_PROVIDER,
+                            AbstractUser::USER_ROLE_ADMIN,
+                            AbstractUser::USER_ROLE_MANAGER,
+                        ],
+                        true
+                    )
+                ) {
+                    return null;
+                }
+            } else {
+                return null;
+            }
         }
 
-        $user->setLoginType($jwtObject->wp);
+        $user->setLoginType((int)$jwtObject->wp);
 
         if ($isUrlToken) {
             $usedTokens = $user->getUsedTokens() && $user->getUsedTokens()->getValue() ?

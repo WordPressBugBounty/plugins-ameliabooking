@@ -80,6 +80,7 @@ class EventPlaceholderService extends PlaceholderService
 
         return [
             'attendee_code'             => '12345',
+            'event_ticket_ids'          => 'Xk4Rt9pQ2m (' . BackendStrings::get('group_ticket') . '), Ab3Cd5Ef7G, Hj8Kl2Mn4P',
             'event_id'                  => '123',
             'event_name'                => 'Event Name',
             'reservation_name'          => 'Reservation Name',
@@ -365,7 +366,7 @@ class EventPlaceholderService extends PlaceholderService
      * @throws \AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException
      * @throws \Exception
      */
-    private function getEventData($event, $bookingKey = null, $token = null, $type = null)
+    private function getEventData($event, $bookingKey = null, $token = null, $type = null): array
     {
         /** @var HelperService $helperService */
         $helperService = $this->container->get('application.helper.service');
@@ -967,9 +968,16 @@ class EventPlaceholderService extends PlaceholderService
         }
         // END QR Codes placeholders extraction
 
+        if ($bookingKey !== null) {
+            $ticketIdsBookings = isset($event['bookings'][$bookingKey]) ? [$event['bookings'][$bookingKey]] : [];
+        } else {
+            $ticketIdsBookings = !empty($event['bookings']) ? $event['bookings'] : [];
+        }
+
         return array_merge(
             [
             'attendee_code'            => is_array($attendeeCode) ?  implode(', ', $attendeeCode) : substr($attendeeCode, 0, 5),
+            'event_ticket_ids'         => $this->getEventTicketIds($ticketIdsBookings, $type),
             'reservation_name'         => $eventName,
             'event_id'                 => $event['id'],
             'event_name'               => $eventName,
@@ -1054,8 +1062,52 @@ class EventPlaceholderService extends PlaceholderService
     }
 
     /**
+     * Ticket IDs (manual QR codes) of the given bookings, one line per booking.
+     *
+     * @param array<int|string, array<string, mixed>> $bookings
+     * @param string|null                             $type
+     *
+     * @return string
+     */
+    private function getEventTicketIds(array $bookings, ?string $type): string
+    {
+        $bookingsTicketIds = [];
+
+        foreach ($bookings as $booking) {
+            $qrCodes = !empty($booking['qrCodes']) ? $booking['qrCodes'] : [];
+
+            if (is_string($qrCodes)) {
+                $qrCodes = json_decode($qrCodes, true);
+            }
+
+            $ticketIds = [];
+
+            foreach (is_array($qrCodes) ? $qrCodes : [] as $qrCode) {
+                if (empty($qrCode['ticketManualCode'])) {
+                    continue;
+                }
+
+                $label = isset($qrCode['type']) && $qrCode['type'] === 'booking'
+                    ? BackendStrings::get('group_ticket')
+                    : (!empty($qrCode['eventTicketName']) ? $qrCode['eventTicketName'] : '');
+
+                $ticketIds[] = $qrCode['ticketManualCode'] . ($label ? ' (' . $label . ')' : '');
+            }
+
+            if ($ticketIds) {
+                $bookingsTicketIds[] = implode(', ', $ticketIds);
+            }
+        }
+
+        return implode(
+            $type === 'email' ? '<br>' : ($type === 'whatsapp' ? '; ' : PHP_EOL),
+            $bookingsTicketIds
+        );
+    }
+
+    /**
      * @param array $event
-     * @param int $bookingKey
+     * @param int|null $bookingKey null for employee notifications
      * @param string $type
      * @param array $allBookings
      *
@@ -1066,7 +1118,7 @@ class EventPlaceholderService extends PlaceholderService
      * @throws QueryExecutionException
      * @throws ContainerException|InvalidArgumentException
      */
-    public function getGroupedEventData($event, $bookingKey, $type, $allBookings)
+    public function getGroupedEventData($event, $bookingKey, $type, $allBookings): array
     {
         /** @var CustomerBookingRepository $bookingRepository */
         $bookingRepository = $this->container->get('domain.booking.customerBooking.repository');
@@ -1081,7 +1133,9 @@ class EventPlaceholderService extends PlaceholderService
 
         $groupEventDetails = [];
 
-        if ($bookingKey) {
+        // Index 0 is a customer too: only employee notifications (no booking key) get the group block,
+        // which carries every attendee's links.
+        if ($bookingKey !== null) {
             return [
                 "group_event_details" => ''
             ];

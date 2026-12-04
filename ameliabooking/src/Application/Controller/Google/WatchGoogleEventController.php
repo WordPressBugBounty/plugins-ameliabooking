@@ -31,7 +31,7 @@ class WatchGoogleEventController extends Controller
      *
      * @return Response
      */
-    public function __invoke(Request $request, Response $response, $args, $validApiCall = false)
+    public function __invoke(Request $request, Response $response, $args, $validApiCall = false): Response
     {
         $response = parent::__invoke($request, $response, $args, $validApiCall);
 

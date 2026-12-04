@@ -115,10 +115,100 @@
   // Shared Gutenberg helpers (icon script loads first for all Amelia blocks).
   window.ameliaGutenbergShared = window.ameliaGutenbergShared || {}
 
+  /**
+   * Applies attributes the block derives on its own (not user edits), e.g. the short_code built from the block
+   * options or a generated trigger id. Only changed values are set, and the change is marked as not persistent,
+   * so just opening a post whose stored values differ does not mark the post as changed (and adds no undo level).
+   * The values are saved with the next real change, as before.
+   */
+  window.ameliaGutenbergShared.syncAttributes = function (props, nextAttributes) {
+    var changed = {}
+    var hasChanges = false
+
+    Object.keys(nextAttributes).forEach(function (key) {
+      if (props.attributes[key] !== nextAttributes[key]) {
+        changed[key] = nextAttributes[key]
+        hasChanges = true
+      }
+    })
+
+    if (!hasChanges) {
+      return
+    }
+
+    var data = window.wp && window.wp.data ? window.wp.data : null
+    var inEditor = data && props.clientId && !!data.select('core/block-editor').getBlock(props.clientId)
+
+    if (!inEditor) {
+      // Block rendered outside the main editor store (e.g. a preview registry).
+      props.setAttributes(changed)
+
+      return
+    }
+
+    var blockEditor = data.dispatch('core/block-editor')
+
+    if (typeof blockEditor.__unstableMarkNextChangeAsNotPersistent === 'function') {
+      blockEditor.__unstableMarkNextChangeAsNotPersistent()
+    }
+
+    // Only this block: props.setAttributes applies to every selected block of the same type when several are
+    // selected (e.g. a multi-block duplicate), which would copy one block's derived values onto the others.
+    blockEditor.updateBlockAttributes(props.clientId, changed)
+  }
+
+  /**
+   * Keeps the derived short_code attribute in sync with the block options (see syncAttributes).
+   */
+  window.ameliaGutenbergShared.syncShortCode = function (props, shortCode) {
+    window.ameliaGutenbergShared.syncAttributes(props, {short_code: shortCode})
+  }
+
+  // Generated button trigger id => client id of the block that owns it in this editor session. Shared by the Step
+  // Booking Button and Events List Booking Button blocks: both put the id on the page as an HTML id.
+  var autoTriggerOwners = {}
+
+  /**
+   * Claims a generated trigger id for a block. The first block that mounts with an id owns it for the session: on
+   * load that is the earlier block in the document; later, a pasted or duplicated copy mounts after the original
+   * wherever it is placed, so the copy is the one that gets a new id and the original keeps its own. An owner that
+   * is no longer in the editor (deleted, cut, re-parsed) gives up the id.
+   *
+   * @param {string} clientId This block's client id.
+   * @param {string} trigger  This block's auto_trigger.
+   *
+   * @return {boolean} false when another block in the editor owns the id, so this block needs a new one.
+   */
+  window.ameliaGutenbergShared.claimAutoTrigger = function (clientId, trigger) {
+    var data = window.wp && window.wp.data ? window.wp.data : null
+    var blockEditor = data ? data.select('core/block-editor') : null
+
+    if (!trigger || !blockEditor || !blockEditor.getBlock(clientId)) {
+      // Not in the main editor store (e.g. a preview): nothing to compare with.
+      return true
+    }
+
+    var owner = autoTriggerOwners[trigger]
+
+    if (owner && owner !== clientId) {
+      var ownerAttributes = blockEditor.getBlock(owner) ? blockEditor.getBlockAttributes(owner) : null
+
+      if (ownerAttributes && !ownerAttributes.trigger && ownerAttributes.auto_trigger === trigger) {
+        return false
+      }
+    }
+
+    autoTriggerOwners[trigger] = clientId
+
+    return true
+  }
+
   // Enables the hover preview card in the block inserter.
   // Gutenberg shows "No preview available." when `example` is missing.
   window.ameliaGutenbergShared.getBlockExample = function () {
     return {
+      // The card renders the example at this width and scales it down, so it shows the desktop image.
+      viewportWidth: 600,
       attributes: {
         ameliaInserterPreview: true
       }
@@ -129,31 +219,14 @@
     return !!(attributes && attributes.ameliaInserterPreview)
   }
 
-  // Switches on the block's own width (container query), not the viewport,
-  // so narrow columns get the mobile image.
-  var blockPreviewStyles =
-    '.amelia-gutenberg-preview{container-type:inline-size;}' +
-    '.amelia-gutenberg-preview img{max-width:100%;height:auto;display:block;margin:0 auto;}' +
-    '.amelia-gutenberg-preview .amelia-gutenberg-preview__mobile{display:none;}' +
-    '@container (max-width: 479px){' +
-    '.amelia-gutenberg-preview .amelia-gutenberg-preview__desktop{display:none;}' +
-    '.amelia-gutenberg-preview .amelia-gutenberg-preview__mobile{display:block;}' +
-    '}'
-
   window.ameliaGutenbergShared.getBlockPreview = function (preview) {
     preview = preview || {}
 
     return el('div', {className: 'amelia-gutenberg-preview'},
-      el('style', {}, blockPreviewStyles),
       el('img', {
-        className: 'amelia-gutenberg-preview__desktop',
-        src: preview.desktop || '',
-        alt: ''
-      }),
-      el('img', {
-        className: 'amelia-gutenberg-preview__mobile',
-        src: preview.mobile || '',
-        alt: ''
+        src: preview.src || '',
+        alt: '',
+        style: {maxWidth: '100%', height: 'auto', display: 'block', margin: '0 auto'}
       })
     )
   }

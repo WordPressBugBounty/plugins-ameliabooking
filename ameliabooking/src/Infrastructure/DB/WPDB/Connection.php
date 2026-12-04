@@ -27,6 +27,8 @@ class Connection implements ConnectionInterface
         $this->wpdb->query('SET SESSION SQL_BIG_SELECTS=1');
 
         $this->wpdb->query("SET NAMES " . (defined('DB_CHARSET') ? DB_CHARSET : 'utf8mb4'));
+
+        SqliteFunctions::register($this->wpdb);
     }
 
     /**

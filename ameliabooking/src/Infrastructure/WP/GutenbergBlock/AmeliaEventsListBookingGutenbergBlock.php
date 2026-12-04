@@ -57,7 +57,7 @@ class AmeliaEventsListBookingGutenbergBlock extends GutenbergBlock
     /**
      * Register Amelia Events block for Gutenberg
      */
-    public static function registerBlockType()
+    public static function registerBlockType(): void
     {
         // Enqueue shared icon and styles
         parent::enqueueSharedIcon();
@@ -66,7 +66,8 @@ class AmeliaEventsListBookingGutenbergBlock extends GutenbergBlock
         wp_enqueue_script(
             'amelia_events_list_booking_gutenberg_block',
             AMELIA_URL . 'public/js/gutenberg/amelia-events-list-booking/amelia-events-list-booking-gutenberg.js',
-            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon')
+            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon'),
+            AMELIA_VERSION
         );
 
         wp_localize_script(
@@ -79,11 +80,10 @@ class AmeliaEventsListBookingGutenbergBlock extends GutenbergBlock
             )
         );
 
-        self::localizePreviewImages(
+        self::localizePreviewImage(
             'amelia_events_list_booking_gutenberg_block',
             'wpAmeliaEventsListBookingPreview',
-            'elf-preview.svg',
-            'elf-mobile-preview.svg'
+            'elf-preview.webp'
         );
     }
 }

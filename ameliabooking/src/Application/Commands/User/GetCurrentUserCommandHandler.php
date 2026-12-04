@@ -8,6 +8,7 @@ use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\ValueObjects\String\Email;
 use Exception;
@@ -19,6 +20,21 @@ use Exception;
  */
 class GetCurrentUserCommandHandler extends CommandHandler
 {
+    /** Fields of a customer record returned to the customer. */
+    private const CUSTOMER_FIELDS = [
+        'id',
+        'externalId',
+        'type',
+        'firstName',
+        'lastName',
+        'email',
+        'phone',
+        'countryPhoneIso',
+        'birthday',
+        'translations',
+        'customFields',
+    ];
+
     /**
      * @param GetCurrentUserCommand $command
      *
@@ -27,7 +43,7 @@ class GetCurrentUserCommandHandler extends CommandHandler
      * @throws AccessDeniedException
      * @throws Exception
      */
-    public function handle(GetCurrentUserCommand $command)
+    public function handle(GetCurrentUserCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -47,7 +63,14 @@ class GetCurrentUserCommandHandler extends CommandHandler
             $user = $this->getContainer()->get('logged.in.user');
         }
 
-        if ($user && $user->getEmail() && (!$user->getId() || $user->getType() !== AbstractUser::USER_ROLE_CUSTOMER)) {
+        /** @var UserApplicationService $userAS */
+        $userAS = $this->getContainer()->get('application.user.service');
+
+        // Admins and managers may read every customer. Nobody else is matched to a customer by e-mail:
+        // a WordPress user can change the account e-mail at will, so it does not prove who owns the record.
+        $isAdminOrManager = $userAS->isAdminOrManager($user);
+
+        if ($isAdminOrManager && $user->getEmail()) {
             $customer = $this->getContainer()->get('domain.users.repository')->getByEmail($user->getEmail()->getValue());
 
             if ($customer && $customer->getType() === AbstractUser::USER_ROLE_CUSTOMER) {
@@ -62,9 +85,19 @@ class GetCurrentUserCommandHandler extends CommandHandler
 
         $userArray = $user ? $user->toArray() : null;
 
+        // A customer gets only what the booking forms read. The rest of the record is for staff (note, status, ...).
+        // The hooks still get the whole record, and a key a filter adds stays in the response.
+        $staffFields = $userArray && !$isAdminOrManager && $user->getType() === AbstractUser::USER_ROLE_CUSTOMER
+            ? array_diff_key($userArray, array_flip(self::CUSTOMER_FIELDS))
+            : [];
+
         $userArray = apply_filters('amelia_get_current_user_filter', $userArray);
 
         do_action('amelia_get_current_user', $userArray);
+
+        if ($staffFields && is_array($userArray)) {
+            $userArray = array_diff_key($userArray, $staffFields);
+        }
 
         $result->setResult(CommandResult::RESULT_SUCCESS);
         $result->setMessage('Successfully retrieved current user');

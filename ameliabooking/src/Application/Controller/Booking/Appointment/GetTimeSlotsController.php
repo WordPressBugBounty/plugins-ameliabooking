@@ -32,6 +32,7 @@ class GetTimeSlotsController extends Controller
         'group',
         'page',
         'monthsLoad',
+        'weeksLoad',
         'queryTimeZone',
         'timeZone',
         'allowAdminBookAtAnyTime',
@@ -99,6 +100,7 @@ class GetTimeSlotsController extends Controller
         $command->setField('group', (int)self::getParam($request, 'group', 0));
         $command->setField('page', (string)self::getParam($request, 'page', ''));
         $command->setField('monthsLoad', (int)self::getParam($request, 'monthsLoad', 0));
+        $command->setField('weeksLoad', (int)self::getParam($request, 'weeksLoad', 0));
         $command->setField('queryTimeZone', (string)self::getParam($request, 'queryTimeZone', ''));
         $command->setField('timeZone', (string)self::getParam($request, 'timeZone', ''));
 

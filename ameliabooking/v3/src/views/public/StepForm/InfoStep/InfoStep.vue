@@ -279,7 +279,6 @@ import {
   nextTick,
 } from 'vue'
 import { useStore } from 'vuex'
-import VueAuthenticate from 'vue-authenticate'
 import { settings } from '../../../../plugins/settings'
 import { usePrepaidPrice, usePaymentError } from '../../../../assets/js/common/appointments'
 import { useScrollTo } from '../../../../assets/js/common/scrollElements'
@@ -290,7 +289,7 @@ import { useCartHasItems } from '../../../../assets/js/public/cart'
 import { announceFormErrors, useLiveAnnouncer } from '../../../../assets/js/common/liveAnnouncer'
 import httpClient from '../../../../plugins/axios'
 import AmSocialButton from '../../../common/FormFields/AmSocialButton.vue'
-import { SocialAuthOptions } from '../../../../assets/js/admin/socialAuthOptions'
+import { useFacebookAuthorizationCode } from '../../../../assets/js/public/facebookOAuth'
 import { mapAddressComponentsForXML } from '../../../../assets/js/common/helper'
 import { useIvyMapping } from '../../../../assets/js/public/ivy'
 import { getInternationalPhoneValue } from '../../../../assets/js/common/phone'
@@ -712,7 +711,6 @@ function submitForm() {
 }
 
 let socialProvider = ref('')
-const VueAuthenticateInstance = VueAuthenticate.factory(httpClient, SocialAuthOptions)
 
 // * Facebook Sign in error alert
 let authError = ref(false)
@@ -730,17 +728,17 @@ function onSignupSocial({ provider, credentials }) {
     })
   }
   if (provider === 'facebook') {
-    VueAuthenticateInstance.options.providers[provider].url = `${socialCheckUrl}`
-    VueAuthenticateInstance.authenticate(provider, data)
+    useFacebookAuthorizationCode()
+      .then(({ code, redirectUri }) =>
+        httpClient.post(`${socialCheckUrl}`, { ...data, code, redirectUri }),
+      )
       .then((response) => {
         setDataFromSocialLogin(response.data.data.user)
       })
-      .catch((error) => {
-        if (!VueAuthenticateInstance.isAuthenticated()) {
-          authError.value = true
-          authErrorMessage.value = 'User is not authenticated.'
-          store.commit('setLoading', false)
-        }
+      .catch(() => {
+        authError.value = true
+        authErrorMessage.value = 'User is not authenticated.'
+        store.commit('setLoading', false)
       })
   }
 }

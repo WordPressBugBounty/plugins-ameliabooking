@@ -31,6 +31,8 @@
       :tax-label="amLabels.total_tax_colon"
       :tax-label-incl="amLabels.incl_tax"
       :is-package="false"
+      :show-list-view="showListView"
+      :view-labels="viewLabels"
     ></Calendar>
 
     <!-- Recurring Appointment -->
@@ -104,6 +106,7 @@ import {
   useDuration,
   usePaymentError,
   useBusySlots,
+  useAvailableSlots,
 } from '../../../../assets/js/common/appointments.js'
 import { useCart, useCartItem } from '../../../../assets/js/public/cart'
 import PackagesPopup from '../PakagesStep/parts/PackagesPopup'
@@ -183,6 +186,15 @@ let calendarDateBusynessVisibility = computed(() => {
     .visibility
 })
 
+// * List view first, with the Month / List switch
+let showListView = computed(() => {
+  if ('showListView' in amCustomize.dateTimeStep.options) {
+    return amCustomize.dateTimeStep.options.showListView.enabled
+  }
+
+  return defaultCustomizeSettings.sbsNew.dateTimeStep.options.showListView.enabled
+})
+
 const store = useStore()
 
 // * Amelia Settings
@@ -212,6 +224,19 @@ let amLabels = computed(() => {
     })
   }
   return computedLabels
+})
+
+let viewLabels = computed(() => {
+  return {
+    availableDates: amLabels.value.date_time_available_dates,
+    moreDates: amLabels.value.date_time_more_dates,
+    noAvailableDates: amLabels.value.date_time_no_available_dates,
+    checkNextWeeks: amLabels.value.date_time_check_next_weeks,
+    month: amLabels.value.date_time_view_month,
+    list: amLabels.value.date_time_view_list,
+    today: amLabels.value.date_time_today,
+    tomorrow: amLabels.value.date_time_tomorrow,
+  }
 })
 
 let recurringLabels = computed(() => {
@@ -391,6 +416,8 @@ provide('useSelectedDate', useSelectedDate)
 provide('useSelectedTime', useSelectedTime)
 
 provide('useDeselectedDate', useDeselectedDate)
+
+provide('useDateAvailableSlots', useAvailableSlots)
 
 /*********
  * Other *

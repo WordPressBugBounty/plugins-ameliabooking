@@ -22,7 +22,7 @@ use AmeliaVendor\Psr\Http\Message\ResponseInterface as Response;
  *     "message": "success",
  *     "data": {
  *       "pluginVersion": "9.5",            // AMELIA_VERSION, informational
- *       "mobileApi": { "min": 1, "max": 2}, // inclusive range of mobile-API
+ *       "mobileApi": { "min": 1, "max": 3}, // inclusive range of mobile-API
  *                                           // contract versions this build serves
  *       "licenseOk": true,                 // false when the installed license does
  *                                           // not include the mobile-app feature (Pro+)
@@ -41,6 +41,8 @@ use AmeliaVendor\Psr\Http\Message\ResponseInterface as Response;
  *   appVersion > max  -> plugin too old  -> "update the plugin"
  *   appVersion < min  -> contract dropped -> "update the app"  (force-update case)
  *   otherwise         -> compatible
+ * Features of a newer additive contract are enabled by the app when max reaches
+ * that contract, so a newer app keeps working against an older plugin.
  *
  * Release invariant: this endpoint MUST ship in the same release as the
  * /mobile/v1/* routes (see MobileV1.php), otherwise the very release that
@@ -49,6 +51,9 @@ use AmeliaVendor\Psr\Http\Message\ResponseInterface as Response;
  * Bump protocol for the constants below:
  *   - Raise MOBILE_API_MAX when adding a new, additive mobile-API contract version.
  *     Contract v2 adds POST /mobile/v1/authenticate (staff-app login, no reCAPTCHA).
+ *     Contract v3 adds booking and event booking status updates, appointment
+ *     creation and editing (options, slots, customers, appointments) and the
+ *     calendar routes.
  *   - Raise MOBILE_API_MIN only when DELIBERATELY dropping support for an older app
  *     contract — this forces those app builds to update.
  */
@@ -58,7 +63,7 @@ class GetMobileInfoController extends Controller
     public const MOBILE_API_MIN = 1;
 
     /** Newest mobile-API contract version this plugin build serves. */
-    public const MOBILE_API_MAX = 2;
+    public const MOBILE_API_MAX = 3;
 
     /**
      * @param Request  $request
@@ -68,7 +73,7 @@ class GetMobileInfoController extends Controller
      *
      * @return Response
      */
-    public function __invoke(Request $request, Response $response, $args, $validApiCall = false)
+    public function __invoke(Request $request, Response $response, $args, $validApiCall = false): Response
     {
         $response = $response->withStatus(self::STATUS_OK);
         $response = $response->withHeader('Content-Type', 'application/json;charset=utf-8');

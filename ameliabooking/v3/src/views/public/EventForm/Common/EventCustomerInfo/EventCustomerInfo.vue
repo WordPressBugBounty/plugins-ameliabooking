@@ -131,7 +131,6 @@ import CustomerInfoSkeleton from '../../../Parts/Skeletons/CustomerInfoSkeleton.
 
 // * Import from Vue
 import { ref, reactive, computed, inject, onMounted, nextTick, watchEffect, watch } from 'vue'
-import VueAuthenticate from 'vue-authenticate'
 
 // * Form Fields Templates
 import { formFieldsTemplates } from '../../../../../assets/js/common/formFieldsTemplates.js'
@@ -150,7 +149,7 @@ import useAction from '../../../../../assets/js/public/actions'
 import { settings } from '../../../../../plugins/settings'
 import httpClient from '../../../../../plugins/axios'
 import AmSocialButton from '../../../../common/FormFields/AmSocialButton.vue'
-import { SocialAuthOptions } from '../../../../../assets/js/admin/socialAuthOptions'
+import { useFacebookAuthorizationCode } from '../../../../../assets/js/public/facebookOAuth'
 import AmCheckbox from '../../../../_components/checkbox/AmCheckbox.vue'
 import { mapAddressComponentsForXML } from '../../../../../assets/js/common/helper'
 import { useIvyMapping } from '../../../../../assets/js/public/ivy'
@@ -796,7 +795,6 @@ let componentWidth = computed(() => {
 let responsiveClass = computed(() => useResponsiveClass(componentWidth.value))
 
 let socialProvider = ref('')
-const VueAuthenticateInstance = VueAuthenticate.factory(httpClient, SocialAuthOptions)
 // * Facebook Sign in error alert
 let authError = ref(false)
 let authErrorMessage = ref('')
@@ -813,17 +811,17 @@ function onSignupSocial({ provider, credentials }) {
     })
   }
   if (provider === 'facebook') {
-    VueAuthenticateInstance.options.providers[provider].url = `${socialCheckUrl}`
-    VueAuthenticateInstance.authenticate(provider, data)
+    useFacebookAuthorizationCode()
+      .then(({ code, redirectUri }) =>
+        httpClient.post(`${socialCheckUrl}`, { ...data, code, redirectUri }),
+      )
       .then((response) => {
         setDataFromSocialLogin(response.data.data.user)
       })
-      .catch((error) => {
-        if (!VueAuthenticateInstance.isAuthenticated()) {
-          authError.value = true
-          authErrorMessage.value = 'User is not authenticated.'
-          store.commit('setLoading', false)
-        }
+      .catch(() => {
+        authError.value = true
+        authErrorMessage.value = 'User is not authenticated.'
+        store.commit('setLoading', false)
       })
   }
 }

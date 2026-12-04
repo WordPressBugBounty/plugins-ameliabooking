@@ -200,7 +200,7 @@
                 </AmSelect>
               </div>
 
-              <div class="am-capei-att__card-tickets">
+              <div v-if="item.hasOwnTickets" class="am-capei-att__card-tickets">
                 <div class="am-capei-att__card-label">{{ amLabels.event_book_tickets }}:</div>
                 <div class="am-capei-att__card-tickets__inner">
                   <div
@@ -213,12 +213,12 @@
                   </div>
                 </div>
               </div>
-              <!-- <div v-else class="am-capei-att__card-persons">
+              <div v-else class="am-capei-att__card-persons">
                 <div class="am-capei-att__card-label">{{ amLabels.event_book_persons }}:</div>
                 <div class="am-capei-att__card-person">
                   {{ item.persons }}
                 </div>
-              </div> -->
+              </div>
 
               <div
                 v-if="amSettings.featuresIntegrations.eTickets.enabled && item.qrCodes"
@@ -234,6 +234,25 @@
                   <span class="am-capei-att__card-etickets__capacity">{{ val }}</span>
                 </div>
               </div>
+
+              <!-- Ticket IDs -->
+              <div
+                v-if="amSettings.featuresIntegrations.eTickets.enabled && item.qrCodes"
+                class="am-capei-att__card-ticket-ids"
+              >
+                <div class="am-capei-att__card-label">{{ amLabels.ticket_ids }}:</div>
+                <div class="am-capei-att__card-ticket-ids__inner">
+                  <div
+                    v-for="ticket in getTicketIds(item.qrCodes)"
+                    :key="ticket.code"
+                    class="am-capei-att__card-ticket"
+                  >
+                    <span class="am-capei-att__card-ticket-ids__code">{{ ticket.code }}</span>
+                    <template v-if="ticket.label"> · {{ ticket.label }}</template>
+                  </div>
+                </div>
+              </div>
+              <!-- /Ticket IDs -->
 
               <DotsPopup
                 v-if="amSettings.roles.allowWriteCustomers"
@@ -757,10 +776,15 @@ function getBookings(statuses, page = 1) {
           .filter((i) => i.status === 'approved' || i.status === 'canceled')
           .reduce((actual, current) => {
             actual.push(
-              useInitAttendee(
-                store,
-                useFrontAttendee(current, store.getters['attendee/getAttendee']),
-                props.event,
+              Object.assign(
+                useInitAttendee(
+                  store,
+                  useFrontAttendee(current, store.getters['attendee/getAttendee']),
+                  props.event,
+                ),
+                // useInitAttendee() lists every ticket of a custom pricing event, even for a booking
+                // made without tickets, so keep whether the booking has ticket rows of its own
+                { hasOwnTickets: Object.keys(current.ticketsData || {}).length > 0 },
               ),
             )
 
@@ -951,6 +975,28 @@ function getQrCodesBooking(qrCodes) {
       .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
       .map(([date, counts]) => [date, `${counts.scanned}/${counts.total}`]),
   )
+}
+
+// Manual check-in codes, the same Ticket IDs the customer gets on the e-ticket
+function getTicketIds(qrCodes) {
+  let tickets = []
+
+  try {
+    tickets = JSON.parse(qrCodes)
+  } catch (error) {
+    return []
+  }
+
+  if (!Array.isArray(tickets)) {
+    return []
+  }
+
+  return tickets
+    .filter((ticket) => ticket?.ticketManualCode)
+    .map((ticket) => ({
+      code: ticket.ticketManualCode,
+      label: ticket.type === 'booking' ? amLabels.value.group_ticket : ticket.eventTicketName || '',
+    }))
 }
 
 onMounted(() => {
@@ -1169,6 +1215,28 @@ export default {
           font-weight: 600;
           line-height: 1.6;
           color: var(--am-c-capei-att-text);
+        }
+      }
+
+      &-ticket-ids {
+        order: 4;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+
+        &__inner {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          width: 100%;
+        }
+
+        // Monospace keeps l/I and O/0 apart for manual entry
+        &__code {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          user-select: all;
         }
       }
     }

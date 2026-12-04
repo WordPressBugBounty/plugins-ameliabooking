@@ -45,7 +45,7 @@ class UpdateEventCommandHandler extends CommandHandler
      * @throws AccessDeniedException
      * @throws Exception
      */
-    public function handle(UpdateEventCommand $command)
+    public function handle(UpdateEventCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -110,7 +110,7 @@ class UpdateEventCommandHandler extends CommandHandler
             return $result;
         }
 
-        if (!empty($oldEvent->getPicture()) && $command->getPage() === 'cabinet') {
+        if (!empty($oldEvent->getPicture()) && $command->isCabinetOrMobilePage()) {
             $event->setPicture($oldEvent->getPicture());
         }
 

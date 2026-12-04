@@ -7,6 +7,12 @@
   var useEffect = wp.element.useEffect
   var data = wpAmeliaLabels.data
 
+  function renderStepBookingEditorPreview (shortCode) {
+    return window.ameliaGutenbergLivePreview.render(shortCode, function () {
+      return window.ameliaGutenbergShared.getBlockPreview(window.wpAmeliaStepBookingPreview)
+    })
+  }
+
   var categories = []
   var services = []
   var employees = []
@@ -224,9 +230,7 @@
       useEffect(function () {
         var shortCode = getShortCode(props.attributes)
 
-        if (props.attributes.short_code !== shortCode) {
-          props.setAttributes({short_code: shortCode})
-        }
+        window.ameliaGutenbergShared.syncShortCode(props, shortCode)
       })
 
       if (categories.length !== 0 && services.length !== 0 && employees.length !== 0) {
@@ -364,7 +368,7 @@
               inspectorElements
             )
           ),
-          window.ameliaGutenbergShared.getBlockPreview(window.wpAmeliaStepBookingPreview)
+          renderStepBookingEditorPreview(attributes.short_code)
         )
       } else {
         inspectorElements.push(el('p', {style: {marginBottom: '1em'}}, 'Please create category, services and employee first. You can find instructions in our documentation on link below.'))
@@ -380,7 +384,7 @@
               inspectorElements
             )
           ),
-          window.ameliaGutenbergShared.getBlockPreview(window.wpAmeliaStepBookingPreview)
+          renderStepBookingEditorPreview('[' + window.ameliaShortcodeTag('stepbooking', 'ameliastepbooking') + ']')
         )
       }
     },

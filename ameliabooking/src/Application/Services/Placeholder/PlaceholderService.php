@@ -24,6 +24,7 @@ use AmeliaBooking\Domain\Entity\User\Customer;
 use AmeliaBooking\Domain\Factory\User\UserFactory;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\LoginType;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Domain\ValueObjects\String\PaymentStatus;
@@ -71,9 +72,9 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
      * @param string $text
      * @param array  $data
      *
-     * @return mixed
+     * @return string
      */
-    public function applyPlaceholders($text, $data)
+    public function applyPlaceholders($text, $data): string
     {
         unset($data['icsFiles']);
 
@@ -117,6 +118,17 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
 
                 $lastPos = $lastPos + strlen($dynamicPlaceholderStart);
             }
+        }
+
+        // Placeholders of deleted custom fields have no data entry, so they would be sent as raw text.
+        if ($text && strpos($text, '%custom_field_') !== false) {
+            $text = (string)preg_replace_callback(
+                '/%custom_field_(\d+)%/',
+                function (array $matches) use ($data): string {
+                    return array_key_exists('custom_field_' . $matches[1], $data) ? $matches[0] : '';
+                },
+                $text
+            );
         }
 
         return str_replace($placeholders, array_values($data), $text);
@@ -474,6 +486,12 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
             $approveToken = $helperService->getEmployeeApproveToken((int)$approveBookingId);
         }
 
+        // Reject is an employee-only action, so its link never carries the customer's booking token.
+        // The reject link handles appointment bookings only.
+        $rejectToken = $bookingKeyForEmployee !== null && $appointment['type'] === Entities::APPOINTMENT
+            ? $helperService->getEmployeeRejectToken((int)$bookingKeyForEmployee)
+            : '';
+
         return array_merge(
             $paymentLinks,
             [
@@ -486,9 +504,9 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                 'appointment_approve_url' => $approveBookingId !== null && $approveToken
                     ? AMELIA_ACTION_URL . '/bookings/success/' . $approveBookingId . '&token=' . $approveToken
                     : '',
-                'appointment_reject_url' =>
-                    $bookingKeyForEmployee !== null ? (AMELIA_ACTION_URL . '/bookings/reject/' . $bookingKeyForEmployee .
-                        '&token=' . $token) : '',
+                'appointment_reject_url' => $rejectToken
+                    ? AMELIA_ACTION_URL . '/bookings/reject/' . $bookingKeyForEmployee . '&token=' . $rejectToken
+                    : '',
                 "{$appointment['type']}_deposit_payment"    => $depositAmount !== null ? $helperService->getFormattedPrice($depositAmount) : '',
                 'payment_type'                      => $paymentType,
                 'payment_status'                    => $payment ? $payment['status'] : '',
@@ -501,6 +519,7 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                    : '',
                 'payment_invoice_number'            => $payment ? $payment['invoiceNumber'] : '',
                 'payment_gateway_title'             => $payment ? $payment['gatewayTitle'] : '',
+                'payment_receipt_url'               => $this->getPaymentReceiptUrlData($payment, $type),
                 "payment_due_amount"                => $paymentDueAmount,
                 'number_of_persons'                 => $numberOfPersons,
                 'coupon_used'                       => $couponsUsed ? implode($break, $couponsUsed) : '',
@@ -508,6 +527,41 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                 'invoice_items_booking'             => [$invoiceItem]
             ]
         );
+    }
+
+    /**
+     * @param array<string, mixed>|null $payment
+     * @param string                    $type
+     *
+     * @return string
+     */
+    protected function getPaymentReceiptUrlData(?array $payment, $type): string
+    {
+        // Square's embedded card flow leaves the receipt to the integrator - the Payments API
+        // returns a link to it instead of emailing one - so it travels in the payment's data blob.
+        $paymentGatewayData = $payment && !empty($payment['data']) ? json_decode($payment['data'], true) : [];
+
+        if (
+            !is_array($paymentGatewayData) ||
+            empty($paymentGatewayData['receiptUrl']) ||
+            !is_string($paymentGatewayData['receiptUrl'])
+        ) {
+            return '';
+        }
+
+        $receiptUrl = $paymentGatewayData['receiptUrl'];
+
+        // the blob is stored data, so the link is only trusted once it is proven to be an http(s) URL
+        if (
+            !filter_var($receiptUrl, FILTER_VALIDATE_URL) ||
+            !in_array(strtolower((string)parse_url($receiptUrl, PHP_URL_SCHEME)), ['http', 'https'], true)
+        ) {
+            return '';
+        }
+
+        return $type === 'email'
+            ? '<a href="' . esc_url($receiptUrl) . '">' . esc_html($receiptUrl) . '</a>'
+            : $receiptUrl;
     }
 
     /** @noinspection MoreThanThreeArgumentsInspection */
@@ -723,6 +777,14 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
         /** @var HelperService $helperService */
         $helperService = $this->container->get('application.helper.service');
 
+        /** @var Id|null $customerEntityId */
+        $customerEntityId = $customer->getId();
+        $resolvedCustomerId = $customerEntityId
+            ? $customerEntityId->getValue()
+            : (!empty($appointment['bookings'][$bookingKey]['customerId'])
+                ? (int)$appointment['bookings'][$bookingKey]['customerId']
+                : null);
+
         return [
             'customer_email'      => $customer->getEmail() ? $customer->getEmail()->getValue() : '',
             'customer_first_name' => $info ? $info->firstName : $customer->getFirstName()->getValue(),
@@ -737,7 +799,9 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                 $type,
                 !empty($appointment['bookingStart']) ? explode(' ', $appointment['bookingStart'])[0] : null,
                 !empty($appointment['bookingEnd']) ? explode(' ', $appointment['bookingEnd'])[0] : null,
-                $info && property_exists($info, 'locale') ? $info->locale : ''
+                $info && property_exists($info, 'locale') ? $info->locale : '',
+                false,
+                $resolvedCustomerId
             )
         ];
     }
@@ -818,14 +882,20 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                                 /** @var array $jwtSettings */
                                 $jwtSettings = $settingsService->getSetting('roles', 'urlAttachment');
 
-                                $provider_email = !empty($appointment['provider']) ?
-                                    $appointment['provider']['email'] : $appointment['providers'][0]['email'];
+                                $providerData = !empty($appointment['provider']) ?
+                                    $appointment['provider'] : $appointment['providers'][0];
+
+                                $provider_email = $providerData['email'];
+                                $providerId = !empty($providerData['id']) ?
+                                    (int)$providerData['id'] :
+                                    (!empty($appointment['providerId']) ? (int)$appointment['providerId'] : null);
 
                                 $token = $helperService->getGeneratedJWT(
                                     $provider_email,
                                     $jwtSettings['headerJwtSecret'],
                                     DateTimeService::getNowDateTimeObject()->getTimestamp() + $jwtSettings['tokenValidTime'],
-                                    LoginType::AMELIA_URL_TOKEN
+                                    LoginType::AMELIA_URL_TOKEN,
+                                    $providerId
                                 );
 
                                 $files = '';

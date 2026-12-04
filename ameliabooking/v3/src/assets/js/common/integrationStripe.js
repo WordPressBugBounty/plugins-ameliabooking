@@ -1,6 +1,11 @@
 import httpClient from '../../../plugins/axios'
+import { isStripeEmployeeConnectAvailable } from './utilStripeEmployeeConnect'
 
-function useStripeSync(store) {
+function useStripeSync(store, amSettings) {
+  if (!isStripeEmployeeConnectAvailable(amSettings?.payments?.stripe)) {
+    return
+  }
+
   store.commit('auth/setStripeLoading', true)
 
   httpClient
@@ -25,7 +30,11 @@ function useStripeSync(store) {
     })
 }
 
-function useStripeConnect(store, accountType) {
+function useStripeConnect(store, accountType, amSettings) {
+  if (!isStripeEmployeeConnectAvailable(amSettings?.payments?.stripe)) {
+    return
+  }
+
   store.commit('auth/setStripeLoading', true)
 
   httpClient
@@ -69,7 +78,11 @@ function useStripeDisconnect(store) {
     })
 }
 
-function useStripePreview(store) {
+function useStripePreview(store, amSettings) {
+  if (!isStripeEmployeeConnectAvailable(amSettings?.payments?.stripe)) {
+    return
+  }
+
   let stripeProvider = store.getters['auth/getStripeProvider']
 
   store.commit('auth/setStripeLoading', true)

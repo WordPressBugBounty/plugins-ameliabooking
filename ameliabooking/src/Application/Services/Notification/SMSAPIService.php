@@ -180,6 +180,20 @@ class SMSAPIService
     }
 
     /**
+     * Ask whether a reset link can still be redeemed, without redeeming it.
+     *
+     * @param $data
+     *
+     * @return mixed
+     */
+    public function checkResetToken($data)
+    {
+        $route = 'auth/password/reset/check';
+
+        return $this->sendRequest($route, false, $data);
+    }
+
+    /**
      * @param $data
      *
      * @return mixed

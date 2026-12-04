@@ -62,7 +62,10 @@ class UpdateCustomerCommandHandler extends CommandHandler
 
         $customerData['type'] = Entities::CUSTOMER;
 
-        if (!$command->getPermissionService()->currentUserCanWrite(Entities::CUSTOMERS)) {
+        if (
+            !$command->getPermissionService()->currentUserCanWrite(Entities::CUSTOMERS) &&
+            !$userAS->canProviderWriteCustomers($command->getPermissionService()->getCurrentUser())
+        ) {
             if ($command->getToken()) {
                 $provider = $command->getCabinetType() === 'provider'
                     ? $userAS->getAuthenticatedUser($command->getToken(), false, 'providerCabinet')
@@ -106,8 +109,18 @@ class UpdateCustomerCommandHandler extends CommandHandler
             }
         }
 
-        if ($command->getField('externalId') === -1) {
+        if (!$userAS->isValidExternalIdInput($command->getField('externalId'))) {
+            $result->setResult(CommandResult::RESULT_CONFLICT);
+            $result->setMessage('Invalid externalId.');
+            $result->setData([]);
+
+            return $result;
+        }
+
+        if (in_array($command->getField('externalId'), [-1, '-1'], true)) {
             $command->setField('externalId', null);
+
+            $customerData['externalId'] = null;
         }
 
         /** @var SettingsService $settingsService */
@@ -174,16 +187,38 @@ class UpdateCustomerCommandHandler extends CommandHandler
         $oldExternalId = $oldUser->getExternalId() ? $oldUser->getExternalId()->getValue() : null;
         $newExternalId = $newUser->getExternalId() ? $newUser->getExternalId()->getValue() : null;
 
+        $wpLinkCaller = $command->getApiKeyCaller() ?: $currentUser;
+
         if (
             $userAS->isForbiddenWpUserLinkChange(
                 $command->getField('externalId'),
                 $oldExternalId,
                 $newExternalId,
-                $currentUser
+                $wpLinkCaller
             )
         ) {
             $result->setResult(CommandResult::RESULT_ERROR);
             $result->setMessage('Could not update user.');
+
+            return $result;
+        }
+
+        if (
+            (
+                $newExternalId &&
+                $newExternalId !== $oldExternalId &&
+                $userAS->isWpUserLinkedToAnotherUser($newExternalId, (int)$command->getArg('id'))
+            ) ||
+            $userAS->isWpUserMatchLinkedToAnotherUser(
+                $command->getField('externalId'),
+                $newUser->getEmail()->getValue(),
+                $wpLinkCaller,
+                (int)$command->getArg('id')
+            )
+        ) {
+            $result->setResult(CommandResult::RESULT_CONFLICT);
+            $result->setMessage('This WordPress user is already linked to another Amelia user.');
+            $result->setData([]);
 
             return $result;
         }
@@ -274,7 +309,7 @@ class UpdateCustomerCommandHandler extends CommandHandler
             $newUser,
             Entities::CUSTOMER,
             $command->getField('password'),
-            $currentUser
+            $wpLinkCaller
         );
 
         if (!$wpUserCreated && $linkedWpId) {

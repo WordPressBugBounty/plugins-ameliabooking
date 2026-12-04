@@ -58,7 +58,7 @@ class AmeliaStepBookingGutenbergBlock extends GutenbergBlock
     /**
      * Register Amelia Booking block for Gutenberg
      */
-    public static function registerBlockType()
+    public static function registerBlockType(): void
     {
         // Enqueue shared icon and styles
         parent::enqueueSharedIcon();
@@ -67,7 +67,8 @@ class AmeliaStepBookingGutenbergBlock extends GutenbergBlock
         wp_enqueue_script(
             'amelia_step_booking_gutenberg_block',
             AMELIA_URL . 'public/js/gutenberg/amelia-step-booking/amelia-step-booking-gutenberg.js',
-            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon')
+            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon'),
+            AMELIA_VERSION
         );
 
         wp_localize_script(
@@ -79,11 +80,10 @@ class AmeliaStepBookingGutenbergBlock extends GutenbergBlock
             )
         );
 
-        self::localizePreviewImages(
+        self::localizePreviewImage(
             'amelia_step_booking_gutenberg_block',
             'wpAmeliaStepBookingPreview',
-            'sbs-preview.svg',
-            'sbs-mobile-preview.svg'
+            'sbs-preview.webp'
         );
 
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AmeliaVendor\Melograno\UsageTracker\Core;
 
 use AmeliaVendor\Melograno\UsageTracker\Collectors\ConsentNoticeCollectorInterface;
+use AmeliaVendor\Melograno\UsageTracker\Collectors\Plugin\WpDataTablesCollector;
+use AmeliaVendor\Melograno\UsageTracker\Collectors\Plugin\WpDataTablesFeatureTelemetry;
 use AmeliaVendor\Melograno\UsageTracker\Collectors\PluginCollectorInterface;
 
 /**
@@ -148,12 +150,15 @@ class UsageTracker
         }
     }
 
+    /**
+     * Schedules the recurring send. The first run is due now, so WP-Cron sends it in the
+     * background instead of blocking the request that turned tracking on.
+     */
     public function enableScheduling(): void
     {
         $hook = $this->collector->getCronHookName();
 
         if (!wp_next_scheduled($hook)) {
-            $this->send();
             wp_schedule_event(time(), $this->collector->getCronSchedule(), $hook);
         }
     }
@@ -324,6 +329,10 @@ class UsageTracker
 
         if ($this->collector instanceof ConsentNoticeCollectorInterface) {
             (new NoticeManager($this->collector->getNoticeOptionName()))->delete();
+        }
+
+        if ($this->collector instanceof WpDataTablesCollector) {
+            WpDataTablesFeatureTelemetry::deleteStoredCounters();
         }
     }
 

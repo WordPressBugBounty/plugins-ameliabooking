@@ -220,6 +220,7 @@
     </CancelPopup>
 
     <AppointmentBooking
+      :key="selectedServiceId"
       :visibility="targetAppointment !== null && !targetAppointment.id"
       :appointment="targetAppointment"
       :employees="employees"
@@ -241,7 +242,7 @@
 import AmTabs from '../../../../../_components/tabs/AmTabs.vue'
 import AmTabsItem from '../../../../../_components/tabs/AmTabsItem.vue'
 // * Import from Vue
-import { ref, computed, inject, provide, onMounted, reactive, h } from 'vue'
+import { ref, computed, inject, provide, onMounted, reactive, h, watch } from 'vue'
 
 // * Import from Vuex
 import { useStore } from 'vuex'
@@ -323,7 +324,37 @@ let bookable = computed(() =>
 let selectedEmployee = ref(null)
 let selectedLocation = ref(null)
 
+// "Allow customers to choose employee on the customer panel" is off for this package service
+let employeeSelectionAllowed = computed(
+  () => !bookable.value || bookable.value.allowProviderSelection !== false,
+)
+
+// When the customer can't choose, they keep the employee picked when the package was purchased,
+// as long as that employee still provides the service and is still one of the package's employees
+let purchaseEmployeeId = computed(() => {
+  if (employeeSelectionAllowed.value) {
+    return null
+  }
+
+  let employeeId = props.data.services[selectedServiceId.value]?.purchaseData.employeeId
+  let relations = store.getters['entities/getEntitiesRelations']
+
+  // An empty list means every employee of the service can be booked for the package
+  let packageEmployeesIds = bookable.value.providers.map((item) => parseInt(item.id))
+
+  return employeeId &&
+    relations[employeeId] &&
+    bookable.value.service.id in relations[employeeId] &&
+    (!packageEmployeesIds.length || packageEmployeesIds.indexOf(parseInt(employeeId)) !== -1)
+    ? parseInt(employeeId)
+    : null
+})
+
 let employees = computed(() => {
+  if (!employeeSelectionAllowed.value) {
+    return []
+  }
+
   let relations = store.getters['entities/getEntitiesRelations']
   let unfilteredEmployees = store.getters['entities/getUnfilteredEmployees']
   let employeesIds = []
@@ -386,8 +417,12 @@ let locations = computed(() => {
   let locationsIds = []
 
   if (bookable.value) {
-    if (selectedEmployee.value) {
-      locationsIds = relations[selectedEmployee.value][bookable.value.service.id]
+    let employeeId = employeeSelectionAllowed.value
+      ? selectedEmployee.value
+      : purchaseEmployeeId.value
+
+    if (employeeId) {
+      locationsIds = relations[employeeId][bookable.value.service.id]
     } else {
       let employeesIds = []
 
@@ -462,6 +497,12 @@ let activePurchaseCancel = ref(false)
 
 let selectedServiceId = ref(null)
 
+// An employee or location picked (or auto-picked) for the previous service must not carry over
+watch(selectedServiceId, () => {
+  selectedEmployee.value = null
+  selectedLocation.value = null
+})
+
 let targetAppointment = ref(null)
 
 let slotsParams = ref(null)
@@ -523,7 +564,9 @@ function bookAppointment() {
     ? bookable.providers.map((i) => i.id)
     : store.getters['entities/getServiceEmployees'](selectedServiceId.value).map((i) => i.id)
 
-  if (employeeIds.length) {
+  if (purchaseEmployeeId.value) {
+    params.providerIds = [purchaseEmployeeId.value]
+  } else if (employeeIds.length) {
     params.providerIds = employeeIds
   }
 

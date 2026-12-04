@@ -52,7 +52,7 @@ function setEventWaitingListSettings(event, settings) {
   let parsedSettings = JSON.parse(event.settings)
 
   return parsedSettings !== null && parsedSettings?.waitingList
-    ? parsedSettings.waitingList
+    ? { ...defaultWaitingList, ...parsedSettings.waitingList }
     : defaultWaitingList
 }
 

@@ -164,6 +164,8 @@
               : ''
           "
           :slots-params="slotsProps"
+          :show-list-view="showListView"
+          :view-labels="viewLabels"
         ></Calendar>
       </div>
     </div>
@@ -223,6 +225,7 @@ import Calendar from '../../../Parts/Calendar.vue'
 import { useUtcValue, useUtcValueOffset } from '../../../../../assets/js/common/date'
 import { useColorTransparency } from '../../../../../assets/js/common/colorManipulation.js'
 import { useCurrentTimeZone, useSortedDateStrings } from '../../../../../assets/js/common/helper.js'
+import { useDuration } from '../../../../../assets/js/common/appointments.js'
 import { useScrollTo } from '../../../../../assets/js/common/scrollElements'
 import { useResponsiveClass } from '../../../../../assets/js/common/responsive'
 
@@ -479,8 +482,27 @@ watch(popupReady, (newVal) => {
 let rescheduleRef = ref()
 provide('formWrapper', rescheduleRef)
 
+// End time shown next to each slot. When rescheduling, the slots are loaded for the booked
+// duration (pricing by duration lets it differ from the service default) and the booked extras,
+// so the end time follows the same values.
 let calendarSlotDuration = computed(() => {
-  return store.getters['entities/getService'](props.appointment.serviceId).duration
+  let service = store.getters['entities/getService'](props.appointment.serviceId)
+
+  let slotsExtras = props.slotsParams?.extras ? JSON.parse(props.slotsParams.extras) : []
+
+  // /slots counts each extra once, with the quantity of its last occurrence, while the bookings
+  // of one appointment can repeat an extra, so keep only the last one per id
+  let bookedExtras = new Map()
+
+  slotsExtras.forEach((bookedExtra) => bookedExtras.set(bookedExtra.id, bookedExtra))
+
+  return useDuration(
+    parseInt(props.slotsParams?.serviceDuration) || service.duration,
+    [...bookedExtras.values()].map((bookedExtra) => ({
+      duration: service.extras.find((extra) => extra.id === bookedExtra.id)?.duration || 0,
+      quantity: bookedExtra.quantity || 0,
+    })),
+  )
 })
 
 provide('calendarSlotDuration', calendarSlotDuration)
@@ -748,6 +770,27 @@ function useSlotsCallback(store, slots) {
 }
 
 provide('useSlotsCallback', useSlotsCallback)
+
+// * Rescheduling follows the Step-by-step "Show list view" option
+let showListView = computed(() => {
+  return (
+    !!props.appointment?.id &&
+    !!amSettings.customizedData?.sbsNew?.dateTimeStep?.options?.showListView?.enabled
+  )
+})
+
+let viewLabels = computed(() => {
+  return {
+    availableDates: props.labels.date_time_available_dates,
+    moreDates: props.labels.date_time_more_dates,
+    noAvailableDates: props.labels.date_time_no_available_dates,
+    checkNextWeeks: props.labels.date_time_check_next_weeks,
+    month: props.labels.date_time_view_month,
+    list: props.labels.date_time_view_list,
+    today: props.labels.date_time_today,
+    tomorrow: props.labels.date_time_tomorrow,
+  }
+})
 
 provide('useRange', () => {
   if (!props.appointment.bookingStart) {

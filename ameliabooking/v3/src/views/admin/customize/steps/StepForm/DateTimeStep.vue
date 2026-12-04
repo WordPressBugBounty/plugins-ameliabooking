@@ -33,9 +33,13 @@
       :label-waiting-list="labelsDisplay('waiting_list', 'dateTimeStep')"
       :period-pricing="periodPricing"
       :busyness="previewCalendarBusyness"
+      :view="previewView"
+      :view-switch="showListView"
+      :view-labels="viewLabels"
       @selected-date="setSelectedDate"
       @unselect-date="unselectDate"
       @selected-time="setSelectedTime"
+      @change-view="(view) => (previewView = view)"
     ></AmAdvancedSlotCalendar>
 
     <!-- Recurring Appointment -->
@@ -72,8 +76,13 @@ import AmButton from '../../../../_components/button/AmButton.vue'
 import AmAdvancedSlotCalendar from '../../../../_components/advanced-slot-calendar/AmAdvancedSlotCalendar.vue'
 import moment from 'moment'
 import { useReactiveCustomize } from '../../../../../assets/js/admin/useReactiveCustomize.js'
+import {
+  usePreviewDayAvailable,
+  usePreviewListDays,
+} from '../../../../../assets/js/admin/previewCalendarView.js'
+import { CALENDAR_PERIOD_WEEKS } from '../../../../../assets/js/common/calendarView'
 
-import { ref, provide, inject, computed, onMounted, watchEffect } from 'vue'
+import { ref, provide, inject, computed, onMounted, watchEffect, watch } from 'vue'
 
 const amSettings = inject('settings')
 
@@ -88,6 +97,49 @@ let licence = inject('licence')
 
 // * Features
 let features = inject('features')
+
+/*****************
+ * Calendar View *
+ ****************/
+let showListView = computed(() => {
+  return !!amCustomize.value[pageRenderKey.value].dateTimeStep.options.showListView?.enabled
+})
+
+// The preview opens like the form does and can switch between the views
+let previewView = ref(showListView.value ? 'list' : 'month')
+
+watch(showListView, (listView) => {
+  previewView.value = listView ? 'list' : 'month'
+})
+
+let viewLabels = computed(() => {
+  return {
+    availableDates: labelsDisplay('date_time_available_dates', 'dateTimeStep'),
+    moreDates: labelsDisplay('date_time_more_dates', 'dateTimeStep'),
+    noAvailableDates: labelsDisplay('date_time_no_available_dates', 'dateTimeStep'),
+    checkNextWeeks: labelsDisplay('date_time_check_next_weeks', 'dateTimeStep'),
+    month: labelsDisplay('date_time_view_month', 'dateTimeStep'),
+    list: labelsDisplay('date_time_view_list', 'dateTimeStep'),
+    today: labelsDisplay('date_time_today', 'dateTimeStep'),
+    tomorrow: labelsDisplay('date_time_tomorrow', 'dateTimeStep'),
+  }
+})
+
+let calendarListDays = computed(() => {
+  return usePreviewListDays(
+    amCustomize.value[pageRenderKey.value].dateTimeStep.options.busyTimeSlotsVisibility.visibility
+      ? ['08:30', '14:00']
+      : [],
+    calendarWaitingListTimes.value.length ? '13:00' : '',
+  )
+})
+
+provide('calendarListDays', calendarListDays)
+
+provide(
+  'calendarListState',
+  ref({ canLoadMore: true, loadingMore: false, weeks: CALENDAR_PERIOD_WEEKS, emptyWeeks: 0 }),
+)
 
 // * Container Width
 // let cWidth = inject('containerWidth', 0)
@@ -211,6 +263,11 @@ let previewCalendarBusyness = computed(() => {
 let today = moment().format('YYYY-MM-DD')
 
 for (let i = 0; i <= 31; i++) {
+  // the List view preview has no row for these days, so Month shows them as unavailable
+  if (!usePreviewDayAvailable(i)) {
+    continue
+  }
+
   let block = {
     display: 'background',
     extendedProps: {

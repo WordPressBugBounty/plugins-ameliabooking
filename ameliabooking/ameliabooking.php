@@ -3,7 +3,7 @@
 Plugin Name: Amelia
 Plugin URI: https://wpamelia.com/
 Description: Amelia is a simple yet powerful automated booking specialist, working 24/7 to make sure your customers can make appointments and events even while you sleep!
-Version: 2.4.15
+Version: 2.4.16
 Author: Melograno Ventures
 Author URI: https://melograno.io/
 Text Domain: ameliabooking
@@ -29,7 +29,9 @@ use AmeliaBooking\Infrastructure\WP\ActionSubscribers\Booking\Appointment\Appoin
 use AmeliaBooking\Infrastructure\WP\config\Menu;
 use AmeliaBooking\Infrastructure\WP\Elementor\ElementorBlock;
 use AmeliaBooking\Infrastructure\WP\ErrorService\ErrorService;
+use AmeliaBooking\Infrastructure\WP\Notices\OAuthMigrationNotice;
 use AmeliaBooking\Infrastructure\WP\GutenbergBlock\AmeliaBookingGutenbergBlock;
+use AmeliaBooking\Infrastructure\WP\GutenbergBlock\LivePreview;
 use AmeliaBooking\Infrastructure\WP\GutenbergBlock\AmeliaStepBookingGutenbergBlock;
 use AmeliaBooking\Infrastructure\WP\GutenbergBlock\AmeliaStepBookingButtonGutenbergBlock;
 use AmeliaBooking\Infrastructure\WP\GutenbergBlock\AmeliaCatalogBookingGutenbergBlock;
@@ -128,7 +130,7 @@ if (!defined('AMELIA_LOGIN_URL')) {
 
 // Const for Amelia version
 if (!defined('AMELIA_VERSION')) {
-    define('AMELIA_VERSION', '2.4.15');
+    define('AMELIA_VERSION', '2.4.16');
 }
 
 // Const for site URL
@@ -321,7 +323,7 @@ class Plugin
     static function payment_reconciliation_schedule($schedules) {
         $schedules['amelia_fifteen_minutes'] = array(
             'interval' => 900,
-            'display' => __('Every 15 minutes (Amelia payment reconciliation)', AMELIA_DOMAIN)
+            'display' => __('Every 15 minutes (Amelia)', AMELIA_DOMAIN)
         );
         return $schedules;
     }
@@ -487,7 +489,15 @@ class Plugin
             $container->get('infrastructure.logger.retention')->cleanup();
         });
 
+        // Scheduled notifications are registered by the licence class, since Starter and Lite builds remove the
+        // command that sends them.
+        add_filter('cron_schedules', [self::class, 'payment_reconciliation_schedule']);
+
+        Licence\Licence::setScheduledNotificationsCron();
+
         $ameliaRole = UserRoles::getUserAmeliaRole(wp_get_current_user());
+
+        OAuthMigrationNotice::register();
 
         // Register Gutenberg blocks for rendering on frontend (works for all users, logged in or not)
         AmeliaStepBookingGutenbergBlock::init();
@@ -498,6 +508,7 @@ class Plugin
         AmeliaEventsGutenbergBlock::init();
         AmeliaEventsListBookingButtonGutenbergBlock::init();
         AmeliaEventsListBookingGutenbergBlock::init();
+        LivePreview::init();
 
         // Init menu if user is logged in with amelia role
         if (in_array($ameliaRole, ['admin', 'manager', 'provider', 'customer'])) {
@@ -645,6 +656,26 @@ class Plugin
     }
 
     /**
+     * Handler class Amelia registers for a shortcode tag (legacy tag or alias), null for any other tag.
+     *
+     * @param string $tag
+     *
+     * @return string|null
+     */
+    public static function getShortcodeHandler(string $tag): ?string
+    {
+        if (isset(self::LEGACY_SHORTCODE_HANDLERS[$tag])) {
+            return self::LEGACY_SHORTCODE_HANDLERS[$tag];
+        }
+
+        $view = array_search($tag, ShortcodeAliasService::getAliases(), true);
+
+        return $view !== false && isset(self::ALIAS_SHORTCODE_HANDLERS[$view])
+            ? self::ALIAS_SHORTCODE_HANDLERS[$view]
+            : null;
+    }
+
+    /**
      * @return void
      */
     private static function registerShortcodes()
@@ -733,7 +764,7 @@ class Plugin
      *
      * @param SettingsService $settingsService
      */
-    public static function handleWelcomePageRedirect($settingsService)
+    public static function handleWelcomePageRedirect($settingsService): void
     {
         $currentPage = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : '';
 
@@ -741,12 +772,21 @@ class Plugin
         $currentPage = PageSlugService::normalize($currentPage);
 
         $showWelcomePage = $settingsService->getSetting('activation', 'showWelcomePage');
-        $isNewInstallation = $settingsService->getSetting('activation', 'isNewInstallation');
 
-        if (get_transient('amelia_activation_redirect') && $currentPage !== 'wpamelia-welcome') {
-            delete_transient('amelia_activation_redirect');
+        // One-shot flag set on a new installation. It does not expire, so the redirect also happens when the first
+        // admin visit comes long after activation (e.g. WordPress Playground activating the plugin from a blueprint).
+        // Only a page view consumes it, so a form submission or an admin-post.php action still reaches its handler.
+        if ($settingsService->getSetting('activation', 'redirectToWelcomePage') &&
+            isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'GET' &&
+            $GLOBALS['pagenow'] !== 'admin-post.php' &&
+            !wp_doing_ajax() &&
+            !is_network_admin() &&
+            !isset($_GET['activate-multi']) &&
+            current_user_can('amelia_read_menu')
+        ) {
+            $settingsService->setSetting('activation', 'redirectToWelcomePage', false);
 
-            if ($showWelcomePage && $isNewInstallation) {
+            if ($showWelcomePage && $currentPage !== 'wpamelia-welcome') {
                 wp_safe_redirect(PageSlugService::url('wpamelia-welcome'));
 
                 exit;
@@ -784,8 +824,6 @@ class Plugin
         Infrastructure\WP\InstallActions\ActivationDatabaseHook::init();
 
         CustomPostTypesBootstrap::onActivation();
-
-        set_transient('amelia_activation_redirect', true, 30);
     }
 
     /**
@@ -906,6 +944,7 @@ class Plugin
             remove_action('admin_notices', 'maintenance_nag');
             remove_all_actions('admin_notices');
             remove_all_actions('all_admin_notices');
+            add_action('admin_notices', array(OAuthMigrationNotice::class, 'render'));
         }
 
         add_action('admin_notices', array('AmeliaBooking\Plugin', 'wpdt_dashboard_promo'));

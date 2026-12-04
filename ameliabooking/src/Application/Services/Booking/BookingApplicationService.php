@@ -2,12 +2,14 @@
 
 namespace AmeliaBooking\Application\Services\Booking;
 
+use AmeliaBooking\Application\Commands\Command;
 use AmeliaBooking\Application\Services\Bookable\BookableApplicationService;
 use AmeliaBooking\Application\Services\Mobile\PushNotificationService;
 use AmeliaBooking\Application\Services\Notification\EmailNotificationService;
 use AmeliaBooking\Application\Services\Notification\SMSNotificationService;
 use AmeliaBooking\Application\Services\Notification\AbstractWhatsAppNotificationService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
+use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Category;
@@ -26,8 +28,10 @@ use AmeliaBooking\Domain\Factory\Booking\Appointment\AppointmentFactory;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Factory\Booking\Event\EventFactory;
 use AmeliaBooking\Domain\Factory\User\UserFactory;
+use AmeliaBooking\Domain\Services\Api\BasicApiService;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Domain\ValueObjects\String\Token;
 use AmeliaBooking\Infrastructure\Common\Container;
@@ -275,6 +279,187 @@ class BookingApplicationService
     }
 
     /**
+     * Whether the current request comes from an authenticated Amelia admin/manager or a valid API key.
+     *
+     * @param bool $isValidApiCall
+     *
+     * @return bool
+     */
+    public function isBackendAdminOrManager(bool $isValidApiCall = false): bool
+    {
+        if ($isValidApiCall) {
+            return true;
+        }
+
+        if ($this->container->has('logged.in.user')) {
+            $loggedInUser = $this->container->get('logged.in.user');
+
+            if (
+                $loggedInUser instanceof AbstractUser &&
+                in_array(
+                    $loggedInUser->getType(),
+                    [AbstractUser::USER_ROLE_ADMIN, AbstractUser::USER_ROLE_MANAGER],
+                    true
+                )
+            ) {
+                return true;
+            }
+        }
+
+        if (
+            !empty($_SERVER['HTTP_AMELIA']) &&
+            is_string($_SERVER['HTTP_AMELIA']) &&
+            $this->container->has('domain.settings.service') &&
+            $this->container->has('domain.api.service')
+        ) {
+            /** @var SettingsService $settingsService */
+            $settingsService = $this->container->get('domain.settings.service');
+
+            /** @var BasicApiService $apiService */
+            $apiService = $this->container->get('domain.api.service');
+
+            if (
+                $settingsService->isFeatureEnabled('apis') &&
+                $apiService->checkApiKeys($_SERVER['HTTP_AMELIA'], $settingsService->getSetting('apiKeys', 'apiKeys'))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Resolves the authenticated Amelia user from either the WordPress session or a cabinet token/header.
+     *
+     * @return AbstractUser|null
+     */
+    private function resolveAuthenticatedBookingUser(): ?AbstractUser
+    {
+        if ($this->container->has('logged.in.user')) {
+            $loggedInUser = $this->container->get('logged.in.user');
+
+            if ($loggedInUser instanceof AbstractUser) {
+                return $loggedInUser;
+            }
+        }
+
+        if (
+            !$this->container->has('application.user.service') ||
+            !$this->container->has('domain.settings.service')
+        ) {
+            return null;
+        }
+
+        /** @var SettingsService $settingsService */
+        $settingsService = $this->container->get('domain.settings.service');
+
+        $authHeader = '';
+        if (!empty($_SERVER['HTTP_AUTHORIZATION']) && is_string($_SERVER['HTTP_AUTHORIZATION'])) {
+            $authHeader = $_SERVER['HTTP_AUTHORIZATION'];
+        } elseif (!empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION']) && is_string($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
+            $authHeader = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
+        }
+
+        $token = Command::getCabinetToken($authHeader, $_COOKIE, $settingsService);
+
+        if ($token === null) {
+            return null;
+        }
+
+        /** @var UserApplicationService $userAS */
+        $userAS = $this->container->get('application.user.service');
+
+        foreach ([Entities::CUSTOMER, Entities::PROVIDER] as $cabinetType) {
+            try {
+                return $userAS->authorization($token, $cabinetType);
+            } catch (\Exception $e) {
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the current caller may attach to or enrich an existing customer profile by customer ID/match.
+     *
+     * @param int|null $targetCustomerId
+     * @param string   $requestType
+     *
+     * @return bool
+     */
+    public function canUseExistingCustomerData(?int $targetCustomerId = null, string $requestType = Entities::APPOINTMENT): bool
+    {
+        if ($this->isBackendAdminOrManager()) {
+            return true;
+        }
+
+        $authUser = $this->resolveAuthenticatedBookingUser();
+
+        if (!$authUser) {
+            return false;
+        }
+
+        if ($authUser->getType() === AbstractUser::USER_ROLE_PROVIDER) {
+            if (!$this->container->has('domain.settings.service')) {
+                return false;
+            }
+
+            /** @var SettingsService $settingsService */
+            $settingsService = $this->container->get('domain.settings.service');
+
+            return $requestType === Entities::EVENT
+                ? (bool)$settingsService->getSetting('roles', 'allowWriteEvents')
+                : (bool)$settingsService->getSetting('roles', 'allowWriteAppointments');
+        }
+
+        if ($authUser->getType() === AbstractUser::USER_ROLE_CUSTOMER) {
+            /** @var Id|null $authUserId */
+            $authUserId = $authUser->getId();
+
+            return $targetCustomerId !== null &&
+                $authUserId !== null &&
+                $authUserId->getValue() === $targetCustomerId;
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the current caller may populate a missing email address onto an existing customer profile.
+     *
+     * @param int|null $targetCustomerId
+     * @param string   $requestType
+     *
+     * @return bool
+     */
+    public function canBackfillExistingCustomerEmail(?int $targetCustomerId = null, string $requestType = Entities::APPOINTMENT): bool
+    {
+        if (!$this->canUseExistingCustomerData($targetCustomerId, $requestType)) {
+            return false;
+        }
+
+        if ($this->isBackendAdminOrManager()) {
+            return true;
+        }
+
+        $authUser = $this->resolveAuthenticatedBookingUser();
+
+        if ($authUser && $authUser->getType() === AbstractUser::USER_ROLE_PROVIDER) {
+            if (!$this->container->has('domain.settings.service')) {
+                return false;
+            }
+
+            /** @var SettingsService $settingsService */
+            $settingsService = $this->container->get('domain.settings.service');
+
+            return (bool)$settingsService->getSetting('roles', 'allowWriteCustomers');
+        }
+
+        return $authUser !== null;
+    }
+
+    /**
      * @param array $data
      *
      * @return array
@@ -285,8 +470,13 @@ class BookingApplicationService
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
 
-        if (!empty($data['packageBookingFromBackend'])) {
+        $isBackendAdminOrManager = $this->isBackendAdminOrManager();
+        $requestType = !empty($data['type']) ? $data['type'] : Entities::APPOINTMENT;
+
+        if (!empty($data['packageBookingFromBackend']) && $isBackendAdminOrManager) {
             $data['packageBookingFromBackend'] = true;
+        } else {
+            unset($data['packageBookingFromBackend']);
         }
 
         if (isset($data['isCart'])) {
@@ -440,13 +630,71 @@ class BookingApplicationService
         }
 
         // Discount is applied only after couponCode is resolved on the server.
+        // Booking/extra IDs cannot be supplied when creating a new booking.
         if (!empty($data['bookings']) && is_array($data['bookings'])) {
             foreach ($data['bookings'] as $index => $booking) {
                 if (!is_array($booking)) {
                     continue;
                 }
 
-                unset($data['bookings'][$index]['coupon'], $data['bookings'][$index]['couponId']);
+                unset(
+                    $data['bookings'][$index]['id'],
+                    $data['bookings'][$index]['coupon'],
+                    $data['bookings'][$index]['couponId']
+                );
+
+                $requestedCustomerId =
+                    isset($data['bookings'][$index]['customerId']) &&
+                    $data['bookings'][$index]['customerId'] !== ''
+                        ? (int)$data['bookings'][$index]['customerId']
+                        : null;
+
+                if (
+                    $requestedCustomerId !== null &&
+                    !$this->canUseExistingCustomerData($requestedCustomerId, $requestType)
+                ) {
+                    $data['bookings'][$index]['customerId'] = null;
+                }
+
+                if (
+                    isset($data['bookings'][$index]['customer']) &&
+                    is_array($data['bookings'][$index]['customer'])
+                ) {
+                    $requestedNestedId =
+                        isset($data['bookings'][$index]['customer']['id']) &&
+                        $data['bookings'][$index]['customer']['id'] !== ''
+                            ? (int)$data['bookings'][$index]['customer']['id']
+                            : null;
+
+                    if (
+                        $requestedNestedId !== null &&
+                        !$this->canUseExistingCustomerData($requestedNestedId, $requestType)
+                    ) {
+                        $data['bookings'][$index]['customer']['id'] = null;
+                    }
+                }
+
+                if (
+                    !$isBackendAdminOrManager &&
+                    $requestType !== Entities::EVENT &&
+                    isset($data['bookings'][$index]['status']) &&
+                    $data['bookings'][$index]['status'] !== BookingStatus::WAITING
+                ) {
+                    unset($data['bookings'][$index]['status']);
+                }
+
+                if (!empty($data['bookings'][$index]['extras']) && is_array($data['bookings'][$index]['extras'])) {
+                    foreach ($data['bookings'][$index]['extras'] as $extraIndex => $extra) {
+                        if (!is_array($extra)) {
+                            continue;
+                        }
+
+                        unset(
+                            $data['bookings'][$index]['extras'][$extraIndex]['id'],
+                            $data['bookings'][$index]['extras'][$extraIndex]['customerBookingId']
+                        );
+                    }
+                }
             }
         }
 
@@ -458,8 +706,59 @@ class BookingApplicationService
             $data['recaptcha'] = null;
         }
 
-        if (isset($data['recurring'])) {
+        if (isset($data['recurring']) && is_array($data['recurring'])) {
             foreach ($data['recurring'] as $key => $recurringData) {
+                if (!is_array($recurringData)) {
+                    continue;
+                }
+
+                unset($data['recurring'][$key]['id']);
+
+                if (!empty($data['recurring'][$key]['extras']) && is_array($data['recurring'][$key]['extras'])) {
+                    foreach ($data['recurring'][$key]['extras'] as $extraIndex => $extra) {
+                        if (!is_array($extra)) {
+                            continue;
+                        }
+
+                        unset(
+                            $data['recurring'][$key]['extras'][$extraIndex]['id'],
+                            $data['recurring'][$key]['extras'][$extraIndex]['customerBookingId']
+                        );
+                    }
+                }
+
+                if (!empty($data['recurring'][$key]['bookings']) && is_array($data['recurring'][$key]['bookings'])) {
+                    foreach ($data['recurring'][$key]['bookings'] as $bookingIndex => $recurringBooking) {
+                        if (!is_array($recurringBooking)) {
+                            continue;
+                        }
+
+                        unset(
+                            $data['recurring'][$key]['bookings'][$bookingIndex]['id'],
+                            $data['recurring'][$key]['bookings'][$bookingIndex]['coupon'],
+                            $data['recurring'][$key]['bookings'][$bookingIndex]['couponId']
+                        );
+
+                        if (
+                            !empty($data['recurring'][$key]['bookings'][$bookingIndex]['extras']) &&
+                            is_array($data['recurring'][$key]['bookings'][$bookingIndex]['extras'])
+                        ) {
+                            foreach (
+                                $data['recurring'][$key]['bookings'][$bookingIndex]['extras'] as $extraIndex => $extra
+                            ) {
+                                if (!is_array($extra)) {
+                                    continue;
+                                }
+
+                                unset(
+                                    $data['recurring'][$key]['bookings'][$bookingIndex]['extras'][$extraIndex]['id'],
+                                    $data['recurring'][$key]['bookings'][$bookingIndex]['extras'][$extraIndex]['customerBookingId']
+                                );
+                            }
+                        }
+                    }
+                }
+
                 if (
                     isset($data['recurring'][$key]['locationId']) &&
                     $data['recurring'][$key]['locationId'] === ''

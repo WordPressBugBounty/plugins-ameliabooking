@@ -33,7 +33,10 @@
             class="am-integration-card__status"
             :class="{
               'am-integration-card__status--connected': isConnected,
-              'am-integration-card__status--disconnected': !isConnected && isAvailable,
+              'am-integration-card__status--disconnected':
+                !isConnected && (isAvailable || !notAvailableText),
+              'am-integration-card__status--unavailable':
+                !isConnected && !isAvailable && notAvailableText,
             }"
           >
             {{ statusText }}
@@ -87,12 +90,24 @@ const props = defineProps({
     type: String,
     default: 'Not Connected',
   },
+  notAvailableText: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['click'])
 
 const statusText = computed(() => {
-  return props.isConnected ? props.connectedText : props.notConnectedText
+  if (props.isConnected) {
+    return props.connectedText
+  }
+
+  if (!props.isAvailable && props.notAvailableText) {
+    return props.notAvailableText
+  }
+
+  return props.notConnectedText
 })
 
 const handleClick = () => {
@@ -175,6 +190,10 @@ const handleClick = () => {
       }
 
       &--disconnected {
+        color: $shade-650;
+      }
+
+      &--unavailable {
         color: $shade-650;
       }
     }

@@ -5,6 +5,7 @@ namespace AmeliaBooking\Application\Commands\Settings;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\Payment\PaymentConnectSettings;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
@@ -30,7 +31,7 @@ class UpdateSettingsCategoriesCommandHandler extends CommandHandler
      * @throws ContainerException
      * @throws Exception
      */
-    public function handle(UpdateSettingsCategoriesCommand $command)
+    public function handle(UpdateSettingsCategoriesCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -84,6 +85,13 @@ class UpdateSettingsCategoriesCommandHandler extends CommandHandler
                 }
 
                 $categorySettings = array_replace_recursive($categorySettings, $data);
+
+                if ($category === 'payments') {
+                    $categorySettings = PaymentConnectSettings::forSave(
+                        ['payments' => $categorySettings],
+                        $settingsService->getCategorySettings('payments')
+                    )['payments'];
+                }
 
                 $settingsService->setCategorySettings($category, $categorySettings);
             }

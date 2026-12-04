@@ -956,7 +956,8 @@ function removeRecurringStep() {
     }
   }
 
-  if (useCartStep(store)) {
+  // A waiting list booking can't go to the cart
+  if (useCartStep(store) && !store.getters['appointmentWaitingListOptions/getIsWaitingListSlot']) {
     addCartStep(stepIndex.value)
   }
 

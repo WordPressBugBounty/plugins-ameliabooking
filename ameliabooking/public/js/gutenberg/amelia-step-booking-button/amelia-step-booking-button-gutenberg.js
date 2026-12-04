@@ -261,7 +261,12 @@
       customClassName: false,
       html: false
     },
+    example: window.ameliaGutenbergShared.getBlockExample(),
     attributes: {
+      ameliaInserterPreview: {
+        type: 'boolean',
+        default: false
+      },
       short_code: {
         type: 'string',
         default: '[' + window.ameliaShortcodeTag('stepbooking', 'ameliastepbooking') + ']'
@@ -324,6 +329,10 @@
       }
     },
     edit: function (props) {
+      if (window.ameliaGutenbergShared.isInserterPreview(props.attributes)) {
+        return window.ameliaGutenbergShared.getBlockPreview(window.wpAmeliaStepBookingButtonPreview)
+      }
+
       var inspectorElements = []
       var attributes = props.attributes
       var options = []
@@ -339,12 +348,18 @@
       // render-time side-effects that cause InnerBlocks template to re-apply
       // after the inner button is intentionally deleted by the user.
 
-      // Keep the generated auto trigger unique per block instance.
+      // The trigger id is part of the saved markup: keep a stored one, and only generate one for a block that has
+      // none yet (newly inserted) or whose id another button block in the editor already owns (a pasted or
+      // duplicated copy, wherever it is placed; on load, the later of two blocks sharing an id).
       useEffect(function () {
-        if (!attributes.trigger && attributes.auto_trigger !== generatedAutoTrigger) {
-          props.setAttributes({
-            auto_trigger: generatedAutoTrigger
-          })
+        if (attributes.trigger) {
+          return
+        }
+
+        if (!attributes.auto_trigger ||
+          !window.ameliaGutenbergShared.claimAutoTrigger(props.clientId, attributes.auto_trigger)
+        ) {
+          window.ameliaGutenbergShared.syncAttributes(props, {auto_trigger: generatedAutoTrigger})
         }
       }, [attributes.trigger, attributes.auto_trigger, generatedAutoTrigger])
 
@@ -357,7 +372,7 @@
         }
 
         if (innerBlockCount > 0) {
-          props.setAttributes({default_button_initialized: true})
+          window.ameliaGutenbergShared.syncAttributes(props, {default_button_initialized: true})
           return
         }
 
@@ -367,23 +382,21 @@
           [wp.blocks.createBlock('core/button', {text: getLabel('book_appointment', 'Book Appointment')})]
         )
         wp.data.dispatch('core/block-editor').replaceInnerBlocks(props.clientId, [defaultButtonsBlock], false)
-        props.setAttributes({default_button_initialized: true})
+        window.ameliaGutenbergShared.syncAttributes(props, {default_button_initialized: true})
       }, [attributes.default_button_initialized, innerBlockCount, props.clientId])
 
       // Backfill the initialization sentinel for existing blocks that already
       // contain content so deleting the button later doesn't recreate it.
       useEffect(function () {
         if (innerBlockCount > 0 && !attributes.default_button_initialized) {
-          props.setAttributes({default_button_initialized: true})
+          window.ameliaGutenbergShared.syncAttributes(props, {default_button_initialized: true})
         }
       }, [attributes.default_button_initialized, innerBlockCount])
 
       // Sync the short_code attribute whenever shortcode-relevant attributes change
       useEffect(function () {
         var newShortCode = computeShortCode(attributes)
-        if (newShortCode !== attributes.short_code) {
-          props.setAttributes({short_code: newShortCode})
-        }
+        window.ameliaGutenbergShared.syncShortCode(props, newShortCode)
       }, [ // eslint-disable-line react-hooks/exhaustive-deps
         attributes.trigger,
         attributes.auto_trigger,

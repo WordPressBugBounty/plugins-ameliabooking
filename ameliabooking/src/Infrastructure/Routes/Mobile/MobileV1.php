@@ -2,17 +2,26 @@
 
 namespace AmeliaBooking\Infrastructure\Routes\Mobile;
 
+use AmeliaBooking\Application\Controller\Mobile\Appointments\AddAppointmentMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Appointments\GetAppointmentMobileController;
+use AmeliaBooking\Application\Controller\Mobile\Appointments\GetAppointmentOptionsMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Appointments\GetAppointmentsMobileController;
+use AmeliaBooking\Application\Controller\Mobile\Appointments\UpdateAppointmentMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Appointments\UpdateAppointmentStatusMobileController;
+use AmeliaBooking\Application\Controller\Mobile\Bookings\UpdateBookingStatusMobileController;
+use AmeliaBooking\Application\Controller\Mobile\Calendar\GetCalendarEventsMobileController;
+use AmeliaBooking\Application\Controller\Mobile\Calendar\GetCalendarSlotsMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Entities\GetEntitiesMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Devices\RegisterMobileDeviceMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Devices\UnregisterMobileDeviceMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Events\GetEventMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Events\GetEventsMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Events\ScanEventTicketMobileController;
+use AmeliaBooking\Application\Controller\Mobile\Events\UpdateEventBookingStatusMobileController;
 use AmeliaBooking\Application\Controller\Mobile\GetMobileInfoController;
 use AmeliaBooking\Application\Controller\Mobile\Settings\GetMobileSettingsMobileController;
+use AmeliaBooking\Application\Controller\Mobile\TimeSlots\GetTimeSlotsMobileController;
+use AmeliaBooking\Application\Controller\Mobile\Users\AddCustomerMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Users\GetCustomersMobileController;
 use AmeliaBooking\Application\Controller\Mobile\LoginMobileController;
 use AmeliaBooking\Application\Controller\Mobile\NotificationPreferences\GetMobileNotificationPreferencesMobileController;
@@ -22,7 +31,7 @@ use Slim\App;
 /**
  * Dedicated routes for the Amelia Staff mobile app.
  *
- * Authenticated routes always run in cabinet-provider context — the `source`
+ * Authenticated routes always run in mobile-provider context — the `source`
  * param is never read from the client. A Bearer JWT is required; requests
  * without one receive a 409 `{data: {reauthorize: true}}` response, the same
  * shape as an expired-session error, so the app drives the user back to login.
@@ -43,7 +52,7 @@ class MobileV1
      *
      * @throws \InvalidArgumentException
      */
-    public static function routes(App $app)
+    public static function routes(App $app): void
     {
         // Version-negotiation handshake. Intentionally UNVERSIONED and
         // UNAUTHENTICATED (no Bearer token) — it is the contract the app uses to
@@ -56,17 +65,31 @@ class MobileV1
 
         $app->get('/mobile/v1/appointments', GetAppointmentsMobileController::class);
 
+        $app->post('/mobile/v1/appointments', AddAppointmentMobileController::class);
+
+        $app->get('/mobile/v1/appointments/options', GetAppointmentOptionsMobileController::class);
+
         $app->get('/mobile/v1/appointments/{id:[0-9]+}', GetAppointmentMobileController::class);
 
+        $app->post('/mobile/v1/appointments/{id:[0-9]+}', UpdateAppointmentMobileController::class);
+
         $app->post('/mobile/v1/appointments/status/{id:[0-9]+}', UpdateAppointmentStatusMobileController::class);
+
+        $app->post('/mobile/v1/bookings/status/{id:[0-9]+}', UpdateBookingStatusMobileController::class);
 
         $app->get('/mobile/v1/events', GetEventsMobileController::class);
 
         $app->get('/mobile/v1/events/{id:[0-9]+}', GetEventMobileController::class);
 
+        $app->post('/mobile/v1/events/bookings/status/{id:[0-9]+}', UpdateEventBookingStatusMobileController::class);
+
         $app->get('/mobile/v1/entities', GetEntitiesMobileController::class);
 
         $app->get('/mobile/v1/customers', GetCustomersMobileController::class);
+
+        $app->post('/mobile/v1/customers', AddCustomerMobileController::class);
+
+        $app->get('/mobile/v1/slots', GetTimeSlotsMobileController::class);
 
         $app->post('/mobile/v1/events/scan', ScanEventTicketMobileController::class);
 
@@ -79,5 +102,9 @@ class MobileV1
         $app->get('/mobile/v1/notification-preferences', GetMobileNotificationPreferencesMobileController::class);
 
         $app->put('/mobile/v1/notification-preferences', UpdateMobileNotificationPreferencesMobileController::class);
+
+        $app->get('/mobile/v1/calendar/events', GetCalendarEventsMobileController::class);
+
+        $app->get('/mobile/v1/calendar/slots', GetCalendarSlotsMobileController::class);
     }
 }

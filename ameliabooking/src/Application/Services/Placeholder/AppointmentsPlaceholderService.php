@@ -14,6 +14,7 @@ use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Entity\User\Customer;
 use AmeliaBooking\Domain\Factory\User\UserFactory;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\WP\Translations\BackendStrings;
@@ -154,8 +155,34 @@ class AppointmentsPlaceholderService extends AppointmentPlaceholderService
             [
                 'icsFiles'              => !empty($data['icsFiles']) ? $data['icsFiles'] : [],
                 'providersAppointments' => $providersData,
+                'payment_receipt_url'   => $this->getCartPaymentReceiptUrlData($data['recurring'], $type),
             ]
         );
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $recurring
+     * @param string                           $type
+     *
+     * @return string
+     */
+    private function getCartPaymentReceiptUrlData(array $recurring, $type): string
+    {
+        $receiptUrls = [];
+
+        // a cart is paid with one charge, so every item normally carries the same receipt
+        foreach ($recurring as $item) {
+            $receiptUrl = $this->getPaymentReceiptUrlData(
+                !empty($item['booking']['payments'][0]) ? $item['booking']['payments'][0] : null,
+                $type
+            );
+
+            if ($receiptUrl !== '') {
+                $receiptUrls[$receiptUrl] = true;
+            }
+        }
+
+        return implode($type === 'email' ? '<br>' : PHP_EOL, array_keys($receiptUrls));
     }
 
     /**
@@ -214,6 +241,8 @@ class AppointmentsPlaceholderService extends AppointmentPlaceholderService
         /** @var Customer $customer */
         foreach ($customers->getItems() as $customer) {
             $email = $customer->getEmail() ? $customer->getEmail()->getValue() : '';
+            /** @var Id|null $customerId */
+            $customerId = $customer->getId();
 
             $customerData[] = [
                 'customer_email'         => $email,
@@ -234,7 +263,9 @@ class AppointmentsPlaceholderService extends AppointmentPlaceholderService
                     $type,
                     null,
                     null,
-                    ''
+                    '',
+                    false,
+                    $customerId ? $customerId->getValue() : null
                 ) : '',
             ];
         }

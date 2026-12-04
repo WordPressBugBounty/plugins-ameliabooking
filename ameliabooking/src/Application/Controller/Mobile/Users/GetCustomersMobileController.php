@@ -21,8 +21,6 @@ class GetCustomersMobileController extends MobileV1Controller
         $this->setArrayParams($params, ['noShow', 'includeCustomers']);
 
         $command->setField('params', $params);
-        $command->setToken($request);
-        $this->forceCabinetContext($command);
 
         return $command;
     }

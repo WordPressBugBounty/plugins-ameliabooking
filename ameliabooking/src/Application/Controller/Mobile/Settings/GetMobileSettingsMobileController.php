@@ -9,7 +9,8 @@ use AmeliaVendor\Psr\Http\Message\ServerRequestInterface as Request;
 /**
  * GET /mobile/v1/settings
  *
- * Returns payment-display settings (currency) for the Amelia Staff mobile app.
+ * Returns payment-display settings (currency) and create permissions for the
+ * Amelia Staff mobile app.
  * Requires: Authorization: Bearer <provider-jwt>
  */
 class GetMobileSettingsMobileController extends MobileV1Controller
@@ -23,9 +24,6 @@ class GetMobileSettingsMobileController extends MobileV1Controller
     protected function instantiateCommand(Request $request, $args)
     {
         $command = new GetMobileSettingsCommand($args);
-
-        $command->setToken($request);
-        $this->forceCabinetContext($command);
 
         return $command;
     }

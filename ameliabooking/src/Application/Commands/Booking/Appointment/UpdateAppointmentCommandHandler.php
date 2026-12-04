@@ -22,11 +22,13 @@ use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Entity\User\Provider;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
+use AmeliaBooking\Domain\Services\Booking\AppointmentDomainService;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\ValueObjects\BooleanValueObject;
 use AmeliaBooking\Domain\ValueObjects\DateTime\DateTimeValue;
 use AmeliaBooking\Domain\ValueObjects\Number\Float\Price;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\IntegerValue;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
@@ -38,6 +40,7 @@ use AmeliaBooking\Infrastructure\Repository\User\ProviderRepository;
 use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
 use AmeliaBooking\Infrastructure\WP\Translations\FrontendStrings;
 use Exception;
+use Throwable;
 
 /**
  * Class UpdateAppointmentCommandHandler
@@ -106,6 +109,10 @@ class UpdateAppointmentCommandHandler extends CommandHandler
 
         $this->checkMandatoryFields($command);
 
+        if ($userAS->isProvider($user) && (int)$command->getField('providerId') !== $user->getId()->getValue()) {
+            throw new AccessDeniedException('You are not allowed to update appointments for this provider');
+        }
+
         $appointmentData = $command->getFields();
 
         /** @var EntityApplicationService $entityService */
@@ -113,13 +120,41 @@ class UpdateAppointmentCommandHandler extends CommandHandler
 
         $entityService->removeMissingEntityForAppointment($appointmentData);
 
-        /** @var Service $service */
+        /** @var Service|null $service */
         $service = $bookableAS->getAppointmentService(
             $command->getFields()['serviceId'],
             $command->getFields()['providerId']
         );
 
+        /** @var AppointmentDomainService $appointmentDS */
+        $appointmentDS = $this->container->get('domain.booking.appointment.service');
+
+        /** @var Appointment $oldAppointment */
+        $oldAppointment = $appointmentRepo->getById((int)$appointmentData['id']);
+
+        if ($userAS->isProvider($user) && $user->getId()->getValue() !== $oldAppointment->getProviderId()->getValue()) {
+            throw new AccessDeniedException('You are not allowed to update appointment');
+        }
+
+        if ($service && !$appointmentDS->hasValidExtras($appointmentData['bookings'], $service, $oldAppointment)) {
+            return $this->getInvalidParametersResult('Invalid appointment data');
+        }
+
         $appointmentAS->convertTime($appointmentData);
+
+        $bookings = $appointmentAS->assignMissingBookingStatuses(
+            $appointmentData['bookings'],
+            $service,
+            (int)$appointmentData['providerId'],
+            $appointmentData['bookingStart'],
+            (int)$appointmentData['id']
+        );
+
+        if ($bookings === null) {
+            return $appointmentAS->getCapacityExceededResult();
+        }
+
+        $appointmentData['bookings'] = $bookings;
 
         $reservationService->manageTaxes($appointmentData);
 
@@ -142,13 +177,6 @@ class UpdateAppointmentCommandHandler extends CommandHandler
         $provider = $providerRepository->getById($appointmentData['providerId']);
 
         $appointment->setProvider($provider);
-
-        /** @var Appointment $oldAppointment */
-        $oldAppointment = $appointmentRepo->getById($appointment->getId()->getValue());
-
-        if ($userAS->isProvider($user) && $user->getId()->getValue() !== $oldAppointment->getProviderId()->getValue()) {
-            throw new AccessDeniedException('You are not allowed to update appointment');
-        }
 
         $appointment->setInitialBookingStart(
             new DateTimeValue(clone $oldAppointment->getBookingStart()->getValue())
@@ -238,14 +266,29 @@ class UpdateAppointmentCommandHandler extends CommandHandler
         $appointment->setMicrosoftTeamsUrl($oldAppointment->getMicrosoftTeamsUrl());
         $appointment->setAppleCalendarEventId($oldAppointment->getAppleCalendarEventId());
 
-        $appointmentRepo->beginTransaction();
+        $oldBookingIds = [];
+        /** @var CustomerBooking $oldBooking */
+        foreach ($oldAppointment->getBookings()->getItems() as $oldBooking) {
+            /** @var Id|null $oldBookingId */
+            $oldBookingId = $oldBooking->getId();
+
+            if ($oldBookingId && $oldBookingId->getValue()) {
+                $oldBookingIds[$oldBookingId->getValue()] = true;
+            }
+        }
 
         /** @var Collection $removedBookings */
         $removedBookings = new Collection();
 
         foreach ($removedBookingsData as $removedBookingData) {
+            if (empty($removedBookingData['id']) || !isset($oldBookingIds[(int)$removedBookingData['id']])) {
+                throw new InvalidArgumentException('Removed booking does not belong to this appointment.');
+            }
+
             $removedBookings->addItem(CustomerBookingFactory::create($removedBookingData), $removedBookingData['id']);
         }
+
+        $appointmentRepo->beginTransaction();
 
         $paymentData = [];
 
@@ -285,7 +328,7 @@ class UpdateAppointmentCommandHandler extends CommandHandler
                 $service,
                 $paymentData
             );
-        } catch (QueryExecutionException $e) {
+        } catch (Throwable $e) {
             $appointmentRepo->rollback();
             throw $e;
         }

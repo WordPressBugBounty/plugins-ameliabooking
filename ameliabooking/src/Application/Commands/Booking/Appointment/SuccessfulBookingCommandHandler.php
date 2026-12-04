@@ -39,7 +39,7 @@ class SuccessfulBookingCommandHandler extends CommandHandler
      * @throws AccessDeniedException
      * @throws Exception
      */
-    public function handle(SuccessfulBookingCommand $command)
+    public function handle(SuccessfulBookingCommand $command): CommandResult
     {
         $this->checkMandatoryFields($command);
 
@@ -53,17 +53,18 @@ class SuccessfulBookingCommandHandler extends CommandHandler
         /** @var AbstractUser|null $user */
         $user = $this->container->get('logged.in.user');
 
-        if (
-            !($command->getUserApplicationService() instanceof APIUserApplicationService) &&
-            !(
+        $isBackendRequest =
+            $command->getUserApplicationService() instanceof APIUserApplicationService ||
+            (
                 $user &&
                 in_array(
                     $user->getType(),
                     [AbstractUser::USER_ROLE_ADMIN, AbstractUser::USER_ROLE_MANAGER],
                     true
                 )
-            )
-        ) {
+            );
+
+        if (!$isBackendRequest) {
             $this->authorizePostBookingRequest($token, $packageCustomerId, $bookingId, $requestType, $recurring);
         }
 
@@ -109,7 +110,9 @@ class SuccessfulBookingCommandHandler extends CommandHandler
             'paymentId' => $command->getField('paymentId'),
             'packageCustomerId' => $command->getField('packageCustomerId'),
             'isPackageAppointment' => !empty($command->getFields()['isPackageAppointment']),
-            'packageBookingFromBackend' => !empty($command->getFields()['packageBookingFromBackend'])
+            // the notifications trust it to decide whether the customer is notified, so a public request
+            // finishing its own booking cannot set it
+            'packageBookingFromBackend' => $isBackendRequest && !empty($command->getFields()['packageBookingFromBackend'])
         ];
 
         $resultData = apply_filters('amelia_before_post_booking_actions_filter', $resultData);

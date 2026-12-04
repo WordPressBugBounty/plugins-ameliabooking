@@ -133,6 +133,26 @@ class ApplicationService
     /**
      * @param Container $c
      *
+     * @return ApplicationServices\Placeholder\AbstractPackagePlaceholderService
+     */
+    public static function getPackagePlaceholderService($c): ApplicationServices\Placeholder\AbstractPackagePlaceholderService
+    {
+        return new ApplicationServices\Placeholder\BasicPackagePlaceholderService($c);
+    }
+
+    /**
+     * @param Container $c
+     *
+     * @return ApplicationServices\Reservation\AbstractPackageReservationService
+     */
+    public static function getPackageReservationService($c): ApplicationServices\Reservation\AbstractPackageReservationService
+    {
+        return new ApplicationServices\Reservation\BasicPackageReservationService($c);
+    }
+
+    /**
+     * @param Container $c
+     *
      * @return ApplicationServices\Resource\AbstractResourceApplicationService
      */
     public static function getResourceService($c)

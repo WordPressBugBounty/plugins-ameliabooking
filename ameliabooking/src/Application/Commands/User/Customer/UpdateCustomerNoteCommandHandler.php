@@ -32,7 +32,7 @@ class UpdateCustomerNoteCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws AccessDeniedException
      */
-    public function handle(UpdateCustomerNoteCommand $command)
+    public function handle(UpdateCustomerNoteCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -48,7 +48,10 @@ class UpdateCustomerNoteCommandHandler extends CommandHandler
         /** @var AbstractUser|null $provider */
         $provider = null;
 
-        if (!$command->getPermissionService()->currentUserCanWrite(Entities::CUSTOMERS)) {
+        if (
+            !$command->getPermissionService()->currentUserCanWrite(Entities::CUSTOMERS) &&
+            !$userAS->canProviderWriteCustomers($command->getPermissionService()->getCurrentUser())
+        ) {
             if ($command->getToken()) {
                 $provider = $command->getCabinetType() === 'provider'
                     ? $userAS->getAuthenticatedUser($command->getToken(), false, 'providerCabinet')

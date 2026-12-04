@@ -1,5 +1,5 @@
-#adminmenu #toplevel_page_amelia a[href="admin.php?page=wpamelia-upgrade"],
-#adminmenu #toplevel_page_amelia a[href="admin.php?page=wpamelia-settings#/activation"] {
+#adminmenu .wp-submenu a.amelia-upgrade-link,
+#adminmenu .wp-submenu a.amelia-activate-link {
     font-weight: 600;
     background-color: #9663FF;
     color: #ffffff;
@@ -10,10 +10,10 @@
     transition: all 0.3s;
 }
 
-#adminmenu #toplevel_page_amelia a[href="admin.php?page=wpamelia-upgrade"]:hover,
-#adminmenu #toplevel_page_amelia a[href="admin.php?page=wpamelia-upgrade"]:focus,
-#adminmenu #toplevel_page_amelia a[href="admin.php?page=wpamelia-settings#/activation"]:hover,
-#adminmenu #toplevel_page_amelia a[href="admin.php?page=wpamelia-settings#/activation"]:focus {
+#adminmenu .wp-submenu a.amelia-upgrade-link:hover,
+#adminmenu .wp-submenu a.amelia-upgrade-link:focus,
+#adminmenu .wp-submenu a.amelia-activate-link:hover,
+#adminmenu .wp-submenu a.amelia-activate-link:focus {
     background-color: #7b4fd9;
     color: #ffffff;
     box-shadow: none;

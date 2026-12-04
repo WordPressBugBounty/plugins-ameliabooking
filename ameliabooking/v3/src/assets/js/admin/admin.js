@@ -225,6 +225,9 @@ function waitForMountElement() {
         preset: mazUiThemePreset,
         strategy: 'runtime',
         darkModeStrategy: 'class',
+        // Light only - otherwise maz-ui toggles the "dark" class on the host page's <html>
+        mode: 'light',
+        colorMode: 'light',
       },
       translations: {
         locale: getMazLocale(),

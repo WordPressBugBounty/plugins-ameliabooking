@@ -182,7 +182,9 @@ class BookingAddedEventHandler
                     'email',
                     null,
                     null,
-                    ''
+                    '',
+                    false,
+                    !empty($packageReservation['customer']['id']) ? (int)$packageReservation['customer']['id'] : null
                 );
 
                 $webHookService->process(self::PACKAGE_PURCHASED, $packageReservation, null);
@@ -382,13 +384,41 @@ class BookingAddedEventHandler
             }
         }
 
+        // what the status notifications get, so their per-booking choices stay out of the webhook data
+        $statusReservation = $reservation;
+
+        if (!empty($commandResult->getData()['packageBookingFromBackend'])) {
+            $booking['packageBookingFromBackend'] = $commandResult->getData()['packageBookingFromBackend'];
+
+            // "Notify the customer(s)" of a package booking made from the admin panel decides for this
+            // customer only: the appointment it was added to keeps its own setting for everyone else
+            $booking['notifyCustomer'] = $commandResult->getData()['notifyCustomer'] ?? null;
+
+            // the status notifications notify customers by the appointment's notifyParticipants alone
+            if ($appointmentStatusChanged === true && $booking['notifyCustomer'] !== null) {
+                $appointmentNotifies = !empty($reservation['notifyParticipants']);
+
+                $statusReservation['notifyParticipants'] = $appointmentNotifies || $booking['notifyCustomer'];
+
+                foreach ($statusReservation['bookings'] as $index => $reservationBooking) {
+                    $notify = $reservationBooking['id'] === $booking['id']
+                        ? $booking['notifyCustomer']
+                        : $appointmentNotifies;
+
+                    if (!$notify) {
+                        $statusReservation['bookings'][$index]['skipNotification'] = true;
+                    }
+                }
+            }
+        }
+
         if (
             $appointmentStatusChanged === true &&
             !$commandResult->getData()['packageId'] &&
             !$commandResult->getData()['isCart']
         ) {
             $emailNotificationService->sendAppointmentStatusNotifications(
-                $reservation,
+                $statusReservation,
                 empty($commandResult->getData()['fromLink']),
                 true,
                 false,
@@ -396,11 +426,11 @@ class BookingAddedEventHandler
             );
 
             if ($settingsService->getSetting('notifications', 'smsSignedIn') === true) {
-                $smsNotificationService->sendAppointmentStatusNotifications($reservation, empty($commandResult->getData()['fromLink']), true);
+                $smsNotificationService->sendAppointmentStatusNotifications($statusReservation, empty($commandResult->getData()['fromLink']), true);
             }
 
             if ($whatsAppNotificationService->checkRequiredFields()) {
-                $whatsAppNotificationService->sendAppointmentStatusNotifications($reservation, empty($commandResult->getData()['fromLink']), true);
+                $whatsAppNotificationService->sendAppointmentStatusNotifications($statusReservation, empty($commandResult->getData()['fromLink']), true);
             }
 
             $pushNotificationService->sendFromArray(
@@ -408,10 +438,6 @@ class BookingAddedEventHandler
                 MobileNotificationPreferences::CATEGORY_NEW_BOOKINGS,
                 $booking
             );
-        }
-
-        if (!empty($commandResult->getData()['packageBookingFromBackend'])) {
-            $booking['packageBookingFromBackend'] = $commandResult->getData()['packageBookingFromBackend'];
         }
 
         if (
@@ -477,10 +503,36 @@ class BookingAddedEventHandler
         }
 
         if ($commandResult->getData()['isCart']) {
+            // The cart email has no single status to gate ICS files on, so attach only the bookings whose
+            // own status and appointment status are enabled in the ICS settings, the way the backend cart does.
+            // A group appointment below its minimum capacity stays pending while its bookings are approved.
+            $icsStatuses = $icsService->getIcsStatuses();
+
+            $cartIcsBookingIds = [];
+
+            $cartItems = array_merge(
+                [[$type => $reservation, Entities::BOOKING => $booking]],
+                $reservation['recurring']
+            );
+
+            foreach ($cartItems as $cartItem) {
+                if (
+                    in_array($cartItem[$type]['status'], $icsStatuses, true) &&
+                    in_array($cartItem[Entities::BOOKING]['status'], $icsStatuses, true)
+                ) {
+                    $cartIcsBookingIds[] = $cartItem[Entities::BOOKING]['id'];
+                }
+            }
+
             $cartReservation = [
                 'type'              => Entities::APPOINTMENTS,
                 'customer'          => $commandResult->getData()['customer'],
-                'icsFiles'          => $icsFiles,
+                'icsFiles'          => $cartIcsBookingIds ? $icsService->getIcsData(
+                    $type,
+                    array_shift($cartIcsBookingIds),
+                    $cartIcsBookingIds,
+                    true
+                ) : [],
                 'isRetry'           => !empty($commandResult->getData()['isRetry']) ?
                     $commandResult->getData()['isRetry'] : null,
                 'status'            => 'purchase',

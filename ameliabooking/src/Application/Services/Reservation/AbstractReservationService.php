@@ -10,6 +10,7 @@ use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
 use AmeliaBooking\Application\Services\Booking\EventApplicationService;
 use AmeliaBooking\Application\Services\CustomField\AbstractCustomFieldApplicationService;
 use AmeliaBooking\Application\Services\Helper\HelperService;
+use AmeliaBooking\Application\Services\Invoice\InvoiceAmountService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\User\CustomerApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\BookingCancellationException;
@@ -593,6 +594,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
         }
 
         $newUserId = null;
+        $isNewCustomer = false;
 
         /** @var UserRepository $userRepository */
         $userRepository = $this->container->get('domain.users.repository');
@@ -622,7 +624,8 @@ abstract class AbstractReservationService implements ReservationServiceInterface
                 $appointmentData['bookings'][0]['customer'],
                 $result,
                 true,
-                $save
+                $save,
+                $this->getType()
             );
 
             if ($user && $user->getTranslations()) {
@@ -632,6 +635,10 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             if ($result->getResult() === CommandResult::RESULT_ERROR) {
                 return;
             }
+
+            /** @var Id|null $matchedUserId */
+            $matchedUserId = $user->getId();
+            $isNewCustomer = $matchedUserId === null;
 
             if ($save && !$user->getId()) {
                 if (!($newUserId = $userRepository->add($user))) {
@@ -698,9 +705,22 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             }
         }
 
+        $resolvedCustomerId = !empty($appointmentData['bookings'][0]['customer']['id'])
+            ? (int)$appointmentData['bookings'][0]['customer']['id']
+            : null;
+
+        /** @var BookingApplicationService $bookingAS */
+        $bookingAS = $this->container->get('application.booking.booking.service');
+
+        $canWriteCustomerProfile =
+            $isNewCustomer ||
+            $resolvedCustomerId === null ||
+            $bookingAS->canUseExistingCustomerData($resolvedCustomerId, $this->getType());
+
         $customerCustomFields = null;
 
         if (
+            $canWriteCustomerProfile &&
             !empty($appointmentData['bookings'][0]['customer']) &&
             !empty($appointmentData['bookings'][0]['customer']['customFields'])
         ) {
@@ -756,7 +776,12 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             return;
         }
 
-        if ($save && $customerCustomFields !== null && isset($appointmentData['bookings'][0]['customer']['id'])) {
+        if (
+            $save &&
+            $canWriteCustomerProfile &&
+            $customerCustomFields !== null &&
+            isset($appointmentData['bookings'][0]['customer']['id'])
+        ) {
             $userRepository->updateFieldById(
                 $appointmentData['bookings'][0]['customer']['id'],
                 json_encode($customerCustomFields),
@@ -769,7 +794,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             $appointmentData['bookings'][0]['customer']['birthday'] ?? null
         );
 
-        if ($save && $customerId && $birthday !== '') {
+        if ($save && $canWriteCustomerProfile && $customerId && $birthday !== '') {
             $userRepository->updateFieldById($customerId, $birthday, 'birthday');
         }
 
@@ -785,7 +810,12 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             $reservation->setUploadedCustomerCustomFieldFilesInfo($appointmentData['uploadedCustomerCustomFieldFilesInfo']);
         }
 
-        if ($save && $customerCustomFields && isset($appointmentData['bookings'][0]['customer']['id'])) {
+        if (
+            $save &&
+            $canWriteCustomerProfile &&
+            $customerCustomFields &&
+            isset($appointmentData['bookings'][0]['customer']['id'])
+        ) {
             $userRepository->updateFieldById(
                 $appointmentData['bookings'][0]['customer']['id'],
                 json_encode($customerCustomFields),
@@ -863,6 +893,10 @@ abstract class AbstractReservationService implements ReservationServiceInterface
                 break;
         }
 
+        /** @var BooleanValueObject|null $isNewUser */
+        $isNewUser = $reservation->isNewUser();
+        $isNewUserFlag = $isNewUser ? (bool)$isNewUser->getValue() : false;
+
         if (!$reservation->getBooking() && $reservation->getPackageReservations()->length() === 0) {
             $result->setResult(CommandResult::RESULT_SUCCESS);
             $result->setMessage('Successfully added booking');
@@ -884,6 +918,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
                     'isPackageAppointment'     => true,
                     'package'                  => [],
                     'isCart'                   => $isCart,
+                    'isNewUser'                => $isNewUserFlag,
                     'recurring'                => [],
                     'bookable'                 => $reservation->getBookable()->toArray(),
                     'paymentId'                => $payment->getId()->getValue(),
@@ -977,6 +1012,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
                         $payment->getPackageCustomerId()->getValue() : null,
                     'payment'   => $payment ? $payment->toArray() : null,
                     'isCart'    => $isCart,
+                    'isNewUser' => $isNewUserFlag,
                     'packageCustomerToken' => $reservation->getPackageCustomer() && $reservation->getPackageCustomer()->getToken()
                         ? $reservation->getPackageCustomer()->getToken()->getValue() : null,
                 ]
@@ -1255,6 +1291,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
      * @param array  $customerData
      * @param int    $paymentId
      * @param int    $packageCustomerId
+     * @param bool|null $notifyCustomer "Notify the customer(s)" of a package booking made from the admin panel
      *
      * @return CommandResult
      *
@@ -1272,8 +1309,9 @@ abstract class AbstractReservationService implements ReservationServiceInterface
         $paymentId,
         $packageCustomerId,
         $isPackageAppointment,
-        $packageBookingFromBackend
-    ) {
+        $packageBookingFromBackend,
+        $notifyCustomer = null
+    ): CommandResult {
         $result = new CommandResult();
 
         /** @var ReservationServiceInterface $reservationService */
@@ -1350,7 +1388,8 @@ abstract class AbstractReservationService implements ReservationServiceInterface
                     'paymentId'                         => $paymentId,
                     'packageCustomerId'                 => $packageCustomerId,
                     'isPackageAppointment'              => $isPackageAppointment,
-                    'packageBookingFromBackend'         => $packageBookingFromBackend
+                    'packageBookingFromBackend'         => $packageBookingFromBackend,
+                    'notifyCustomer'                    => $notifyCustomer,
                 ],
                 [
                     'customer'  => $customerData,
@@ -1373,7 +1412,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
      * @throws QueryExecutionException
      * @throws NotFoundException
      */
-    public function runPostBookingActions($result)
+    public function runPostBookingActions($result): void
     {
         if ($result->getResult() === CommandResult::RESULT_SUCCESS) {
             $recurring = [];
@@ -1456,7 +1495,8 @@ abstract class AbstractReservationService implements ReservationServiceInterface
                 !empty($result->getData()['isPackageAppointment']) ?
                     $result->getData()['isPackageAppointment'] : null,
                 !empty($result->getData()['packageBookingFromBackend']) ?
-                    $result->getData()['packageBookingFromBackend'] : null
+                    $result->getData()['packageBookingFromBackend'] : null,
+                $result->getData()['notifyCustomer'] ?? null
             );
 
 
@@ -1694,7 +1734,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
      * @return array
      * @throws InvalidArgumentException
      */
-    protected function getCommonPaymentSummary($booking, $bookable, $data, $invoices)
+    protected function getCommonPaymentSummary($booking, $bookable, $data, $invoices): array
     {
         $paymentAmountData = $this->getPaymentAmount($booking, $bookable, true);
 
@@ -1743,6 +1783,22 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             $result['discount'] += $item['discount'];
             $result['wcDiscount'] += $item['wcDiscount'];
         }
+
+        // Finance (Transactions and Invoices) prints these row by row: round them as the invoice does, so
+        // that they add up to the amount charged (99.99 with 20% included less 10% is 83.33 - 8.33 + 14.99)
+        /** @var InvoiceAmountService $invoiceAmountService */
+        $invoiceAmountService = $this->container->get('application.invoice.amount.service');
+
+        $rounded = $invoiceAmountService->getSummary(
+            (float)$result['subtotal'],
+            (float)$result['discount'],
+            (float)$result['tax']
+        );
+
+        $result['bookable'] = $rounded['subtotal'] - round($result['subtotal'] - $result['bookable'], 2);
+        $result['subtotal'] = $rounded['subtotal'];
+        $result['discount'] = $rounded['discount'];
+        $result['tax']      = $rounded['tax'];
 
         return $result;
     }

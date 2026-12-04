@@ -23,6 +23,9 @@ use AmeliaBooking\Infrastructure\WP\WPMenu\PageSlugService;
  */
 class AutoUpdateHook
 {
+    /** @var array<string, bool|object> */
+    private static $remoteInformationCache = [];
+
     /**
      * Add our self-hosted auto update plugin to the filter transient
      *
@@ -160,39 +163,54 @@ class AutoUpdateHook
     {
         $siteUrl = parse_url(AMELIA_SITE_URL, PHP_URL_HOST);
 
+        $purchaseCode = trim((string)$purchaseCode);
+        $envatoTokenEmail = trim((string)$envatoTokenEmail);
+        $domain = self::getDomain($siteUrl);
+        $subdomain = self::getSubDomain($siteUrl);
+
+        $cacheKey = hash(
+            'sha256',
+            implode('|', [$purchaseCode, $envatoTokenEmail, $domain, $subdomain])
+        );
+
+        if (array_key_exists($cacheKey, self::$remoteInformationCache)) {
+            return self::$remoteInformationCache[$cacheKey];
+        }
+
         $request = wp_remote_post(
             AMELIA_STORE_API_URL . 'autoupdate/info',
             [
                 'body' => [
                     'slug'             => AMELIA_PLUGIN_SLUG,
-                    'purchaseCode'     => trim($purchaseCode),
-                    'envatoTokenEmail' => trim($envatoTokenEmail),
-                    'domain'           => self::getDomain($siteUrl),
-                    'subdomain'        => self::getSubDomain($siteUrl),
+                    'purchaseCode'     => $purchaseCode,
+                    'envatoTokenEmail' => $envatoTokenEmail,
+                    'domain'           => $domain,
+                    'subdomain'        => $subdomain,
                 ]
             ]
         );
 
-        if ((!is_wp_error($request) || wp_remote_retrieve_response_code($request) === 200) && isset($request['body'])) {
+        $remoteInformation = false;
+
+        if (!is_wp_error($request) && wp_remote_retrieve_response_code($request) === 200) {
             $body = json_decode($request['body']);
 
-            if (!$body || !isset($body->info)) {
-                return false;
+            if ($body && isset($body->info)) {
+                $info = unserialize($body->info);
+
+                if (is_object($info)) {
+                    // Override the slug with the actual installed folder name so WordPress
+                    // recognises the plugin as already installed (not showing "Install Now").
+                    // The store API always returns 'ameliabooking' but the folder can differ.
+                    $info->slug = dirname(AMELIA_PLUGIN_BASENAME);
+                    $remoteInformation = $info;
+                }
             }
-
-            $info = unserialize($body->info);
-
-            if ($info) {
-                // Override the slug with the actual installed folder name so WordPress
-                // recognises the plugin as already installed (not showing "Install Now").
-                // The store API always returns 'ameliabooking' but the folder can differ.
-                $info->slug = dirname(AMELIA_PLUGIN_BASENAME);
-            }
-
-            return $info;
         }
 
-        return false;
+        self::$remoteInformationCache[$cacheKey] = $remoteInformation;
+
+        return $remoteInformation;
     }
 
     /**

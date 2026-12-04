@@ -1953,6 +1953,7 @@ This message does not have an option for responding. If you need additional info
             'stripe'                     => [
                 'enabled'            => false,
                 'testMode'           => false,
+                'accessToken'        => null,
                 'livePublishableKey' => '',
                 'liveSecretKey'      => '',
                 'testPublishableKey' => '',
@@ -2132,6 +2133,7 @@ This message does not have an option for responding. If you need additional info
                 'testMode'        => false,
                 'liveApiKey'      => '',
                 'testApiKey'      => '',
+                'accessToken'     => null,
                 'description'        => [
                     'enabled'     => false,
                     'appointment' => '',
@@ -2242,6 +2244,7 @@ This message does not have an option for responding. If you need additional info
         self::setNewSettingsToExistingSettings(
             'payments',
             [
+                ['stripe', 'accessToken'],
                 ['stripe', 'connect'],
                 ['stripe', 'connect', 'capabilities'],
                 ['stripe', 'description'],
@@ -2289,6 +2292,7 @@ This message does not have an option for responding. If you need additional info
                 ['mollie', 'description', 'cart'],
                 ['mollie', 'metaData', 'cart'],
                 ['mollie', 'cancelBooking'],
+                ['mollie', 'accessToken'],
                 ['square', 'enabled'],
                 ['square', 'description', 'cart'],
                 ['square', 'metaData', 'cart'],
@@ -2349,6 +2353,7 @@ This message does not have an option for responding. If you need additional info
             'showAmeliaPromoCustomizePopup' => true,
             'showAmeliaSurvey'              => true,
             'showWelcomePage'               => true,
+            'redirectToWelcomePage'         => $isNewInstallation,
             'stash'                         => false,
             'responseErrorAsConflict'       => $savedSettings ? false : true,
             'hideTipsAndSuggestions'        => false,

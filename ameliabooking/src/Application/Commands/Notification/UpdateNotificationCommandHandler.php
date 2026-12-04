@@ -7,10 +7,12 @@ use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Entity\EntityApplicationService;
 use AmeliaBooking\Application\Services\Notification\NotificationHelperService;
+use AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\Notification\Notification;
 use AmeliaBooking\Domain\Factory\Notification\NotificationFactory;
+use AmeliaBooking\Domain\ValueObjects\Duration;
 use AmeliaBooking\Domain\ValueObjects\Json;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
@@ -43,7 +45,7 @@ class UpdateNotificationCommandHandler extends CommandHandler
      * @throws AccessDeniedException
      * @throws ContainerException
      */
-    public function handle(UpdateNotificationCommand $command)
+    public function handle(UpdateNotificationCommand $command): CommandResult
     {
         if (!$command->getPermissionService()->currentUserCanWrite(Entities::NOTIFICATIONS)) {
             throw new AccessDeniedException('You are not allowed to update notification');
@@ -107,6 +109,14 @@ class UpdateNotificationCommandHandler extends CommandHandler
         $notificationData['type']    = $currentNotification->getType()->getValue();
         $notificationData['sendTo']  = $currentNotification->getSendTo()->getValue();
         $notificationData['content'] = $content;
+
+        // The Review request delay is set only in the Ratings & Reviews settings
+        if ($currentNotification->getName()->getValue() === ReviewNotificationSettingsService::NOTIFICATION_NAME) {
+            /** @var Duration|null $timeAfter */
+            $timeAfter = $currentNotification->getTimeAfter();
+
+            $notificationData['timeAfter'] = $timeAfter !== null ? $timeAfter->getValue() : null;
+        }
 
         $notificationData = apply_filters('amelia_before_notification_updated_filter', $notificationData);
 

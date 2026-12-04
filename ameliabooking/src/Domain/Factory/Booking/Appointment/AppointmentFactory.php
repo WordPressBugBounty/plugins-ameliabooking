@@ -168,7 +168,7 @@ class AppointmentFactory
      * @return Collection
      * @throws InvalidArgumentException
      */
-    public static function createCollection($rows)
+    public static function createCollection($rows): Collection
     {
         $appointments = [];
 
@@ -261,7 +261,7 @@ class AppointmentFactory
                         ]
                     ] : null,
                     'duration'       => isset($row['booking_duration']) ? $row['booking_duration'] : null,
-                    'created'        => !empty($row['booking_created']) ? DateTimeService::getCustomDateTimeFromUtc($row['booking_created']) : null,
+                    'created'        => !empty($row['booking_created']) ? $row['booking_created'] : null,
                     'tax'            => isset($row['booking_tax']) ? $row['booking_tax'] : null,
                     'ivyEntryId'     => isset($row['booking_ivyEntryId']) ? $row['booking_ivyEntryId'] : null,
                 ];

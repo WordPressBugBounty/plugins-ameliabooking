@@ -6,7 +6,7 @@
             return;
         }
 
-        var upgradeLinks = document.querySelectorAll('a[href="admin.php?page=wpamelia-upgrade"]');
+        var upgradeLinks = document.querySelectorAll('#adminmenu a.amelia-upgrade-link');
 
         for (var i = 0; i < upgradeLinks.length; i++) {
             upgradeLinks[i].setAttribute('target', '_blank');

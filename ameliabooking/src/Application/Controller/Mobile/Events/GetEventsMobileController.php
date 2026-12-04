@@ -20,8 +20,6 @@ class GetEventsMobileController extends MobileV1Controller
         $this->setArrayParams($params);
 
         $command->setField('params', $params);
-        $command->setToken($request);
-        $this->forceCabinetContext($command);
 
         return $command;
     }

@@ -18,8 +18,6 @@ class UpdateAppointmentStatusMobileController extends MobileV1Controller
 
         $requestBody = $request->getParsedBody();
         $this->setCommandFields($command, $requestBody);
-        $command->setToken($request);
-        $this->forceCabinetContext($command);
 
         return $command;
     }

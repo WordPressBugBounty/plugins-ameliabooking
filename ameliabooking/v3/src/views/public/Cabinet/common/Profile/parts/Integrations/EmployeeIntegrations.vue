@@ -12,6 +12,7 @@
         :is-available="integration.isAvailable"
         :connected-text="amLabels.red_connected"
         :not-connected-text="amLabels.red_not_connected"
+        :not-available-text="integration.notAvailableText || ''"
         @click="openView(integration.key)"
       />
     </div>
@@ -65,6 +66,7 @@ import ZoomIntegration from './ZoomIntegration.vue'
 import StripeIntegration from './StripeIntegration.vue'
 
 import { isEmployeeConnectedToPersonalAppleCalendar } from '../../../../../../../assets/js/common/integrationApple'
+import { isStripeEmployeeConnectAvailable } from '../../../../../../../assets/js/common/utilStripeEmployeeConnect'
 
 // * Props
 const props = defineProps({
@@ -124,6 +126,14 @@ const isAppleConnected = computed(() => {
   )
 })
 
+const stripeConnectListed = computed(
+  () => !!amSettings.payments.stripe.enabled && !!amSettings.payments.stripe.connect.enabled,
+)
+
+const stripeEmployeeConnectAvailable = computed(() =>
+  isStripeEmployeeConnectAvailable(amSettings.payments.stripe),
+)
+
 const integrations = computed(() => [
   {
     key: 'google',
@@ -161,14 +171,23 @@ const integrations = computed(() => [
     key: 'stripe',
     iconName: 'stripe',
     title: amLabels.stripe_connect,
-    description: amLabels.red_employee_stripe_description,
-    isConnected: isStripeConnected.value,
-    isAvailable: !!amSettings.payments.stripe.enabled && amSettings.payments.stripe.connect.enabled,
+    description: stripeEmployeeConnectAvailable.value
+      ? amLabels.red_employee_stripe_description
+      : amLabels.stripe_employee_connect_oauth_unavailable,
+    isConnected: isStripeConnected.value && stripeEmployeeConnectAvailable.value,
+    showInList: stripeConnectListed.value,
+    isAvailable: stripeEmployeeConnectAvailable.value,
+    notAvailableText:
+      stripeConnectListed.value && !stripeEmployeeConnectAvailable.value
+        ? amLabels.red_not_available
+        : '',
   },
 ])
 
 const visibleIntegrations = computed(() => {
-  return integrations.value.filter((integration) => integration.isAvailable)
+  return integrations.value.filter((integration) =>
+    integration.showInList !== undefined ? integration.showInList : integration.isAvailable,
+  )
 })
 
 const initCurrentView = () => {

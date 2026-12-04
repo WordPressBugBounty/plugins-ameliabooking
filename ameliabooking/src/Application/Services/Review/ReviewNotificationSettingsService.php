@@ -9,6 +9,8 @@ namespace AmeliaBooking\Application\Services\Review;
 
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
+use AmeliaBooking\Domain\Entity\Notification\Notification;
+use AmeliaBooking\Domain\ValueObjects\Duration;
 use AmeliaBooking\Domain\ValueObjects\String\NotificationStatus;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
@@ -106,16 +108,78 @@ class ReviewNotificationSettingsService
     }
 
     /**
-     * Every full settings save posts the whole "reviews" category back, so syncing on each save would overwrite
-     * a status or delay the admin set in the notification editor. Sync only when what syncFromSettings() writes
-     * - the enabled status and the delay - differs from the stored settings.
+     * @param array<string, mixed> $reviewsSettings
      *
-     * @param array|null $previousReviewsSettings
-     * @param array      $reviewsSettings
+     * @return bool
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    public function syncDelayFromSettings(array $reviewsSettings): bool
+    {
+        if (empty($reviewsSettings['notifications'])) {
+            return false;
+        }
+
+        /** @var NotificationRepository $notificationRepository */
+        $notificationRepository = $this->container->get('domain.notification.repository');
+
+        /** @var Collection $notifications */
+        $notifications = $notificationRepository->getByNameAndType(self::NOTIFICATION_NAME, 'email');
+
+        if (!$notifications->length()) {
+            return false;
+        }
+
+        /** @var Notification $notification */
+        $notification = $notifications->getItem($notifications->keys()[0]);
+
+        $timeAfter = $this->getTimeAfterFromSettings($reviewsSettings['notifications']);
+
+        /** @var Duration|null $notificationTimeAfter */
+        $notificationTimeAfter = $notification->getTimeAfter();
+
+        if ($notificationTimeAfter !== null && (int)$notificationTimeAfter->getValue() === $timeAfter) {
+            return false;
+        }
+
+        $notificationRepository->updateFieldById($notification->getId()->getValue(), $timeAfter, 'timeAfter');
+
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $notificationsSettings
+     * @param int                  $timeSlotLength
      *
      * @return bool
      */
-    public function hasNotificationSettingsChanged(?array $previousReviewsSettings, array $reviewsSettings): bool
+    public function isCustomDelayOnStep(array $notificationsSettings, int $timeSlotLength): bool
+    {
+        if (($notificationsSettings['notificationTrigger'] ?? '24hours') !== 'custom') {
+            return true;
+        }
+
+        $amount = $notificationsSettings['customDelay']['amount'] ?? null;
+
+        if (filter_var($amount, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+            return false;
+        }
+
+        // A missing unit is days, as in getTimeAfterFromSettings()
+        if (!in_array($notificationsSettings['customDelay']['unit'] ?? 'days', ['hours', 'days'], true)) {
+            return false;
+        }
+
+        return $timeSlotLength <= 0 || $this->getTimeAfterFromSettings($notificationsSettings) % $timeSlotLength === 0;
+    }
+
+    /**
+     * @param array<string, mixed>|null $previousReviewsSettings
+     * @param array<string, mixed>      $reviewsSettings
+     *
+     * @return bool
+     */
+    public function hasAutoSendChanged(?array $previousReviewsSettings, array $reviewsSettings): bool
     {
         if (empty($reviewsSettings['notifications'])) {
             return false;
@@ -125,11 +189,29 @@ class ReviewNotificationSettingsService
             return true;
         }
 
-        $previous = $previousReviewsSettings['notifications'];
-        $current  = $reviewsSettings['notifications'];
+        return !empty($previousReviewsSettings['notifications']['autoSendRatingLink']) !==
+            !empty($reviewsSettings['notifications']['autoSendRatingLink']);
+    }
 
-        return !empty($previous['autoSendRatingLink']) !== !empty($current['autoSendRatingLink'])
-            || $this->getTimeAfterFromSettings($previous) !== $this->getTimeAfterFromSettings($current);
+    /**
+     * @param array<string, mixed>|null $previousReviewsSettings
+     * @param array<string, mixed>      $reviewsSettings
+     *
+     * @return bool
+     */
+    public function hasCustomDelayChanged(?array $previousReviewsSettings, array $reviewsSettings): bool
+    {
+        $current = $reviewsSettings['notifications'] ?? [];
+
+        if (($current['notificationTrigger'] ?? null) !== 'custom') {
+            return false;
+        }
+
+        $previous = $previousReviewsSettings['notifications'] ?? [];
+
+        return ($previous['notificationTrigger'] ?? null) !== 'custom'
+            || (string)($previous['customDelay']['amount'] ?? '') !== (string)($current['customDelay']['amount'] ?? '')
+            || ($previous['customDelay']['unit'] ?? null) !== ($current['customDelay']['unit'] ?? null);
     }
 
     /**

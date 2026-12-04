@@ -426,6 +426,7 @@ class AppointmentNotificationService
      *
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
+     * @throws NotFoundException
      */
     public function sendUpdatedNotifications(
         $notificationService,
@@ -483,6 +484,31 @@ class AppointmentNotificationService
                             $booking->isUpdated() &&
                             $booking->isUpdated()->getValue()
                         ) {
+                            $notificationContent = $customerNotification->getContent()
+                                ? $customerNotification->getContent()->getValue()
+                                : '';
+
+                            // the customer gets the translation for their language when there is one,
+                            // so a placeholder that only a translation has needs the link as well
+                            $notificationTranslations = $customerNotification->getTranslations()
+                                ? $customerNotification->getTranslations()->getValue()
+                                : '';
+
+                            // createPaymentLinks is null when it was never set (front-end bookings, API calls);
+                            // only an explicit false/0 (employee panel "Generate payment links" unticked) opts out
+                            if (
+                                (
+                                    $appointment->isCreatePaymentLinks() === null ||
+                                    !empty($appointment->isCreatePaymentLinks())
+                                ) &&
+                                (
+                                    strpos((string)$notificationContent, '%payment_link_') !== false ||
+                                    strpos((string)$notificationTranslations, '%payment_link_') !== false
+                                )
+                            ) {
+                                $this->setPaymentLink($appointment, $bookingKey);
+                            }
+
                             $notificationService->sendNotification(
                                 $appointment->toArray(),
                                 $customerNotification,

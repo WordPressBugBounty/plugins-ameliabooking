@@ -1135,9 +1135,9 @@ class AppointmentPlaceholderService extends PlaceholderService
     }
 
     /**
-     * @param array  $appointment
-     * @param int    $bookingKey
-     * @param string $type
+     * @param array    $appointment
+     * @param int|null $bookingKey null for employee notifications
+     * @param string   $type
      *
      * @return array
      *
@@ -1147,7 +1147,7 @@ class AppointmentPlaceholderService extends PlaceholderService
      * @throws ContainerException
      * @throws Exception
      */
-    public function getGroupedAppointmentData($appointment, $bookingKey, $type)
+    public function getGroupedAppointmentData($appointment, $bookingKey, $type): array
     {
         /** @var PlaceholderService $placeholderService */
         $placeholderService = $this->container->get("application.placeholder.appointment.service");
@@ -1159,7 +1159,9 @@ class AppointmentPlaceholderService extends PlaceholderService
 
         $groupAppointmentDetails = [];
 
-        if ($bookingKey) {
+        // Index 0 is a customer too: only employee notifications (no booking key) get the group block,
+        // which carries every attendee's links.
+        if ($bookingKey !== null) {
             return [
                 "group_appointment_details" => ''
             ];

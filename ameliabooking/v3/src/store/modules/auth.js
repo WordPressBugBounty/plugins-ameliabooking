@@ -12,7 +12,8 @@ export default {
     authenticated: false,
     profile: null,
     profileDeleted: false,
-    loggedOut: false,
+    // * Block editor live preview: the panels show their login form, never the editor's own account
+    loggedOut: !!window.ameliaEditorPreview,
     googleLoading: false,
     outlookLoading: false,
     appleLoading: false,
@@ -271,7 +272,6 @@ export default {
       commit('setPassword', '')
       commit('setAuthenticated', false)
       commit('setLoggedOut', true)
-      localStorage.removeItem('vue-authenticate.vueauth_token')
 
       try {
         httpClient.post('/users/logout', {}, {})

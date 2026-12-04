@@ -9,6 +9,7 @@ use AmeliaBooking\Application\Services\Booking\AppointmentApplicationService;
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
+use AmeliaBooking\Application\Services\User\SensitiveDataService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Service;
@@ -146,6 +147,8 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
 
         $providersServices = $providerRepository->getProvidersServices($serviceIds);
 
+        $isCustomer = $user->getType() === AbstractUser::USER_ROLE_CUSTOMER;
+
         $appointmentsArray = [];
 
         /** @var Appointment $appointment */
@@ -168,7 +171,7 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
 
             $timeZone = !empty($params['timeZone'])
                 ? $params['timeZone']
-                : ($user && $user->getType() === Entities::PROVIDER ? $providerAS->getTimeZone($user) : null);
+                : ($user && $user->getType() === Entities::PROVIDER ? $providerAS->getUserTimeZone($user) : null);
 
             if ($timeZone) {
                 $appointment->getBookingStart()->getValue()->setTimezone(new DateTimeZone($timeZone));
@@ -252,7 +255,7 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
             $bookingStart = $appointment->getBookingStart() ? $appointment->getBookingStart()->getValue()->format('Y-m-d H:i:s') : null;
             $bookingEnd   = $appointment->getBookingEnd() ? $appointment->getBookingEnd()->getValue()->format('Y-m-d H:i:s') : null;
 
-            $appointmentsArray[] = [
+            $appointmentItem = [
                 'id' => $appointment->getId()->getValue(),
                 'bookedSpots' => $bookedSpots,
                 'bookingStartDateTime' => $bookingStart,
@@ -295,6 +298,12 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
                 'cancelable' => $appointmentAS->isCancelable($appointment, $service, $user),
                 'reschedulable' => $appointmentAS->isReschedulable($appointment, $service, $user),
             ];
+
+            if ($isCustomer) {
+                $appointmentItem = SensitiveDataService::stripStaffAppointmentFields($appointmentItem);
+            }
+
+            $appointmentsArray[] = $appointmentItem;
         }
 
         $periodsAppointmentsCount = $appointmentRepository->getPeriodAppointments(

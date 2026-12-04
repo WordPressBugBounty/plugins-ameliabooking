@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
+class ComposerStaticInitb85eb1575cc1c51733ea417184e2ff21
 {
     public static $files = array (
         'a4a119a56e50fbb293281d9a48007e0e' => __DIR__ . '/..' . '/symfony/polyfill-php80/bootstrap.php',
@@ -40,20 +40,24 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
     );
 
     public static $prefixLengthsPsr4 = array (
-        'a' => 
+        'c' =>
+        array (
+            'cweagans\\Composer\\' => 18,
+        ),
+        'a' =>
         array (
             'apimatic\\jsonmapper\\' => 20,
         ),
-        'W' => 
+        'W' =>
         array (
             'WP\\McpSchema\\' => 13,
             'WP\\MCP\\' => 7,
         ),
-        'U' => 
+        'U' =>
         array (
             'Unirest\\' => 8,
         ),
-        'S' => 
+        'S' =>
         array (
             'Symfony\\Polyfill\\Php82\\' => 23,
             'Symfony\\Polyfill\\Php81\\' => 23,
@@ -64,14 +68,14 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
             'Slim\\Psr7\\' => 10,
             'Slim\\' => 5,
         ),
-        'R' => 
+        'R' =>
         array (
             'Razorpay\\Tests\\' => 15,
             'Razorpay\\Api\\' => 13,
             'Ramsey\\Uuid\\' => 12,
             'Ramsey\\Collection\\' => 18,
         ),
-        'O' => 
+        'O' =>
         array (
             'OpenTelemetry\\SemConv\\' => 22,
             'OpenTelemetry\\SDK\\' => 18,
@@ -79,7 +83,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
             'OpenTelemetry\\API\\' => 18,
             'OpenSpout\\' => 10,
         ),
-        'M' => 
+        'M' =>
         array (
             'Money\\' => 6,
             'Microsoft\\Kiota\\Serialization\\Text\\' => 35,
@@ -92,40 +96,40 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
             'Microsoft\\Graph\\Core\\' => 21,
             'Microsoft\\Graph\\' => 16,
         ),
-        'L' => 
+        'L' =>
         array (
             'League\\Tactician\\' => 17,
             'League\\OAuth2\\Client\\' => 21,
             'League\\Event\\' => 13,
         ),
-        'H' => 
+        'H' =>
         array (
             'Http\\Factory\\Guzzle\\' => 20,
         ),
-        'F' => 
+        'F' =>
         array (
             'Fig\\Http\\Message\\' => 17,
             'FastRoute\\' => 10,
         ),
-        'D' => 
+        'D' =>
         array (
             'Doctrine\\Deprecations\\' => 22,
             'Doctrine\\Common\\Lexer\\' => 22,
             'Doctrine\\Common\\Annotations\\' => 28,
             'DASPRiD\\Enum\\' => 13,
         ),
-        'C' => 
+        'C' =>
         array (
             'Core\\' => 5,
             'CoreInterfaces\\' => 15,
             'Clue\\StreamFilter\\' => 18,
         ),
-        'B' => 
+        'B' =>
         array (
             'Brick\\Math\\' => 11,
             'BaconQrCode\\' => 12,
         ),
-        'A' => 
+        'A' =>
         array (
             'AmeliaVendor\\phpseclib3\\' => 24,
             'AmeliaVendor\\WpOrg\\Requests\\' => 28,
@@ -166,346 +170,350 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
     );
 
     public static $prefixDirsPsr4 = array (
-        'apimatic\\jsonmapper\\' => 
+        'cweagans\\Composer\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/cweagans/composer-patches/src',
+        ),
+        'apimatic\\jsonmapper\\' =>
         array (
             0 => __DIR__ . '/..' . '/apimatic/jsonmapper/src',
         ),
-        'WP\\McpSchema\\' => 
+        'WP\\McpSchema\\' =>
         array (
             0 => __DIR__ . '/..' . '/wordpress/php-mcp-schema/src',
         ),
-        'WP\\MCP\\' => 
+        'WP\\MCP\\' =>
         array (
             0 => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes',
         ),
-        'Unirest\\' => 
+        'Unirest\\' =>
         array (
             0 => __DIR__ . '/..' . '/apimatic/unirest-php/src',
         ),
-        'Symfony\\Polyfill\\Php82\\' => 
+        'Symfony\\Polyfill\\Php82\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php82',
         ),
-        'Symfony\\Polyfill\\Php81\\' => 
+        'Symfony\\Polyfill\\Php81\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php81',
         ),
-        'Symfony\\Polyfill\\Mbstring\\' => 
+        'Symfony\\Polyfill\\Mbstring\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-mbstring',
         ),
-        'Symfony\\Polyfill\\Ctype\\' => 
+        'Symfony\\Polyfill\\Ctype\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-ctype',
         ),
-        'StdUriTemplate\\' => 
+        'StdUriTemplate\\' =>
         array (
             0 => __DIR__ . '/..' . '/stduritemplate/stduritemplate/src',
         ),
-        'Square\\' => 
+        'Square\\' =>
         array (
             0 => __DIR__ . '/..' . '/square/square/src',
         ),
-        'Slim\\Psr7\\' => 
+        'Slim\\Psr7\\' =>
         array (
             0 => __DIR__ . '/..' . '/slim/psr7/src',
         ),
-        'Slim\\' => 
+        'Slim\\' =>
         array (
             0 => __DIR__ . '/..' . '/slim/slim/Slim',
         ),
-        'Razorpay\\Tests\\' => 
+        'Razorpay\\Tests\\' =>
         array (
             0 => __DIR__ . '/..' . '/razorpay/razorpay/tests',
         ),
-        'Razorpay\\Api\\' => 
+        'Razorpay\\Api\\' =>
         array (
             0 => __DIR__ . '/..' . '/razorpay/razorpay/src',
         ),
-        'Ramsey\\Uuid\\' => 
+        'Ramsey\\Uuid\\' =>
         array (
             0 => __DIR__ . '/..' . '/ramsey/uuid/src',
         ),
-        'Ramsey\\Collection\\' => 
+        'Ramsey\\Collection\\' =>
         array (
             0 => __DIR__ . '/..' . '/ramsey/collection/src',
         ),
-        'OpenTelemetry\\SemConv\\' => 
+        'OpenTelemetry\\SemConv\\' =>
         array (
             0 => __DIR__ . '/..' . '/open-telemetry/sem-conv',
         ),
-        'OpenTelemetry\\SDK\\' => 
+        'OpenTelemetry\\SDK\\' =>
         array (
             0 => __DIR__ . '/..' . '/open-telemetry/sdk',
         ),
-        'OpenTelemetry\\Context\\' => 
+        'OpenTelemetry\\Context\\' =>
         array (
             0 => __DIR__ . '/..' . '/open-telemetry/context',
         ),
-        'OpenTelemetry\\API\\' => 
+        'OpenTelemetry\\API\\' =>
         array (
             0 => __DIR__ . '/..' . '/open-telemetry/api',
         ),
-        'OpenSpout\\' => 
+        'OpenSpout\\' =>
         array (
             0 => __DIR__ . '/..' . '/openspout/openspout/src',
         ),
-        'Money\\' => 
+        'Money\\' =>
         array (
             0 => __DIR__ . '/..' . '/moneyphp/money/src',
         ),
-        'Microsoft\\Kiota\\Serialization\\Text\\' => 
+        'Microsoft\\Kiota\\Serialization\\Text\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/kiota-serialization-text/src',
         ),
-        'Microsoft\\Kiota\\Serialization\\Multipart\\' => 
+        'Microsoft\\Kiota\\Serialization\\Multipart\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/kiota-serialization-multipart/src',
         ),
-        'Microsoft\\Kiota\\Serialization\\Json\\' => 
+        'Microsoft\\Kiota\\Serialization\\Json\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/kiota-serialization-json/src',
         ),
-        'Microsoft\\Kiota\\Serialization\\Form\\' => 
+        'Microsoft\\Kiota\\Serialization\\Form\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/kiota-serialization-form/src',
         ),
-        'Microsoft\\Kiota\\Http\\' => 
+        'Microsoft\\Kiota\\Http\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/kiota-http-guzzle/src',
         ),
-        'Microsoft\\Kiota\\Authentication\\' => 
+        'Microsoft\\Kiota\\Authentication\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/kiota-authentication-phpleague/src',
         ),
-        'Microsoft\\Kiota\\Abstractions\\' => 
+        'Microsoft\\Kiota\\Abstractions\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/kiota-abstractions/src',
         ),
-        'Microsoft\\Graph\\Core\\' => 
+        'Microsoft\\Graph\\Core\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/microsoft-graph-core/src',
         ),
-        'Microsoft\\Graph\\' => 
+        'Microsoft\\Graph\\' =>
         array (
             0 => __DIR__ . '/..' . '/microsoft/microsoft-graph/src',
         ),
-        'League\\Tactician\\' => 
+        'League\\Tactician\\' =>
         array (
             0 => __DIR__ . '/..' . '/league/tactician/src',
         ),
-        'League\\OAuth2\\Client\\' => 
+        'League\\OAuth2\\Client\\' =>
         array (
             0 => __DIR__ . '/..' . '/league/oauth2-client/src',
         ),
-        'League\\Event\\' => 
+        'League\\Event\\' =>
         array (
             0 => __DIR__ . '/..' . '/league/event/src',
         ),
-        'Http\\Factory\\Guzzle\\' => 
+        'Http\\Factory\\Guzzle\\' =>
         array (
             0 => __DIR__ . '/..' . '/http-interop/http-factory-guzzle/src',
         ),
-        'Fig\\Http\\Message\\' => 
+        'Fig\\Http\\Message\\' =>
         array (
             0 => __DIR__ . '/..' . '/fig/http-message-util/src',
         ),
-        'FastRoute\\' => 
+        'FastRoute\\' =>
         array (
             0 => __DIR__ . '/..' . '/nikic/fast-route/src',
         ),
-        'Doctrine\\Deprecations\\' => 
+        'Doctrine\\Deprecations\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/deprecations/src',
         ),
-        'Doctrine\\Common\\Lexer\\' => 
+        'Doctrine\\Common\\Lexer\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/lexer/src',
         ),
-        'Doctrine\\Common\\Annotations\\' => 
+        'Doctrine\\Common\\Annotations\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/annotations/lib/Doctrine/Common/Annotations',
         ),
-        'DASPRiD\\Enum\\' => 
+        'DASPRiD\\Enum\\' =>
         array (
             0 => __DIR__ . '/..' . '/dasprid/enum/src',
         ),
-        'Core\\' => 
+        'Core\\' =>
         array (
             0 => __DIR__ . '/..' . '/apimatic/core/src',
         ),
-        'CoreInterfaces\\' => 
+        'CoreInterfaces\\' =>
         array (
             0 => __DIR__ . '/..' . '/apimatic/core-interfaces/src',
         ),
-        'Clue\\StreamFilter\\' => 
+        'Clue\\StreamFilter\\' =>
         array (
             0 => __DIR__ . '/..' . '/clue/stream-filter/src',
         ),
-        'Brick\\Math\\' => 
+        'Brick\\Math\\' =>
         array (
             0 => __DIR__ . '/..' . '/brick/math/src',
         ),
-        'BaconQrCode\\' => 
+        'BaconQrCode\\' =>
         array (
             0 => __DIR__ . '/..' . '/bacon/bacon-qr-code/src',
         ),
-        'AmeliaVendor\\phpseclib3\\' => 
+        'AmeliaVendor\\phpseclib3\\' =>
         array (
             0 => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib',
         ),
-        'AmeliaVendor\\WpOrg\\Requests\\' => 
+        'AmeliaVendor\\WpOrg\\Requests\\' =>
         array (
             0 => __DIR__ . '/..' . '/rmccue/requests/src',
         ),
-        'AmeliaVendor\\Symfony\\Polyfill\\Php80\\' => 
+        'AmeliaVendor\\Symfony\\Polyfill\\Php80\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php80',
         ),
-        'AmeliaVendor\\Svg\\' => 
+        'AmeliaVendor\\Svg\\' =>
         array (
             0 => __DIR__ . '/..' . '/dompdf/php-svg-lib/src/Svg',
         ),
-        'AmeliaVendor\\Stripe\\' => 
+        'AmeliaVendor\\Stripe\\' =>
         array (
             0 => __DIR__ . '/..' . '/stripe/stripe-php/lib',
         ),
-        'AmeliaVendor\\Sabre\\Xml\\' => 
+        'AmeliaVendor\\Sabre\\Xml\\' =>
         array (
             0 => __DIR__ . '/..' . '/sabre/xml/lib',
         ),
-        'AmeliaVendor\\Sabre\\VObject\\' => 
+        'AmeliaVendor\\Sabre\\VObject\\' =>
         array (
             0 => __DIR__ . '/..' . '/sabre/vobject/lib',
         ),
-        'AmeliaVendor\\Sabre\\Uri\\' => 
+        'AmeliaVendor\\Sabre\\Uri\\' =>
         array (
             0 => __DIR__ . '/..' . '/sabre/uri/lib',
         ),
-        'AmeliaVendor\\Sabberworm\\CSS\\' => 
+        'AmeliaVendor\\Sabberworm\\CSS\\' =>
         array (
             0 => __DIR__ . '/..' . '/sabberworm/php-css-parser/src',
         ),
-        'AmeliaVendor\\Psr\\Log\\' => 
+        'AmeliaVendor\\Psr\\Log\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/log/Psr/Log',
         ),
-        'AmeliaVendor\\Psr\\Http\\Server\\' => 
+        'AmeliaVendor\\Psr\\Http\\Server\\' =>
         array (
-            0 => __DIR__ . '/..' . '/psr/http-server-handler/src',
-            1 => __DIR__ . '/..' . '/psr/http-server-middleware/src',
+            0 => __DIR__ . '/..' . '/psr/http-server-middleware/src',
+            1 => __DIR__ . '/..' . '/psr/http-server-handler/src',
         ),
-        'AmeliaVendor\\Psr\\Http\\Message\\' => 
+        'AmeliaVendor\\Psr\\Http\\Message\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-factory/src',
             1 => __DIR__ . '/..' . '/psr/http-message/src',
         ),
-        'AmeliaVendor\\Psr\\Http\\Client\\' => 
+        'AmeliaVendor\\Psr\\Http\\Client\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-client/src',
         ),
-        'AmeliaVendor\\Psr\\Container\\' => 
+        'AmeliaVendor\\Psr\\Container\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/container/src',
         ),
-        'AmeliaVendor\\Psr\\Cache\\' => 
+        'AmeliaVendor\\Psr\\Cache\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/cache/src',
         ),
-        'AmeliaVendor\\ParagonIE\\ConstantTime\\' => 
+        'AmeliaVendor\\ParagonIE\\ConstantTime\\' =>
         array (
             0 => __DIR__ . '/..' . '/paragonie/constant_time_encoding/src',
         ),
-        'AmeliaVendor\\PHPMailer\\PHPMailer\\' => 
+        'AmeliaVendor\\PHPMailer\\PHPMailer\\' =>
         array (
             0 => __DIR__ . '/..' . '/phpmailer/phpmailer/src',
         ),
-        'AmeliaVendor\\Monolog\\' => 
+        'AmeliaVendor\\Monolog\\' =>
         array (
             0 => __DIR__ . '/..' . '/monolog/monolog/src/Monolog',
         ),
-        'AmeliaVendor\\Melograno\\UsageTracker\\' => 
+        'AmeliaVendor\\Melograno\\UsageTracker\\' =>
         array (
             0 => __DIR__ . '/..' . '/melograno/usage-tracker/src',
         ),
-        'AmeliaVendor\\Masterminds\\' => 
+        'AmeliaVendor\\Masterminds\\' =>
         array (
             0 => __DIR__ . '/..' . '/masterminds/html5/src',
         ),
-        'AmeliaVendor\\GuzzleHttp\\Psr7\\' => 
+        'AmeliaVendor\\GuzzleHttp\\Psr7\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/psr7/src',
         ),
-        'AmeliaVendor\\GuzzleHttp\\Promise\\' => 
+        'AmeliaVendor\\GuzzleHttp\\Promise\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/promises/src',
         ),
-        'AmeliaVendor\\GuzzleHttp\\' => 
+        'AmeliaVendor\\GuzzleHttp\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/guzzle/src',
         ),
-        'AmeliaVendor\\Google\\Service\\' => 
+        'AmeliaVendor\\Google\\Service\\' =>
         array (
             0 => __DIR__ . '/..' . '/google/apiclient-services/src',
         ),
-        'AmeliaVendor\\Google\\Auth\\' => 
+        'AmeliaVendor\\Google\\Auth\\' =>
         array (
             0 => __DIR__ . '/..' . '/google/auth/src',
         ),
-        'AmeliaVendor\\Google\\' => 
+        'AmeliaVendor\\Google\\' =>
         array (
             0 => __DIR__ . '/..' . '/google/apiclient/src',
         ),
-        'AmeliaVendor\\FontLib\\' => 
+        'AmeliaVendor\\FontLib\\' =>
         array (
             0 => __DIR__ . '/..' . '/dompdf/php-font-lib/src/FontLib',
         ),
-        'AmeliaVendor\\Firebase\\JWT\\' => 
+        'AmeliaVendor\\Firebase\\JWT\\' =>
         array (
             0 => __DIR__ . '/..' . '/firebase/php-jwt/src',
         ),
-        'AmeliaVendor\\Dompdf\\' => 
+        'AmeliaVendor\\Dompdf\\' =>
         array (
             0 => __DIR__ . '/..' . '/dompdf/dompdf/src',
         ),
-        'AmeliaHttp\\Promise\\' => 
+        'AmeliaHttp\\Promise\\' =>
         array (
             0 => __DIR__ . '/..' . '/php-http/promise/src',
         ),
-        'AmeliaHttp\\Message\\' => 
+        'AmeliaHttp\\Message\\' =>
         array (
             0 => __DIR__ . '/..' . '/php-http/message/src',
             1 => __DIR__ . '/..' . '/php-http/message-factory/src',
         ),
-        'AmeliaHttp\\Discovery\\' => 
+        'AmeliaHttp\\Discovery\\' =>
         array (
             0 => __DIR__ . '/..' . '/php-http/discovery/src',
         ),
-        'AmeliaHttp\\Client\\Curl\\' => 
+        'AmeliaHttp\\Client\\Curl\\' =>
         array (
             0 => __DIR__ . '/..' . '/php-http/curl-client/src',
         ),
-        'AmeliaHttp\\Client\\' => 
+        'AmeliaHttp\\Client\\' =>
         array (
             0 => __DIR__ . '/..' . '/php-http/httplug/src',
         ),
-        'AmeliaBooking\\' => 
+        'AmeliaBooking\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src',
         ),
     );
 
     public static $prefixesPsr0 = array (
-        'R' => 
+        'R' =>
         array (
-            'Rs\\Json' => 
+            'Rs\\Json' =>
             array (
                 0 => __DIR__ . '/..' . '/php-jsonpointer/php-jsonpointer/src',
             ),
         ),
-        'P' => 
+        'P' =>
         array (
-            'Pimple' => 
+            'Pimple' =>
             array (
                 0 => __DIR__ . '/..' . '/pimple/pimple/src',
             ),
@@ -686,6 +694,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Commands\\Booking\\Package\\GetPackageBookingServicesCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Booking/Package/GetPackageBookingServicesCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Booking\\Package\\GetPackageBookingsCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Booking/Package/GetPackageBookingsCommand.php',
         'AmeliaBooking\\Application\\Commands\\Booking\\Package\\GetPackageBookingsCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Booking/Package/GetPackageBookingsCommandHandler.php',
+        'AmeliaBooking\\Application\\Commands\\Calendar\\CalendarRangeTrait' => __DIR__ . '/../..' . '/src/Application/Commands/Calendar/CalendarRangeTrait.php',
         'AmeliaBooking\\Application\\Commands\\Calendar\\DeleteBlockTimeCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Calendar/DeleteBlockTimeCommand.php',
         'AmeliaBooking\\Application\\Commands\\Calendar\\DeleteBlockTimeCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Calendar/DeleteBlockTimeCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Calendar\\GetBlockTimeCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Calendar/GetBlockTimeCommand.php',
@@ -772,6 +781,8 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Commands\\Mailchimp\\GetMailchimpAuthURLCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Mailchimp/GetMailchimpAuthURLCommand.php',
         'AmeliaBooking\\Application\\Commands\\Mailchimp\\GetMailchimpAuthURLCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mailchimp/GetMailchimpAuthURLCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Mobile\\AbstractMobileCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/AbstractMobileCommandHandler.php',
+        'AmeliaBooking\\Application\\Commands\\Mobile\\Appointments\\GetAppointmentOptionsCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/Appointments/GetAppointmentOptionsCommand.php',
+        'AmeliaBooking\\Application\\Commands\\Mobile\\Appointments\\GetAppointmentOptionsCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/Appointments/GetAppointmentOptionsCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Mobile\\Devices\\RegisterMobileDeviceCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/Devices/RegisterMobileDeviceCommand.php',
         'AmeliaBooking\\Application\\Commands\\Mobile\\Devices\\RegisterMobileDeviceCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/Devices/RegisterMobileDeviceCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Mobile\\Devices\\UnregisterMobileDeviceCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/Devices/UnregisterMobileDeviceCommand.php',
@@ -784,6 +795,12 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Commands\\Mobile\\NotificationPreferences\\UpdateMobileNotificationPreferencesCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/NotificationPreferences/UpdateMobileNotificationPreferencesCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Mobile\\Settings\\GetMobileSettingsCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/Settings/GetMobileSettingsCommand.php',
         'AmeliaBooking\\Application\\Commands\\Mobile\\Settings\\GetMobileSettingsCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mobile/Settings/GetMobileSettingsCommandHandler.php',
+        'AmeliaBooking\\Application\\Commands\\Mollie\\DisconnectFromMollieAccountDirectlyCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Mollie/DisconnectFromMollieAccountDirectlyCommand.php',
+        'AmeliaBooking\\Application\\Commands\\Mollie\\DisconnectFromMollieAccountDirectlyCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mollie/DisconnectFromMollieAccountDirectlyCommandHandler.php',
+        'AmeliaBooking\\Application\\Commands\\Mollie\\FetchAccessTokenMollieCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Mollie/FetchAccessTokenMollieCommand.php',
+        'AmeliaBooking\\Application\\Commands\\Mollie\\FetchAccessTokenMollieCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mollie/FetchAccessTokenMollieCommandHandler.php',
+        'AmeliaBooking\\Application\\Commands\\Mollie\\GetMollieAuthURLCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Mollie/GetMollieAuthURLCommand.php',
+        'AmeliaBooking\\Application\\Commands\\Mollie\\GetMollieAuthURLCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Mollie/GetMollieAuthURLCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Notification\\AddNotificationCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Notification/AddNotificationCommand.php',
         'AmeliaBooking\\Application\\Commands\\Notification\\AddNotificationCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Notification/AddNotificationCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Notification\\DeleteNotificationCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Notification/DeleteNotificationCommand.php',
@@ -965,12 +982,18 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Commands\\Stripe\\CompleteStripePaymentIntentCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/CompleteStripePaymentIntentCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\CreateStripePaymentIntentCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/CreateStripePaymentIntentCommand.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\CreateStripePaymentIntentCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/CreateStripePaymentIntentCommandHandler.php',
+        'AmeliaBooking\\Application\\Commands\\Stripe\\DisconnectFromStripeAccountDirectlyCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/DisconnectFromStripeAccountDirectlyCommand.php',
+        'AmeliaBooking\\Application\\Commands\\Stripe\\DisconnectFromStripeAccountDirectlyCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/DisconnectFromStripeAccountDirectlyCommandHandler.php',
+        'AmeliaBooking\\Application\\Commands\\Stripe\\FetchAccessTokenStripeCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/FetchAccessTokenStripeCommand.php',
+        'AmeliaBooking\\Application\\Commands\\Stripe\\FetchAccessTokenStripeCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/FetchAccessTokenStripeCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\GetStripeAccountCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/GetStripeAccountCommand.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\GetStripeAccountCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/GetStripeAccountCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\GetStripeAccountDashboardUrlCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/GetStripeAccountDashboardUrlCommand.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\GetStripeAccountDashboardUrlCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/GetStripeAccountDashboardUrlCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\GetStripeAccountsCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/GetStripeAccountsCommand.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\GetStripeAccountsCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/GetStripeAccountsCommandHandler.php',
+        'AmeliaBooking\\Application\\Commands\\Stripe\\GetStripeAuthURLCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/GetStripeAuthURLCommand.php',
+        'AmeliaBooking\\Application\\Commands\\Stripe\\GetStripeAuthURLCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/GetStripeAuthURLCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\StripeAccountDisconnectCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/StripeAccountDisconnectCommand.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\StripeAccountDisconnectCommandHandler' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/StripeAccountDisconnectCommandHandler.php',
         'AmeliaBooking\\Application\\Commands\\Stripe\\StripeOnboardRedirectCommand' => __DIR__ . '/../..' . '/src/Application/Commands/Stripe/StripeOnboardRedirectCommand.php',
@@ -1167,22 +1190,35 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Controller\\Mailchimp\\DisconnectFromMailchimpController' => __DIR__ . '/../..' . '/src/Application/Controller/Mailchimp/DisconnectFromMailchimpController.php',
         'AmeliaBooking\\Application\\Controller\\Mailchimp\\FetchAccessTokenMailchimpController' => __DIR__ . '/../..' . '/src/Application/Controller/Mailchimp/FetchAccessTokenMailchimpController.php',
         'AmeliaBooking\\Application\\Controller\\Mailchimp\\GetMailchimpAuthURLController' => __DIR__ . '/../..' . '/src/Application/Controller/Mailchimp/GetMailchimpAuthURLController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Appointments\\AddAppointmentMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Appointments/AddAppointmentMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Appointments\\GetAppointmentMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Appointments/GetAppointmentMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Appointments\\GetAppointmentOptionsMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Appointments/GetAppointmentOptionsMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Appointments\\GetAppointmentsMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Appointments/GetAppointmentsMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Appointments\\UpdateAppointmentMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Appointments/UpdateAppointmentMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Appointments\\UpdateAppointmentStatusMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Appointments/UpdateAppointmentStatusMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Bookings\\UpdateBookingStatusMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Bookings/UpdateBookingStatusMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Calendar\\AbstractCalendarMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Calendar/AbstractCalendarMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Calendar\\GetCalendarEventsMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Calendar/GetCalendarEventsMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Calendar\\GetCalendarSlotsMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Calendar/GetCalendarSlotsMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Devices\\RegisterMobileDeviceMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Devices/RegisterMobileDeviceMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Devices\\UnregisterMobileDeviceMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Devices/UnregisterMobileDeviceMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Entities\\GetEntitiesMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Entities/GetEntitiesMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Events\\GetEventMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Events/GetEventMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Events\\GetEventsMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Events/GetEventsMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Events\\ScanEventTicketMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Events/ScanEventTicketMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Events\\UpdateEventBookingStatusMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Events/UpdateEventBookingStatusMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\GetMobileInfoController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/GetMobileInfoController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\LoginMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/LoginMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\MobileV1Controller' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/MobileV1Controller.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\NotificationPreferences\\GetMobileNotificationPreferencesMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/NotificationPreferences/GetMobileNotificationPreferencesMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\NotificationPreferences\\UpdateMobileNotificationPreferencesMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/NotificationPreferences/UpdateMobileNotificationPreferencesMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Settings\\GetMobileSettingsMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Settings/GetMobileSettingsMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\TimeSlots\\GetTimeSlotsMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/TimeSlots/GetTimeSlotsMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mobile\\Users\\AddCustomerMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Users/AddCustomerMobileController.php',
         'AmeliaBooking\\Application\\Controller\\Mobile\\Users\\GetCustomersMobileController' => __DIR__ . '/../..' . '/src/Application/Controller/Mobile/Users/GetCustomersMobileController.php',
+        'AmeliaBooking\\Application\\Controller\\Mollie\\DisconnectFromMollieAccountDirectlyController' => __DIR__ . '/../..' . '/src/Application/Controller/Mollie/DisconnectFromMollieAccountDirectlyController.php',
+        'AmeliaBooking\\Application\\Controller\\Mollie\\FetchAccessTokenMollieController' => __DIR__ . '/../..' . '/src/Application/Controller/Mollie/FetchAccessTokenMollieController.php',
+        'AmeliaBooking\\Application\\Controller\\Mollie\\GetMollieAuthURLController' => __DIR__ . '/../..' . '/src/Application/Controller/Mollie/GetMollieAuthURLController.php',
         'AmeliaBooking\\Application\\Controller\\Notification\\AddNotificationController' => __DIR__ . '/../..' . '/src/Application/Controller/Notification/AddNotificationController.php',
         'AmeliaBooking\\Application\\Controller\\Notification\\DeleteNotificationController' => __DIR__ . '/../..' . '/src/Application/Controller/Notification/DeleteNotificationController.php',
         'AmeliaBooking\\Application\\Controller\\Notification\\GetNotificationsController' => __DIR__ . '/../..' . '/src/Application/Controller/Notification/GetNotificationsController.php',
@@ -1273,9 +1309,12 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Controller\\Stripe\\CancelStripePaymentIntentController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/CancelStripePaymentIntentController.php',
         'AmeliaBooking\\Application\\Controller\\Stripe\\CompleteStripePaymentIntentController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/CompleteStripePaymentIntentController.php',
         'AmeliaBooking\\Application\\Controller\\Stripe\\CreateStripePaymentIntentController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/CreateStripePaymentIntentController.php',
+        'AmeliaBooking\\Application\\Controller\\Stripe\\DisconnectFromStripeAccountDirectlyController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/DisconnectFromStripeAccountDirectlyController.php',
+        'AmeliaBooking\\Application\\Controller\\Stripe\\FetchAccessTokenStripeController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/FetchAccessTokenStripeController.php',
         'AmeliaBooking\\Application\\Controller\\Stripe\\GetStripeAccountController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/GetStripeAccountController.php',
         'AmeliaBooking\\Application\\Controller\\Stripe\\GetStripeAccountDashboardUrlController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/GetStripeAccountDashboardUrlController.php',
         'AmeliaBooking\\Application\\Controller\\Stripe\\GetStripeAccountsController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/GetStripeAccountsController.php',
+        'AmeliaBooking\\Application\\Controller\\Stripe\\GetStripeAuthURLController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/GetStripeAuthURLController.php',
         'AmeliaBooking\\Application\\Controller\\Stripe\\StripeAccountDisconnectController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/StripeAccountDisconnectController.php',
         'AmeliaBooking\\Application\\Controller\\Stripe\\StripeOnboardRedirectController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/StripeOnboardRedirectController.php',
         'AmeliaBooking\\Application\\Controller\\Stripe\\StripePaymentCallbackController' => __DIR__ . '/../..' . '/src/Application/Controller/Stripe/StripePaymentCallbackController.php',
@@ -1341,6 +1380,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Services\\Helper\\HelperService' => __DIR__ . '/../..' . '/src/Application/Services/Helper/HelperService.php',
         'AmeliaBooking\\Application\\Services\\Integration\\ApplicationIntegrationService' => __DIR__ . '/../..' . '/src/Application/Services/Integration/ApplicationIntegrationService.php',
         'AmeliaBooking\\Application\\Services\\Invoice\\AbstractInvoiceApplicationService' => __DIR__ . '/../..' . '/src/Application/Services/Invoice/AbstractInvoiceApplicationService.php',
+        'AmeliaBooking\\Application\\Services\\Invoice\\InvoiceAmountService' => __DIR__ . '/../..' . '/src/Application/Services/Invoice/InvoiceAmountService.php',
         'AmeliaBooking\\Application\\Services\\Invoice\\InvoiceApplicationService' => __DIR__ . '/../..' . '/src/Application/Services/Invoice/InvoiceApplicationService.php',
         'AmeliaBooking\\Application\\Services\\Invoice\\StarterInvoiceApplicationService' => __DIR__ . '/../..' . '/src/Application/Services/Invoice/StarterInvoiceApplicationService.php',
         'AmeliaBooking\\Application\\Services\\Invoice\\XMLInvoiceService' => __DIR__ . '/../..' . '/src/Application/Services/Invoice/XMLInvoiceService.php',
@@ -1351,6 +1391,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Services\\Location\\LiteCurrentLocation' => __DIR__ . '/../..' . '/src/Application/Services/Location/LiteCurrentLocation.php',
         'AmeliaBooking\\Application\\Services\\Location\\LocationApplicationService' => __DIR__ . '/../..' . '/src/Application/Services/Location/LocationApplicationService.php',
         'AmeliaBooking\\Application\\Services\\Mobile\\ExpoPushNotificationService' => __DIR__ . '/../..' . '/src/Application/Services/Mobile/ExpoPushNotificationService.php',
+        'AmeliaBooking\\Application\\Services\\Mobile\\MobilePermissionService' => __DIR__ . '/../..' . '/src/Application/Services/Mobile/MobilePermissionService.php',
         'AmeliaBooking\\Application\\Services\\Mobile\\PushNotificationService' => __DIR__ . '/../..' . '/src/Application/Services/Mobile/PushNotificationService.php',
         'AmeliaBooking\\Application\\Services\\Notification\\AbstractNotificationService' => __DIR__ . '/../..' . '/src/Application/Services/Notification/AbstractNotificationService.php',
         'AmeliaBooking\\Application\\Services\\Notification\\AbstractWhatsAppNotificationService' => __DIR__ . '/../..' . '/src/Application/Services/Notification/AbstractWhatsAppNotificationService.php',
@@ -1365,7 +1406,11 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Services\\Notification\\WhatsAppNotificationService' => __DIR__ . '/../..' . '/src/Application/Services/Notification/WhatsAppNotificationService.php',
         'AmeliaBooking\\Application\\Services\\Notification\\WhatsAppService' => __DIR__ . '/../..' . '/src/Application/Services/Notification/WhatsAppService.php',
         'AmeliaBooking\\Application\\Services\\Payment\\PaymentApplicationService' => __DIR__ . '/../..' . '/src/Application/Services/Payment/PaymentApplicationService.php',
+        'AmeliaBooking\\Application\\Services\\Payment\\PaymentConnectSettings' => __DIR__ . '/../..' . '/src/Application/Services/Payment/PaymentConnectSettings.php',
+        'AmeliaBooking\\Application\\Services\\Payment\\StripeEmployeeConnectCheckoutBlockedException' => __DIR__ . '/../..' . '/src/Application/Services/Payment/StripeEmployeeConnectCheckoutBlockedException.php',
+        'AmeliaBooking\\Application\\Services\\Payment\\StripeEmployeeConnectGate' => __DIR__ . '/../..' . '/src/Application/Services/Payment/StripeEmployeeConnectGate.php',
         'AmeliaBooking\\Application\\Services\\Payment\\StripeWebhookRegistrationService' => __DIR__ . '/../..' . '/src/Application/Services/Payment/StripeWebhookRegistrationService.php',
+        'AmeliaBooking\\Application\\Services\\Placeholder\\AbstractPackagePlaceholderService' => __DIR__ . '/../..' . '/src/Application/Services/Placeholder/AbstractPackagePlaceholderService.php',
         'AmeliaBooking\\Application\\Services\\Placeholder\\AppointmentPlaceholderService' => __DIR__ . '/../..' . '/src/Application/Services/Placeholder/AppointmentPlaceholderService.php',
         'AmeliaBooking\\Application\\Services\\Placeholder\\AppointmentsPlaceholderService' => __DIR__ . '/../..' . '/src/Application/Services/Placeholder/AppointmentsPlaceholderService.php',
         'AmeliaBooking\\Application\\Services\\Placeholder\\BasicPackagePlaceholderService' => __DIR__ . '/../..' . '/src/Application/Services/Placeholder/BasicPackagePlaceholderService.php',
@@ -1376,8 +1421,10 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Application\\Services\\QrCode\\AbstractQrCodeApplicationService' => __DIR__ . '/../..' . '/src/Application/Services/QrCode/AbstractQrCodeApplicationService.php',
         'AmeliaBooking\\Application\\Services\\QrCode\\QrCodeApplicationService' => __DIR__ . '/../..' . '/src/Application/Services/QrCode/QrCodeApplicationService.php',
         'AmeliaBooking\\Application\\Services\\QrCode\\StarterQrCodeApplicationService' => __DIR__ . '/../..' . '/src/Application/Services/QrCode/StarterQrCodeApplicationService.php',
+        'AmeliaBooking\\Application\\Services\\Reservation\\AbstractPackageReservationService' => __DIR__ . '/../..' . '/src/Application/Services/Reservation/AbstractPackageReservationService.php',
         'AmeliaBooking\\Application\\Services\\Reservation\\AbstractReservationService' => __DIR__ . '/../..' . '/src/Application/Services/Reservation/AbstractReservationService.php',
         'AmeliaBooking\\Application\\Services\\Reservation\\AppointmentReservationService' => __DIR__ . '/../..' . '/src/Application/Services/Reservation/AppointmentReservationService.php',
+        'AmeliaBooking\\Application\\Services\\Reservation\\BasicPackageReservationService' => __DIR__ . '/../..' . '/src/Application/Services/Reservation/BasicPackageReservationService.php',
         'AmeliaBooking\\Application\\Services\\Reservation\\EventReservationService' => __DIR__ . '/../..' . '/src/Application/Services/Reservation/EventReservationService.php',
         'AmeliaBooking\\Application\\Services\\Reservation\\PackageReservationService' => __DIR__ . '/../..' . '/src/Application/Services/Reservation/PackageReservationService.php',
         'AmeliaBooking\\Application\\Services\\Reservation\\ReservationService' => __DIR__ . '/../..' . '/src/Application/Services/Reservation/ReservationService.php',
@@ -1692,6 +1739,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Infrastructure\\Common\\LikeSearchHelper' => __DIR__ . '/../..' . '/src/Infrastructure/Common/LikeSearchHelper.php',
         'AmeliaBooking\\Infrastructure\\Connection' => __DIR__ . '/../..' . '/src/Infrastructure/Connection.php',
         'AmeliaBooking\\Infrastructure\\DB\\WPDB\\Connection' => __DIR__ . '/../..' . '/src/Infrastructure/DB/WPDB/Connection.php',
+        'AmeliaBooking\\Infrastructure\\DB\\WPDB\\SqliteFunctions' => __DIR__ . '/../..' . '/src/Infrastructure/DB/WPDB/SqliteFunctions.php',
         'AmeliaBooking\\Infrastructure\\DB\\WPDB\\Statement' => __DIR__ . '/../..' . '/src/Infrastructure/DB/WPDB/Statement.php',
         'AmeliaBooking\\Infrastructure\\Licence\\ApplicationService' => __DIR__ . '/../..' . '/src/Infrastructure/Licence/ApplicationService.php',
         'AmeliaBooking\\Infrastructure\\Licence\\Basic\\ApplicationService' => __DIR__ . '/../..' . '/src/Infrastructure/Licence/Basic/ApplicationService.php',
@@ -1818,6 +1866,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Infrastructure\\Routes\\Location\\Location' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Location/Location.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Mailchimp\\Mailchimp' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Mailchimp/Mailchimp.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Mobile\\MobileV1' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Mobile/MobileV1.php',
+        'AmeliaBooking\\Infrastructure\\Routes\\Mollie\\MollieOAuth' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Mollie/MollieOAuth.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Notification\\Notification' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Notification/Notification.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Notification\\WhatsApp' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Notification/WhatsApp.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Outlook\\Outlook' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Outlook/Outlook.php',
@@ -1838,6 +1887,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Infrastructure\\Routes\\Stash\\Stash' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Stash/Stash.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Stats\\Stats' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Stats/Stats.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Stripe\\Stripe' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Stripe/Stripe.php',
+        'AmeliaBooking\\Infrastructure\\Routes\\Stripe\\StripeOAuth' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Stripe/StripeOAuth.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Tax\\Tax' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Tax/Tax.php',
         'AmeliaBooking\\Infrastructure\\Routes\\Test\\Test' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/Test/Test.php',
         'AmeliaBooking\\Infrastructure\\Routes\\TimeSlots\\TimeSlots' => __DIR__ . '/../..' . '/src/Infrastructure/Routes/TimeSlots/TimeSlots.php',
@@ -1898,12 +1948,17 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Infrastructure\\Services\\PayPal\\PayPalResponse' => __DIR__ . '/../..' . '/src/Infrastructure/Services/PayPal/PayPalResponse.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\BarionService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/BarionService.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\CurrencyService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/CurrencyService.php',
+        'AmeliaBooking\\Infrastructure\\Services\\Payment\\MollieMiddlewareService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/MollieMiddlewareService.php',
+        'AmeliaBooking\\Infrastructure\\Services\\Payment\\MollieMissingWebsiteProfileException' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/MollieMissingWebsiteProfileException.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\MollieService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/MollieService.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\PayPalService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/PayPalService.php',
+        'AmeliaBooking\\Infrastructure\\Services\\Payment\\PaymentConnectLivemode' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/PaymentConnectLivemode.php',
+        'AmeliaBooking\\Infrastructure\\Services\\Payment\\PaymentConnectMiddlewareService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/PaymentConnectMiddlewareService.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\RazorpayService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/RazorpayService.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\SquareMiddlewareService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/SquareMiddlewareService.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\SquareService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/SquareService.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\StarterPaymentService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/StarterPaymentService.php',
+        'AmeliaBooking\\Infrastructure\\Services\\Payment\\StripeMiddlewareService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/StripeMiddlewareService.php',
         'AmeliaBooking\\Infrastructure\\Services\\Payment\\StripeService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/Payment/StripeService.php',
         'AmeliaBooking\\Infrastructure\\Services\\QrCode\\AbstractQrCodeInfrastructureService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/QrCode/AbstractQrCodeInfrastructureService.php',
         'AmeliaBooking\\Infrastructure\\Services\\QrCode\\QrCodeInfrastructureService' => __DIR__ . '/../..' . '/src/Infrastructure/Services/QrCode/QrCodeInfrastructureService.php',
@@ -1972,6 +2027,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Infrastructure\\WP\\GutenbergBlock\\AmeliaStepBookingButtonGutenbergBlock' => __DIR__ . '/../..' . '/src/Infrastructure/WP/GutenbergBlock/AmeliaStepBookingButtonGutenbergBlock.php',
         'AmeliaBooking\\Infrastructure\\WP\\GutenbergBlock\\AmeliaStepBookingGutenbergBlock' => __DIR__ . '/../..' . '/src/Infrastructure/WP/GutenbergBlock/AmeliaStepBookingGutenbergBlock.php',
         'AmeliaBooking\\Infrastructure\\WP\\GutenbergBlock\\GutenbergBlock' => __DIR__ . '/../..' . '/src/Infrastructure/WP/GutenbergBlock/GutenbergBlock.php',
+        'AmeliaBooking\\Infrastructure\\WP\\GutenbergBlock\\LivePreview' => __DIR__ . '/../..' . '/src/Infrastructure/WP/GutenbergBlock/LivePreview.php',
         'AmeliaBooking\\Infrastructure\\WP\\HelperService\\HelperService' => __DIR__ . '/../..' . '/src/Infrastructure/WP/HelperService/HelperService.php',
         'AmeliaBooking\\Infrastructure\\WP\\Http\\RequestFinisher' => __DIR__ . '/../..' . '/src/Infrastructure/WP/Http/RequestFinisher.php',
         'AmeliaBooking\\Infrastructure\\WP\\InstallActions\\ActivationDatabaseHook' => __DIR__ . '/../..' . '/src/Infrastructure/WP/InstallActions/ActivationDatabaseHook.php',
@@ -2170,6 +2226,7 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaBooking\\Infrastructure\\WP\\MCP\\AmeliaAbilitiesRegistrar' => __DIR__ . '/../..' . '/src/Infrastructure/WP/MCP/AmeliaAbilitiesRegistrar.php',
         'AmeliaBooking\\Infrastructure\\WP\\MCP\\AmeliaMcpBootstrap' => __DIR__ . '/../..' . '/src/Infrastructure/WP/MCP/AmeliaMcpBootstrap.php',
         'AmeliaBooking\\Infrastructure\\WP\\MCP\\AmeliaMcpServerRegistrar' => __DIR__ . '/../..' . '/src/Infrastructure/WP/MCP/AmeliaMcpServerRegistrar.php',
+        'AmeliaBooking\\Infrastructure\\WP\\Notices\\OAuthMigrationNotice' => __DIR__ . '/../..' . '/src/Infrastructure/WP/Notices/OAuthMigrationNotice.php',
         'AmeliaBooking\\Infrastructure\\WP\\PermissionsService\\ApiPermissionsChecker' => __DIR__ . '/../..' . '/src/Infrastructure/WP/PermissionsService/ApiPermissionsChecker.php',
         'AmeliaBooking\\Infrastructure\\WP\\PermissionsService\\PermissionsChecker' => __DIR__ . '/../..' . '/src/Infrastructure/WP/PermissionsService/PermissionsChecker.php',
         'AmeliaBooking\\Infrastructure\\WP\\SettingsService\\SettingsStorage' => __DIR__ . '/../..' . '/src/Infrastructure/WP/SettingsService/SettingsStorage.php',
@@ -2655,7 +2712,10 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\PluginCollectorInterface' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/PluginCollectorInterface.php',
         'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaCollector' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/Plugin/AmeliaCollector.php',
         'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaFeatureTelemetry' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/Plugin/AmeliaFeatureTelemetry.php',
+        'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaStayCollector' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/Plugin/AmeliaStayCollector.php',
+        'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaStayFeatureTelemetry' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/Plugin/AmeliaStayFeatureTelemetry.php',
         'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsCollector' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/Plugin/IvyFormsCollector.php',
+        'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsFeatureTelemetry' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/Plugin/IvyFormsFeatureTelemetry.php',
         'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\WpDataTablesCollector' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/Plugin/WpDataTablesCollector.php',
         'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\WpDataTablesFeatureTelemetry' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Collectors/Plugin/WpDataTablesFeatureTelemetry.php',
         'AmeliaVendor\\Melograno\\UsageTracker\\Core\\Anonymizer' => __DIR__ . '/..' . '/melograno/usage-tracker/src/Core/Anonymizer.php',
@@ -8084,15 +8144,18 @@ class ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6
         'apimatic\\jsonmapper\\JsonMapperException' => __DIR__ . '/..' . '/apimatic/jsonmapper/src/JsonMapperException.php',
         'apimatic\\jsonmapper\\OneOfValidationException' => __DIR__ . '/..' . '/apimatic/jsonmapper/src/OneOfValidationException.php',
         'apimatic\\jsonmapper\\TypeCombination' => __DIR__ . '/..' . '/apimatic/jsonmapper/src/TypeCombination.php',
+        'cweagans\\Composer\\PatchEvent' => __DIR__ . '/..' . '/cweagans/composer-patches/src/PatchEvent.php',
+        'cweagans\\Composer\\PatchEvents' => __DIR__ . '/..' . '/cweagans/composer-patches/src/PatchEvents.php',
+        'cweagans\\Composer\\Patches' => __DIR__ . '/..' . '/cweagans/composer-patches/src/Patches.php',
     );
 
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6::$prefixesPsr0;
-            $loader->classMap = ComposerStaticInit1fdcb2b5f62e7c92f16fd0f1370f7ca6::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitb85eb1575cc1c51733ea417184e2ff21::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitb85eb1575cc1c51733ea417184e2ff21::$prefixDirsPsr4;
+            $loader->prefixesPsr0 = ComposerStaticInitb85eb1575cc1c51733ea417184e2ff21::$prefixesPsr0;
+            $loader->classMap = ComposerStaticInitb85eb1575cc1c51733ea417184e2ff21::$classMap;
 
         }, null, ClassLoader::class);
     }

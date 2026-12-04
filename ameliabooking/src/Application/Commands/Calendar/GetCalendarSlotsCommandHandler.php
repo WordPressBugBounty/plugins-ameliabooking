@@ -34,8 +34,13 @@ use Exception;
 
 class GetCalendarSlotsCommandHandler extends CommandHandler
 {
+    use CalendarRangeTrait;
+
     private $timeLimits = ['slotMinTime' => '24:00:00', 'slotMaxTime' => '00:00:00'];
     private $userTimezone;
+
+    /** @var string[] */
+    private array $limitDates = [];
 
     public function handle(GetCalendarSlotsCommand $command): CommandResult
     {
@@ -46,24 +51,43 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
 
         $this->userTimezone = DateTimeService::getTimeZone()->getName();
 
+        $queryParams = $command->getField('queryParams');
+
+        $isMobile = $command->isMobilePage();
+
         /** @var AbstractUser $user */
-        $user = $this->container->get('logged.in.user');
-        if ($user->getType() === Entities::PROVIDER) {
+        $user = $command->authorize();
+
+        if ($user->getType() === AbstractUser::USER_ROLE_PROVIDER) {
+            $queryParams['providers'] = [$user->getId()->getValue()];
+
             /** @var ProviderApplicationService $providerAS */
             $providerAS = $this->container->get('application.user.provider.service');
-            $this->userTimezone = $providerAS->getTimeZone($user);
+            $this->userTimezone = $providerAS->getUserTimeZone($user);
         }
+
+        $limitDates = $this->getCalendarRange($queryParams, $this->userTimezone);
+
+        if ($limitDates === null) {
+            return $this->getInvalidParametersResult('Invalid calendar range');
+        }
+
+        $this->limitDates = $limitDates;
 
         $allWorkDays = [];
         $resources = [];
         $formattedWorkPeriods = [];
-        $queryParams = $command->getField('queryParams');
         $isResourceView = ($queryParams['view'] ?? '') === 'resourceTimeGridDay';
 
         $providers = $calendarProviderService->getVisibleProviders($queryParams);
 
         foreach ($providers as $provider) {
             $providerWorkDays = $this->getProviderWorkDays($provider, $queryParams);
+
+            if ($isMobile) {
+                $providerWorkDays = $this->getRequestedWorkDays($providerWorkDays, $queryParams);
+            }
+
             $this->getTimeLimitsByProvider($queryParams, $providerWorkDays, $provider);
 
             if (!$isResourceView) {
@@ -95,6 +119,11 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
             }
 
             $this->processCompanyDaysOff($allWorkDays, $queryParams);
+
+            if ($isMobile) {
+                $allWorkDays = $this->getRequestedWorkDays($allWorkDays, $queryParams);
+            }
+
             $formattedWorkPeriods = $this->formatWorkDays($allWorkDays);
         }
 
@@ -105,7 +134,9 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
             'slotMinTime' => $this->timeLimits['slotMinTime'],
             'slotMaxTime' => $this->timeLimits['slotMaxTime'],
             'resources'   => $resources,
-            'now' => DateTimeService::getNowDateTime()
+            'now' => $isMobile
+                ? DateTimeService::getNowDateTimeObject()->setTimezone(new DateTimeZone($this->userTimezone))->format('Y-m-d H:i:s')
+                : DateTimeService::getNowDateTime()
         ]);
 
         return $result;
@@ -216,8 +247,13 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
 
     private function findMatchingSpecialDay(array $specialDays, DateTime $date): ?SpecialDay
     {
+        $dateString = $date->format('Y-m-d');
+
         foreach ($specialDays as $specialDay) {
-            if ($date >= $specialDay->getStartDate()->getValue() && $date <= $specialDay->getEndDate()->getValue()) {
+            if (
+                $dateString >= $specialDay->getStartDate()->getValue()->format('Y-m-d') &&
+                $dateString <= $specialDay->getEndDate()->getValue()->format('Y-m-d')
+            ) {
                 return $specialDay;
             }
         }
@@ -227,8 +263,13 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
 
     private function findMatchingDayOff(array $daysOff, DateTime $date): ?DayOff
     {
+        $dateString = $date->format('Y-m-d');
+
         foreach ($daysOff as $dayOff) {
-            if ($date >= $dayOff->getStartDate()->getValue() && $date <= $dayOff->getEndDate()->getValue()) {
+            if (
+                $dateString >= $dayOff->getStartDate()->getValue()->format('Y-m-d') &&
+                $dateString <= $dayOff->getEndDate()->getValue()->format('Y-m-d')
+            ) {
                 return $dayOff;
             }
         }
@@ -278,6 +319,19 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
             $endDate = $endDateTime->format('Y-m-d');
             $endTime = $endDateTime->format('H:i:s');
 
+            if ($startDate === $endDate && $startDate !== $dateString) {
+                if (!isset($employeeDays[$startDate])) {
+                    $employeeDays[$startDate] = [
+                        'groupId' => 'workHours',
+                        'periods' => []
+                    ];
+                }
+
+                $this->addOrReplacePeriod($employeeDays[$startDate]['periods'], $groupId, $startTime, $endTime);
+
+                continue;
+            }
+
             if ($startDate !== $dateString || $endDate !== $dateString) {
                 if (!isset($employeeDays[$startDate])) {
                     $employeeDays[$startDate] = [
@@ -310,11 +364,25 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
     private function addOrReplacePeriod(array &$periods, string $groupId, string $startTime, string $endTime): void
     {
         if ($groupId === 'dayOff') {
-            foreach ($periods as $key => $existingPeriod) {
-                if (new DateTime($existingPeriod['start']) >= new DateTime($startTime) && new DateTime($existingPeriod['end']) <= new DateTime($endTime)) {
-                    unset($periods[$key]);
+            $remainingPeriods = [];
+
+            foreach ($periods as $existingPeriod) {
+                if ($existingPeriod['end'] <= $startTime || $existingPeriod['start'] >= $endTime) {
+                    $remainingPeriods[] = $existingPeriod;
+
+                    continue;
+                }
+
+                if ($existingPeriod['start'] < $startTime) {
+                    $remainingPeriods[] = array_merge($existingPeriod, ['end' => $startTime]);
+                }
+
+                if ($existingPeriod['end'] > $endTime) {
+                    $remainingPeriods[] = array_merge($existingPeriod, ['start' => $endTime]);
                 }
             }
+
+            $periods = $remainingPeriods;
         }
 
         if (new DateTime($startTime) < new DateTime($endTime)) {
@@ -482,15 +550,12 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
     {
         $appointmentRepository = $this->container->get('domain.booking.appointment.repository');
 
-        $queryParams['calendarStartDate'] = DateTimeService::getCustomDateTimeInUtc($queryParams['calendarStartDate'] . ' 00:00:00');
-        $queryParams['calendarEndDate'] = DateTimeService::getCustomDateTimeInUtc($queryParams['calendarEndDate'] . ' 23:59:59');
-
         $statuses = isset($queryParams['statuses']) && in_array('pendingAppointments', $queryParams['statuses'])
             ? [BookingStatus::APPROVED, BookingStatus::PENDING]
             : [BookingStatus::APPROVED];
 
         $appointments = $appointmentRepository->getFiltered([
-            'dates'     => [$queryParams['calendarStartDate'], $queryParams['calendarEndDate']],
+            'dates'     => $this->limitDates,
             'providers' => !empty($queryParams['providers']) ? $queryParams['providers'] : [],
             'statuses'  => $statuses
         ]);
@@ -527,7 +592,7 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
 
         $events = $eventAS->getEventsByCriteria(
             [
-                'dates'     => [$queryParams['calendarStartDate'], $queryParams['calendarEndDate']],
+                'dates'     => $this->limitDates,
                 'providers' => !empty($queryParams['providers']) ? $queryParams['providers'] : null,
                 'statuses'  => $statuses
             ],
@@ -537,11 +602,21 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
 
         foreach ($events->getItems() as $event) {
             foreach ($event->getPeriods()->getItems() as $period) {
-                $startDateTime = $period->getPeriodStart()->getValue()->format('H:i:s');
-                $endDateTime   = $period->getPeriodEnd()->getValue()->format('H:i:s');
+                $startTime = (clone $period->getPeriodStart()->getValue())
+                    ->setTimezone(new DateTimeZone($this->userTimezone))
+                    ->format('H:i:s');
+                $endTime   = (clone $period->getPeriodEnd()->getValue())
+                    ->setTimezone(new DateTimeZone($this->userTimezone))
+                    ->format('H:i:s');
 
-                $slotMinTime = min($slotMinTime, $startDateTime);
-                $slotMaxTime = max($slotMaxTime, $endDateTime);
+                $endTime = $endTime === '00:00:00' ? '24:00:00' : $endTime;
+
+                if ($endTime <= $startTime) {
+                    return ['00:00:00', '24:00:00'];
+                }
+
+                $slotMinTime = min($slotMinTime, $startTime);
+                $slotMaxTime = max($slotMaxTime, $endTime);
             }
         }
 
@@ -553,7 +628,7 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
         $dayOffRepository = $this->container->get('domain.schedule.dayOff.repository');
 
         $queryParams['type'] = 'blockTime';
-        $queryParams['dates'] = [$queryParams['calendarStartDate'], $queryParams['calendarEndDate']];
+        $queryParams['dates'] = $this->limitDates;
 
         $blockTimes = $dayOffRepository->getFiltered($queryParams);
 
@@ -587,14 +662,14 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
     private function processCompanyDaysOff(array &$allWorkDays, array $queryParams): void
     {
         $isDateRangeOverlapping = fn(DateTime $start1, DateTime $end1, DateTime $start2, DateTime $end2): bool =>
-        $start1 <= $end2 && $end1 >= $start2;
+        $start1 <= $end2 && $end1 > $start2;
 
         $settingsDS = $this->container->get('domain.settings.service');
-        $calendarStartDate = DateTime::createFromFormat('Y-m-d', $queryParams['calendarStartDate']);
-        $calendarEndDate = DateTime::createFromFormat('Y-m-d', $queryParams['calendarEndDate']);
+        $calendarStartDate = new DateTime($queryParams['calendarStartDate'] . ' 00:00:00', new DateTimeZone($this->userTimezone));
+        $calendarEndDate = new DateTime($queryParams['calendarEndDate'] . ' 00:00:00', new DateTimeZone($this->userTimezone));
 
         $systemTimezone = DateTimeService::getTimeZone();
-        $userTimezone = DateTimeService::getTimeZone()->getName();
+        $userTimezone = $this->userTimezone;
 
         $companyDaysOff = $settingsDS->getCategorySettings('daysOff');
 
@@ -608,10 +683,11 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
         }
 
         foreach ($companyDaysOff as $companyDayOff) {
-            $dayOffStartDate = (new DateTime($companyDayOff['startDate'] . ' 00:00:00', $systemTimezone))->setTimezone(new DateTimeZone($userTimezone));
-            $dayOffEndDate = (new DateTime($companyDayOff['endDate'] . ' 23:59:59', $systemTimezone))->setTimezone(new DateTimeZone($userTimezone));
-
-            $datePeriod = new DatePeriod($dayOffStartDate, new DateInterval('P1D'), $dayOffEndDate);
+            $datePeriod = new DatePeriod(
+                new DateTime($companyDayOff['startDate'] . ' 00:00:00', $systemTimezone),
+                new DateInterval('P1D'),
+                new DateTime($companyDayOff['endDate'] . ' 23:59:59', $systemTimezone)
+            );
             foreach ($datePeriod as $date) {
                 $this->mapPeriods(
                     $allWorkDays,
@@ -630,6 +706,23 @@ class GetCalendarSlotsCommandHandler extends CommandHandler
                 );
             }
         }
+    }
+
+    /**
+     * @param array<string, mixed> $workDays
+     * @param array<string, mixed> $queryParams
+     *
+     * @return array<string, mixed>
+     */
+    private function getRequestedWorkDays(array $workDays, array $queryParams): array
+    {
+        return array_filter(
+            $workDays,
+            function ($date) use ($queryParams) {
+                return $date >= $queryParams['calendarStartDate'] && $date < $queryParams['calendarEndDate'];
+            },
+            ARRAY_FILTER_USE_KEY
+        );
     }
 
     private function convertWorkPeriods($period, string $providerTimezone, string $userTimezone): DateTime

@@ -2,6 +2,7 @@
 
 namespace AmeliaBooking\Application\Controller\Mobile;
 
+use AmeliaBooking\Application\Commands\Command;
 use AmeliaBooking\Application\Controller\Controller;
 use AmeliaVendor\Psr\Http\Message\ServerRequestInterface as Request;
 use AmeliaVendor\Psr\Http\Message\ResponseInterface as Response;
@@ -18,9 +19,9 @@ use AmeliaVendor\Psr\Http\Message\ResponseInterface as Response;
  *    already handles for expired sessions, so it drives the user back to
  *    the login screen rather than crashing.
  *
- * 2. The cabinet context (`source = cabinet-provider`) is forced by the route
- *    itself. Subclasses call `forceCabinetContext($command)` so the client
- *    never needs to send — or can fake — the source parameter.
+ * 2. The mobile context (`mobile-provider`) and the Bearer token are set on
+ *    every command by `prepareCommand()`, so subclasses only build the command
+ *    and the client never needs to send — or can fake — the source parameter.
  */
 abstract class MobileV1Controller extends Controller
 {
@@ -32,7 +33,7 @@ abstract class MobileV1Controller extends Controller
      *
      * @return Response
      */
-    public function __invoke(Request $request, Response $response, $args, $validApiCall = false)
+    public function __invoke(Request $request, Response $response, $args, $validApiCall = false): Response
     {
         $authHeader = $request->getHeaderLine('Authorization');
         $parts      = explode(' ', trim($authHeader));
@@ -51,14 +52,13 @@ abstract class MobileV1Controller extends Controller
     }
 
     /**
-     * Forces cabinet-provider context on the command regardless of what the
-     * client sends. Subclasses call this inside instantiateCommand() instead
-     * of reading the `source` query param.
-     *
-     * @param \AmeliaBooking\Application\Commands\Command $command
+     * Forces mobile-provider context and the Bearer token on the command
+     * regardless of what the client sends, instead of reading the `source`
+     * query param.
      */
-    protected function forceCabinetContext($command)
+    protected function prepareCommand(Command $command, Request $request): void
     {
-        $command->setPage('cabinet-provider');
+        $command->setToken($request);
+        $command->setPage('mobile-provider');
     }
 }

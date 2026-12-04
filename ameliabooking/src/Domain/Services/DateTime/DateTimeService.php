@@ -48,6 +48,47 @@ class DateTimeService
         return new \DateTimeZone($timeZone);
     }
 
+    public static function isValidTimeZone(string $timeZone): bool
+    {
+        try {
+            new DateTimeZone($timeZone);
+        } catch (\Exception $e) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public static function isValidDateTimeString(string $dateTime): bool
+    {
+        if (strtotime($dateTime) === false) {
+            return false;
+        }
+
+        $parsed = date_parse($dateTime);
+
+        if ($parsed['year'] === false || $parsed['month'] === false || $parsed['day'] === false) {
+            return true;
+        }
+
+        return checkdate($parsed['month'], $parsed['day'], $parsed['year']);
+    }
+
+    public static function isValidDateRange(string $startDate, string $endDate, int $maxDays): bool
+    {
+        foreach ([$startDate, $endDate] as $date) {
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+                return false;
+            }
+        }
+
+        if ($startDate >= $endDate) {
+            return false;
+        }
+
+        return (new \DateTime($startDate))->diff(new \DateTime($endDate))->days <= $maxDays;
+    }
+
     /**
      * @return \DateTimeZone
      */

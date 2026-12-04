@@ -138,7 +138,6 @@ import {
   nextTick,
   h,
 } from 'vue'
-import VueAuthenticate from 'vue-authenticate'
 import { VueRecaptcha } from 'vue-recaptcha'
 
 // * Import from Vuex
@@ -156,7 +155,7 @@ import {
   useUrlQueryParam,
 } from '../../../../../../assets/js/common/helper'
 import { useDisableAuthorizationHeader } from '../../../../../../assets/js/public/panel'
-import { SocialAuthOptions } from '../../../../../../assets/js/admin/socialAuthOptions'
+import { useFacebookAuthorizationCode } from '../../../../../../assets/js/public/facebookOAuth'
 import {
   useParsedCustomPricing,
   useFrontendEmployee,
@@ -226,7 +225,6 @@ let passwordIcon = {
 }
 
 let socialProvider = ref('')
-const VueAuthenticateInstance = VueAuthenticate.factory(httpClient, SocialAuthOptions)
 
 /********
  * Google Sign in *
@@ -239,20 +237,18 @@ function onSignupSocial({ provider, credentials }) {
   data.cabinetType = cabinetType.value
 
   if (provider === 'facebook') {
-    data.redirectUri = VueAuthenticateInstance.options.providers[provider].redirectUri
-    VueAuthenticateInstance.options.providers[provider].url = `${socialCheckUrl}`
     store.commit('setLoading', false)
-    VueAuthenticateInstance.authenticate(provider, data)
+    useFacebookAuthorizationCode()
+      .then(({ code, redirectUri }) =>
+        httpClient.post(`${socialCheckUrl}`, { ...data, code, redirectUri }),
+      )
       .then((response) => {
         infoFormData.value.email = response.data.data.user.email
         setResponseData(response, true)
       })
       .catch((error) => {
-        if (!VueAuthenticateInstance.isAuthenticated()) {
-          authError.value = true
-          authErrorMessage.value = 'User is not authenticated.'
-          store.commit('setLoading', false)
-        }
+        authError.value = true
+        authErrorMessage.value = 'User is not authenticated.'
         if (error.response?.data) {
           authError.value = true
           authErrorMessage.value = error.response.data.message
@@ -595,11 +591,12 @@ function setEmployee(response) {
   if (
     amSettings.payments.stripe.enabled &&
     amSettings.payments.stripe.connect.enabled &&
+    amSettings.payments.stripe.employeeConnectAvailable !== false &&
     !licence.isLite &&
     !licence.isStarter &&
     !licence.isBasic
   ) {
-    useStripeSync(store)
+    useStripeSync(store, amSettings)
   }
 
   if (amSettings.zoom.enabled && !licence.isLite && !licence.isStarter) {

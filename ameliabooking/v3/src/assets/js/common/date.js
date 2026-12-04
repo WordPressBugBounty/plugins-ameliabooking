@@ -257,6 +257,15 @@ function getFrontedFormattedDate(date) {
   return dateString
 }
 
+// Short day of the week, month and day in the site language, e.g. "Wed, Nov 25"
+function getFrontedShortDateWithWeekday(date) {
+  return DateTime.fromFormat(date, 'yyyy-MM-dd').toLocaleString({
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
 function getFirstDayOfWeek() {
   return settings.wordpress.startOfWeek
 }
@@ -386,6 +395,7 @@ export {
   getFrontedFormattedTime,
   getFrontedFormattedDate,
   getFrontedFormattedDateTime,
+  getFrontedShortDateWithWeekday,
   addSeconds,
   getFirstDayOfWeek,
   useSecondsToDuration,

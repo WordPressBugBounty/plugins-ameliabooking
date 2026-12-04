@@ -32,9 +32,13 @@
       "
       :label-slots-selected="labelsDisplay('date_time_slots_selected')"
       :period-pricing="stepRecognition === 'rescheduleAppointment' ? periodPricing : {}"
+      :view="previewView"
+      :view-switch="showListView"
+      :view-labels="viewLabels"
       @selected-date="setSelectedDate"
       @selected-time="setSelectedTime"
       @unselect-date="unselectDate"
+      @change-view="(view) => (previewView = view)"
     ></AmAdvancedSlotCalendar>
   </div>
 </template>
@@ -44,10 +48,15 @@
 import moment from 'moment'
 
 // * Import from Vue
-import { ref, provide, inject, computed, watchEffect, onMounted } from 'vue'
+import { ref, provide, inject, computed, watchEffect, onMounted, watch } from 'vue'
 
 // * Import composables
 import { useReactiveCustomize } from '../../../../../assets/js/admin/useReactiveCustomize.js'
+import {
+  usePreviewDayAvailable,
+  usePreviewListDays,
+} from '../../../../../assets/js/admin/previewCalendarView.js'
+import { CALENDAR_PERIOD_WEEKS } from '../../../../../assets/js/common/calendarView'
 
 //  * Dedicated component
 import AmAdvancedSlotCalendar from '../../../../_components/advanced-slot-calendar/AmAdvancedSlotCalendar'
@@ -115,6 +124,47 @@ let previewCalendarBusyness = computed(() => {
 
 // * Form key
 let pageRenderKey = inject('pageRenderKey')
+
+/*****************
+ * Calendar View *
+ ****************/
+// Rescheduling follows the Step-by-step "Show list view" option
+let showListView = computed(() => {
+  return (
+    stepRecognition.value === 'rescheduleAppointment' &&
+    !!amCustomize.value.sbsNew?.dateTimeStep?.options?.showListView?.enabled
+  )
+})
+
+// The preview opens like the customer panel does and can switch between the views
+let previewView = ref(showListView.value ? 'list' : 'month')
+
+watch(showListView, (listView) => {
+  previewView.value = listView ? 'list' : 'month'
+})
+
+let viewLabels = computed(() => {
+  return {
+    availableDates: labelsDisplay('date_time_available_dates'),
+    moreDates: labelsDisplay('date_time_more_dates'),
+    noAvailableDates: labelsDisplay('date_time_no_available_dates'),
+    checkNextWeeks: labelsDisplay('date_time_check_next_weeks'),
+    month: labelsDisplay('date_time_view_month'),
+    list: labelsDisplay('date_time_view_list'),
+    today: labelsDisplay('date_time_today'),
+    tomorrow: labelsDisplay('date_time_tomorrow'),
+  }
+})
+
+provide(
+  'calendarListDays',
+  computed(() => usePreviewListDays()),
+)
+
+provide(
+  'calendarListState',
+  ref({ canLoadMore: true, loadingMore: false, weeks: CALENDAR_PERIOD_WEEKS, emptyWeeks: 0 }),
+)
 
 /*****************
  * Calendar Data *
@@ -215,6 +265,11 @@ watchEffect(() => {
 let today = moment().format('YYYY-MM-DD')
 
 for (let i = 0; i <= 31; i++) {
+  // the List view preview has no row for these days, so Month shows them as unavailable
+  if (!usePreviewDayAvailable(i)) {
+    continue
+  }
+
   let block = {
     display: 'background',
     extendedProps: {

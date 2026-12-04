@@ -46,6 +46,17 @@ abstract class CommandHandler
         }
     }
 
+    protected function getInvalidParametersResult(string $message): CommandResult
+    {
+        $result = new CommandResult();
+
+        $result->setResult(CommandResult::RESULT_ERROR);
+        $result->setMessage($message);
+        $result->setData(['invalidParameters' => true]);
+
+        return $result;
+    }
+
     /**
      * Normalize a booking request payload and replace its payment object with the
      * server-derived equivalent processBooking / processRequest expect.

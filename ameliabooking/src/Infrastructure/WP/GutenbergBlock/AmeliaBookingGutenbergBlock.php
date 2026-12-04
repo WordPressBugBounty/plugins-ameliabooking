@@ -53,7 +53,7 @@ class AmeliaBookingGutenbergBlock extends GutenbergBlock
     /**
      * Register Amelia Booking block for Gutenberg
      */
-    public static function registerBlockType()
+    public static function registerBlockType(): void
     {
         // Enqueue shared icon and styles
         parent::enqueueSharedIcon();
@@ -62,7 +62,8 @@ class AmeliaBookingGutenbergBlock extends GutenbergBlock
         wp_enqueue_script(
             'amelia_booking_gutenberg_block',
             AMELIA_URL . 'public/js/gutenberg/amelia-booking/amelia-booking-gutenberg.js',
-            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon')
+            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon'),
+            AMELIA_VERSION
         );
 
         wp_localize_script(

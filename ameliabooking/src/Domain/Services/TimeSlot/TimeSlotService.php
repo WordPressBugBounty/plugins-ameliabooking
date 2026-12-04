@@ -807,12 +807,34 @@ class TimeSlotService
                         }
 
                         if ($freeDateIntervals && isset($freeDateIntervals[$providerKey][$currentDate])) {
+                            $joinableSlots = $personsCount && $bookIfNotMin && isset($appointmentIntervals[$providerKey][$currentDate]['available']) ?
+                                $appointmentIntervals[$providerKey][$currentDate]['available'] : [];
+
+                            $fullSlots = isset($appointmentIntervals[$providerKey][$currentDate]['full']) ?
+                                $appointmentIntervals[$providerKey][$currentDate]['full'] : [];
+
+                            // working hours of the date come from the special day selected above, or the week day
+                            $selectedSpecialDays = $specialDayDateKey !== null ?
+                                [$specialDayIntervals[$providerKey][$specialDayDateKey]] : [];
+
                             // get date intervals if there are appointments (special or working day)
                             $calendar[$currentDate][$providerKey] = [
-                                'slots'     => $personsCount && $bookIfNotMin && isset($appointmentIntervals[$providerKey][$currentDate]['available']) ?
-                                    $appointmentIntervals[$providerKey][$currentDate]['available'] : [],
-                                'full'      => isset($appointmentIntervals[$providerKey][$currentDate]['full']) ?
-                                    $appointmentIntervals[$providerKey][$currentDate]['full'] : [],
+                                // every appointment stays in 'slots' and 'full' for overlap checks, only the slots
+                                // offered to join and the busy slots returned for display are limited to the working hours
+                                'slots'     => $joinableSlots,
+                                'slotsInWorkingHours' => $this->getSlotsInWorkingHours(
+                                    $joinableSlots,
+                                    $currentDate,
+                                    $weekDayIntervals[$providerKey],
+                                    $selectedSpecialDays
+                                ),
+                                'full'      => $fullSlots,
+                                'fullInWorkingHours' => $this->getSlotsInWorkingHours(
+                                    $fullSlots,
+                                    $currentDate,
+                                    $weekDayIntervals[$providerKey],
+                                    $selectedSpecialDays
+                                ),
                                 'intervals' => $getOnlyAppointmentsSlots[$providerKey] ? [] : $freeDateIntervals[$providerKey][$currentDate],
                                 'count' => !empty($appointmentsCount[$providerKey][$currentDate]) ? $appointmentsCount[$providerKey][$currentDate] : 0
                             ];
@@ -821,7 +843,9 @@ class TimeSlotService
                                 // get date intervals if it is special day with out appointments
                                 $calendar[$currentDate][$providerKey] = [
                                     'slots'     => [],
+                                    'slotsInWorkingHours' => [],
                                     'full'      => [],
+                                    'fullInWorkingHours' => [],
                                     'intervals' => $getOnlyAppointmentsSlots[$providerKey] ?
                                         [] :
                                         $specialDayIntervals[$providerKey][$specialDayDateKey]['intervals']['free'],
@@ -839,7 +863,9 @@ class TimeSlotService
                                 // get date intervals if it is working day without appointments
                                 $calendar[$currentDate][$providerKey] = [
                                     'slots'     => [],
+                                    'slotsInWorkingHours' => [],
                                     'full'      => [],
+                                    'fullInWorkingHours' => [],
                                     'intervals' => $getOnlyAppointmentsSlots[$providerKey] ?
                                         [] :
                                         $weekDayIntervals[$providerKey][$dayIndex]['free'],
@@ -892,6 +918,9 @@ class TimeSlotService
         $availableResult = [];
 
         $occupiedResult = [];
+
+        // every appointment of the day, including those outside the working hours, for the overlap markers
+        $bookedResult = [];
 
         $realRequiredTime = $requiredTime -
             $service->getTimeBefore()->getValue() -
@@ -1238,33 +1267,38 @@ class TimeSlotService
                         }
                     }
 
-                    $availableResult[$dateKey][$appointmentTime] = [
-                        !$structured ? [
-                            $providerKey,
-                            $appointmentData['locationId'],
-                            $appointmentData['places'],
-                            $appointmentData['serviceId'],
-                            $appointmentData['duration'],
-                        ] : [
-                            'e' => $providerKey,
-                            'l' => $appointmentData['locationId'],
-                            'c' => $appointmentData['places'],
-                            's' => $appointmentData['serviceId'],
-                            'd' => $appointmentData['duration'],
-                            'p' => $customPricing
-                                ? $this->providerService->getDateTimePrice(
-                                    $customPricing,
-                                    $dateKey,
-                                    $this->intervalService->getSeconds($appointmentTime),
-                                    $timeZone
-                                )
-                                : null,
-                        ]
+                    $appointmentSlot = !$structured ? [
+                        $providerKey,
+                        $appointmentData['locationId'],
+                        $appointmentData['places'],
+                        $appointmentData['serviceId'],
+                        $appointmentData['duration'],
+                    ] : [
+                        'e' => $providerKey,
+                        'l' => $appointmentData['locationId'],
+                        'c' => $appointmentData['places'],
+                        's' => $appointmentData['serviceId'],
+                        'd' => $appointmentData['duration'],
+                        'p' => $customPricing
+                            ? $this->providerService->getDateTimePrice(
+                                $customPricing,
+                                $dateKey,
+                                $this->intervalService->getSeconds($appointmentTime),
+                                $timeZone
+                            )
+                            : null,
                     ];
+
+                    // appointment outside the working hours is not offered to join, it only marks overlapping slots
+                    if (isset($provider['slotsInWorkingHours'][$appointmentTime])) {
+                        $availableResult[$dateKey][$appointmentTime] = [$appointmentSlot];
+                    } else {
+                        $bookedResult[$dateKey][$appointmentTime][] = $appointmentSlot;
+                    }
                 }
 
                 foreach ($provider['full'] as $appointmentTime => $appointmentData) {
-                    $occupiedResult[$dateKey][$appointmentTime][] = !$structured ? [
+                    $occupiedSlot = !$structured ? [
                         $providerKey,
                         $appointmentData['locationId'],
                         $appointmentData['places'],
@@ -1279,6 +1313,13 @@ class TimeSlotService
                         'w' => $appointmentData['waiting'] ?? 0,
                         'u' => !empty($appointmentData['unavailable']),
                     ];
+
+                    // every appointment marks overlapping slots, only those in the working hours are shown busy
+                    $bookedResult[$dateKey][$appointmentTime][] = $occupiedSlot;
+
+                    if (isset($provider['fullInWorkingHours'][$appointmentTime])) {
+                        $occupiedResult[$dateKey][$appointmentTime][] = $occupiedSlot;
+                    }
                 }
 
                 $appCount[$dateKey] = $freeIntervals[$dateKey][$providerKey]['count'];
@@ -1288,6 +1329,7 @@ class TimeSlotService
         return [
             'available' => $availableResult,
             'occupied'  => $occupiedResult,
+            'booked'    => $bookedResult,
             'appCount'  => $appCount
         ];
     }
@@ -1685,13 +1727,47 @@ class TimeSlotService
     }
 
     /**
+     * Keep only the appointment slots that start within the provider's current working hours.
+     * Appointments left outside them by a schedule change must not be offered to join or shown as busy.
+     *
+     * @param array  $slots               keyed by start time, e.g. "08:00"
+     * @param string $dateKey             e.g. "2024-03-20"
+     * @param array  $weekDayIntervals    keyed by day-of-week index (1=Mon … 7=Sun)
+     * @param array  $specialDayIntervals
+     *
+     * @return array
+     */
+    private function getSlotsInWorkingHours(
+        array $slots,
+        string $dateKey,
+        array $weekDayIntervals,
+        array $specialDayIntervals
+    ): array {
+        return array_filter(
+            $slots,
+            function ($timeKey) use ($dateKey, $weekDayIntervals, $specialDayIntervals) {
+                return $this->isTimeInWorkingHours(
+                    $dateKey,
+                    $this->intervalService->getSeconds($timeKey . ':00'),
+                    $weekDayIntervals,
+                    $specialDayIntervals
+                );
+            },
+            ARRAY_FILTER_USE_KEY
+        );
+    }
+
+    /**
+     * Mark available slots that overlap an appointment, including appointments outside the working hours.
+     *
      * @param array  $freeSlots
      *
+     * @return void
      * @throws Exception
      */
-    private function setBookedTimeSlots(&$freeSlots)
+    private function setBookedTimeSlots(&$freeSlots): void
     {
-        foreach (['available', 'occupied'] as $type) {
+        foreach (['available', 'booked'] as $type) {
             foreach ($freeSlots[$type] as $dateString => $timeSlots) {
                 foreach ($timeSlots as $timeString => $slots) {
                     foreach ($slots as $slot) {

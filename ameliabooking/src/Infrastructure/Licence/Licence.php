@@ -360,6 +360,24 @@ class Licence extends Lite\Licence
     }
 
     /**
+     * Override setScheduledNotificationsCron to delegate to the appropriate license class in development mode
+     *
+     * @return void
+     */
+    public static function setScheduledNotificationsCron(): void
+    {
+        // In production, use normal inheritance (class extends were changed by build scripts)
+        if (!AMELIA_DEV) {
+            parent::setScheduledNotificationsCron();
+            return;
+        }
+
+        // In development, dynamically load the appropriate license class
+        $licenseClass = self::getLicenseClass();
+        $licenseClass::setScheduledNotificationsCron();
+    }
+
+    /**
      * Override getPaddleUrl to delegate to the appropriate license class in development mode
      *
      * @return string
@@ -399,11 +417,12 @@ class Licence extends Lite\Licence
      *
      * @return bool
      */
-    public static function isPremium()
+    public static function isPremium(): bool
     {
         if (AMELIA_DEV) {
-            $settingsService = new SettingsService(new SettingsStorage());
-            $currentLicense = $settingsService->getSetting('activation', 'licence');
+            // Read the saved settings without constructing SettingsStorage: this runs at plugin load,
+            // before the current user is set, and the constructor would lock AMELIA_LOCALE to the site locale.
+            $currentLicense = SettingsStorage::getSavedSettings()['activation']['licence'] ?? null;
             $currentLicense = !empty($currentLicense) ? $currentLicense : LicenceConstants::DEVELOPER;
 
             // Lite is the only non-premium license

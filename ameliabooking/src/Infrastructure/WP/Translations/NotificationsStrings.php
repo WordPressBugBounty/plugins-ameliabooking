@@ -24,11 +24,45 @@ class NotificationsStrings
     }
 
     /**
+     * Previous default body of the customer appointment-approved email, before the receipt link.
+     *
+     * Used to recognise rows that were never edited so the receipt placeholder can be appended.
+     *
+     * @return string
+     */
+    public static function getCustomerAppointmentApprovedEmailPreviousContent(): string
+    {
+        return self::notificationTxt('Dear <strong>%customer_full_name%</strong>,<br><br>You have successfully scheduled
+                     <strong>%service_name%</strong> appointment with <strong>%employee_full_name%</strong>. We are 
+                     waiting you at <strong>%location_address% </strong>on <strong>%appointment_date_time%</strong>.
+                     <br><br>Thank you for choosing our company,<br><strong>%company_name%</strong>');
+    }
+
+    /**
+     * Previous default body of the customer event-approved email, before the receipt link.
+     */
+    public static function getCustomerEventApprovedEmailPreviousContent(): string
+    {
+        return self::notificationTxt('Dear <strong>%customer_full_name%</strong>,<br><br>You have successfully scheduled
+                     <strong>%event_name%</strong> event. We are
+                     waiting you at <strong>%event_location% </strong>on <strong>%event_start_date_time%</strong>.
+                     <br><br>Thank you for choosing our company,<br><strong>%company_name%</strong>');
+    }
+
+    /**
+     * Previous default body of the customer cart email, before the receipt link.
+     */
+    public static function getCustomerCartEmailPreviousContent(): string
+    {
+        return self::notificationTxt('<p>Dear <strong>%customer_full_name%</strong>,</p><p><br></p><p>You have successfully purchased several appointments. The details about your bookings are shown below.</p><p><br></p><p>%cart_appointments_details%.</p><p><br></p><p>Thank you for choosing our company,</p><p><strong>%company_name%</strong></p>');
+    }
+
+    /**
      * Array of default customer's notifications that are not time based
      *
      * @return array
      */
-    public static function getAppointmentCustomerNonTimeBasedEmailNotifications()
+    public static function getAppointmentCustomerNonTimeBasedEmailNotifications(): array
     {
         return [
             [
@@ -44,7 +78,7 @@ class NotificationsStrings
                 self::notificationTxt('Dear <strong>%customer_full_name%</strong>,<br><br>You have successfully scheduled
                      <strong>%service_name%</strong> appointment with <strong>%employee_full_name%</strong>. We are 
                      waiting you at <strong>%location_address% </strong>on <strong>%appointment_date_time%</strong>.
-                     <br><br>Thank you for choosing our company,<br><strong>%company_name%</strong>')
+                     <br><br>%payment_receipt_url%<br><br>Thank you for choosing our company,<br><strong>%company_name%</strong>')
             ],
             [
                 'name'       => 'customer_appointment_pending',
@@ -562,7 +596,7 @@ Thank you,
      *
      * @return array
      */
-    public static function getEventCustomerNonTimeBasedEmailNotifications()
+    public static function getEventCustomerNonTimeBasedEmailNotifications(): array
     {
         return [
             [
@@ -578,7 +612,7 @@ Thank you,
                 self::notificationTxt('Dear <strong>%customer_full_name%</strong>,<br><br>You have successfully scheduled
                      <strong>%event_name%</strong> event. We are
                      waiting you at <strong>%event_location% </strong>on <strong>%event_start_date_time%</strong>.
-                     <br><br>Thank you for choosing our company,<br><strong>%company_name%</strong>')
+                     <br><br>%payment_receipt_url%<br><br>Thank you for choosing our company,<br><strong>%company_name%</strong>')
             ],
             [
                 'name'       => 'customer_event_rejected',
@@ -1562,7 +1596,7 @@ Thank you,
      *
      * @return array
      */
-    public static function getCustomerCartEmailNotification()
+    public static function getCustomerCartEmailNotification(): array
     {
         return [
             'name'       => 'customer_cart',
@@ -1574,7 +1608,7 @@ Thank you,
             'sendTo'     => 'customer',
             'subject'    => self::notificationTxt('Cart Purchase'),
             'content'    =>
-            self::notificationTxt('<p>Dear <strong>%customer_full_name%</strong>,</p><p><br></p><p>You have successfully purchased several appointments. The details about your bookings are shown below.</p><p><br></p><p>%cart_appointments_details%.</p><p><br></p><p>Thank you for choosing our company,</p><p><strong>%company_name%</strong></p>')
+            self::notificationTxt('<p>Dear <strong>%customer_full_name%</strong>,</p><p><br></p><p>You have successfully purchased several appointments. The details about your bookings are shown below.</p><p><br></p><p>%cart_appointments_details%.</p><p><br></p><p>%payment_receipt_url%</p><p><br></p><p>Thank you for choosing our company,</p><p><strong>%company_name%</strong></p>')
         ];
     }
 

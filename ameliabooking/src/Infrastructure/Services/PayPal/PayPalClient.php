@@ -20,6 +20,14 @@ class PayPalClient
     private const LIVE_API_BASE    = 'https://api-m.paypal.com';
 
     /**
+     * PayPal-supported currencies that do not allow decimal amounts.
+     * Sending a decimal value (e.g. "1500.00") for these fails with DECIMAL_PRECISION.
+     *
+     * @see https://developer.paypal.com/reference/currency-codes/
+     */
+    private const ZERO_DECIMAL_CURRENCIES = ['HUF', 'JPY', 'TWD'];
+
+    /**
      * @var string
      */
     private string $clientId;
@@ -73,7 +81,7 @@ class PayPalClient
                 [
                     'amount'      => [
                         'currency_code' => $data['currency'],
-                        'value'         => number_format((float)$data['amount'], 2, '.', ''),
+                        'value'         => self::formatAmount((float)$data['amount'], (string)$data['currency']),
                     ],
                     'description' => !empty($data['description'])
                         ? substr($data['description'], 0, 127)
@@ -132,13 +140,25 @@ class PayPalClient
         $payload = [];
 
         if (!empty($data['amount'])) {
+            $currency = !empty($data['currency']) ? (string)$data['currency'] : 'USD';
+
             $payload['amount'] = [
-                'currency_code' => !empty($data['currency']) ? $data['currency'] : 'USD',
-                'value'         => number_format((float)$data['amount'], 2, '.', ''),
+                'currency_code' => $currency,
+                'value'         => self::formatAmount((float)$data['amount'], $currency),
             ];
         }
 
         return $this->request('POST', '/v2/payments/captures/' . urlencode($captureId) . '/refund', $payload);
+    }
+
+    /**
+     * Format an amount as a PayPal amount value string, with the number of decimals the currency allows.
+     */
+    public static function formatAmount(float $amount, string $currency): string
+    {
+        $decimals = in_array(strtoupper($currency), self::ZERO_DECIMAL_CURRENCIES, true) ? 0 : 2;
+
+        return number_format($amount, $decimals, '.', '');
     }
 
     /**

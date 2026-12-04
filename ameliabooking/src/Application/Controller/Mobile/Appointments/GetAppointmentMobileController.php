@@ -16,8 +16,6 @@ class GetAppointmentMobileController extends MobileV1Controller
         unset($params['source']);
 
         $command->setField('params', $params);
-        $command->setToken($request);
-        $this->forceCabinetContext($command);
 
         return $command;
     }

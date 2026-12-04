@@ -11,6 +11,7 @@ use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\Reservation\AppointmentReservationService;
 use AmeliaBooking\Application\Services\User\CustomerApplicationService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
+use AmeliaBooking\Application\Services\User\SensitiveDataService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
@@ -117,7 +118,7 @@ class GetAppointmentCommandHandler extends CommandHandler
 
         $timeZone = !empty($command->getField('params')['timeZone'])
             ? $command->getField('params')['timeZone']
-            : ($user && $user->getType() === Entities::PROVIDER ? $providerAS->getTimeZone($user) : null);
+            : ($user && $user->getType() === Entities::PROVIDER ? $providerAS->getUserTimeZone($user) : null);
 
         if ($timeZone) {
             $appointment->getBookingStart()->getValue()->setTimezone(new DateTimeZone($timeZone));
@@ -463,13 +464,26 @@ class GetAppointmentCommandHandler extends CommandHandler
 
         do_action('amelia_get_appointment', $appointmentArray);
 
+        $recurringArray = $recurringAppointments->toArray();
+
+        if ($userAS->isCustomer($user)) {
+            $appointmentArray = SensitiveDataService::stripStaffAppointmentFields($appointmentArray);
+
+            foreach ($recurringArray as $recurringKey => $recurringAppointmentArray) {
+                if (is_array($recurringAppointmentArray)) {
+                    $recurringArray[$recurringKey] = SensitiveDataService::stripStaffAppointmentFields(
+                        $recurringAppointmentArray
+                    );
+                }
+            }
+        }
 
         $result->setResult(CommandResult::RESULT_SUCCESS);
         $result->setMessage('Successfully retrieved appointment');
         $result->setData(
             [
                 Entities::APPOINTMENT => $appointmentArray,
-                'recurring'           => $recurringAppointments->toArray()
+                'recurring'           => $recurringArray
             ]
         );
 

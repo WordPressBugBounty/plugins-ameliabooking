@@ -10,6 +10,7 @@ use AmeliaBooking\Application\Services\Booking\AppointmentApplicationService;
 use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
+use AmeliaBooking\Application\Services\User\SensitiveDataService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Application\Services\Reservation\AppointmentReservationService;
 use AmeliaBooking\Domain\Collection\Collection;
@@ -45,7 +46,7 @@ class GetAppointmentsCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws AccessDeniedException
      */
-    public function handle(GetAppointmentsCommand $command)
+    public function handle(GetAppointmentsCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -84,7 +85,7 @@ class GetAppointmentsCommandHandler extends CommandHandler
 
         $params = $command->getField('params');
 
-        $isCabinetPage = $command->getPage() === 'cabinet';
+        $isCabinetPage = $command->isCabinetOrMobilePage();
 
         $isCalendarPage = $command->getPage() === 'calendar';
 
@@ -331,7 +332,7 @@ class GetAppointmentsCommandHandler extends CommandHandler
             if ($isCabinetPage || ($user && $user->getType() === Entities::PROVIDER)) {
                 $timeZone = !empty($params['timeZone'])
                     ? $params['timeZone']
-                    : ($user && $user->getType() === Entities::PROVIDER ? $providerAS->getTimeZone($user) : 'UTC');
+                    : ($user && $user->getType() === Entities::PROVIDER ? $providerAS->getUserTimeZone($user) : 'UTC');
 
                 $appointment->getBookingStart()->getValue()->setTimezone(new DateTimeZone($timeZone));
 
@@ -358,6 +359,10 @@ class GetAppointmentsCommandHandler extends CommandHandler
             $groupedAppointments[$date]['date'] = $date;
 
             $appointmentArray = $appointment->toArray();
+
+            if ($userAS->isCustomer($user)) {
+                $appointmentArray = SensitiveDataService::stripStaffAppointmentFields($appointmentArray);
+            }
 
             foreach ($appointmentArray['bookings'] as $key => $booking) {
                 $appointmentArray['bookings'][$key]['paymentSummary'] = $reservationService->getBookingPaymentSummary(CustomerBookingFactory::create($booking));
@@ -449,15 +454,25 @@ class GetAppointmentsCommandHandler extends CommandHandler
         do_action('amelia_get_appointments', $groupedAppointments);
 
 
+        $asArray = !empty($params['asArray']) && filter_var($params['asArray'], FILTER_VALIDATE_BOOLEAN);
+        $appointmentsArray = $asArray ? $appointments->toArray() : [];
+
+        if ($asArray && $userAS->isCustomer($user)) {
+            foreach ($appointmentsArray as $appointmentKey => $appointmentItem) {
+                if (is_array($appointmentItem)) {
+                    $appointmentsArray[$appointmentKey] = SensitiveDataService::stripStaffAppointmentFields(
+                        $appointmentItem
+                    );
+                }
+            }
+        }
+
         // TODO: Redesign - remove total, totalApproved, totalPending
         $result->setResult(CommandResult::RESULT_SUCCESS);
         $result->setMessage('Successfully retrieved appointments');
         $result->setData(
             [
-                Entities::APPOINTMENTS     =>
-                !empty($params['asArray']) && filter_var($params['asArray'], FILTER_VALIDATE_BOOLEAN) ?
-                    $appointments->toArray() :
-                    $groupedAppointments,
+                Entities::APPOINTMENTS     => $asArray ? $appointmentsArray : $groupedAppointments,
                 'availablePackageBookings' => $availablePackageBookings,
                 'emptyPackageBookings'     => !empty($emptyBookedPackages) ? $emptyBookedPackages->toArray() : [],
                 'occupied'                 => $occupiedTimes,

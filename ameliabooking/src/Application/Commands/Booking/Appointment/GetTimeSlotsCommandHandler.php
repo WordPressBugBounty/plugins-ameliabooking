@@ -5,6 +5,7 @@ namespace AmeliaBooking\Application\Commands\Booking\Appointment;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Services\TimeSlot\TimeSlotService as ApplicationTimeSlotService;
+use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Entity\User\Provider;
 use AmeliaBooking\Domain\Services\Entity\EntityService;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
@@ -50,6 +51,19 @@ class GetTimeSlotsCommandHandler extends CommandHandler
 
         $this->checkMandatoryFields($command);
 
+        if ($command->isMobilePage()) {
+            /** @var AbstractUser $user */
+            $user = $command->authorize();
+
+            if ($user->getType() === AbstractUser::USER_ROLE_PROVIDER) {
+                $command->setField('providerIds', [$user->getId()->getValue()]);
+            }
+        }
+
+        if (!$this->hasValidDatesAndTimeZones($command)) {
+            return $this->getInvalidParametersResult('Invalid time slots request');
+        }
+
         /** @var EntityService $entityService */
         $entityService = $this->container->get('domain.entity.service');
 
@@ -72,6 +86,7 @@ class GetTimeSlotsCommandHandler extends CommandHandler
             'totalPersons'         => $command->getField('persons'),
             'serviceDuration'      => $command->getField('serviceDuration'),
             'monthsLoad'           => $command->getField('monthsLoad'),
+            'weeksLoad'            => $command->getField('weeksLoad'),
             'startDateTime'        => $command->getField('startDateTime'),
             'endDateTime'          => $command->getField('endDateTime'),
             'queryTimeZone'        => $command->getField('queryTimeZone'),
@@ -128,6 +143,10 @@ class GetTimeSlotsCommandHandler extends CommandHandler
             $slotsEntities
         );
 
+        if (!$filteredSlotEntities->getServices()->keyExists($props['serviceId'])) {
+            return $this->getInvalidParametersResult('Invalid time slots request');
+        }
+
         /** @var Service $service */
         $service = $filteredSlotEntities->getServices()->getItem($props['serviceId']);
 
@@ -147,7 +166,14 @@ class GetTimeSlotsCommandHandler extends CommandHandler
 
         $monthsLoad = $props['monthsLoad'];
 
+        $weeksLoad = $props['weeksLoad'];
+
+        // a fixed number of weeks from the start date (List view pages), without searching ahead for free slots
+        $loadWeeksPeriod = $weeksLoad > 0 &&
+            !$props['endDateTime'];
+
         $loadGeneratedPeriod = $monthsLoad &&
+            !$loadWeeksPeriod &&
             !$props['endDateTime'];
 
         $timeZone = $props['queryTimeZone'] ?: DateTimeService::getTimeZone()->getName();
@@ -197,6 +223,24 @@ class GetTimeSlotsCommandHandler extends CommandHandler
             $startDateTime = $startDateTime < $minimumDateTime ? $minimumDateTime : $startDateTime;
 
             $endDateTime = $endDateTime > $maximumDateTime ? $maximumDateTime : $endDateTime;
+        }
+
+        if ($loadWeeksPeriod) {
+            $endDateTime = DateTimeService::getCustomDateTimeObject(
+                $startDateTime->format('Y-m-d H:i:s')
+            )->setTimezone(
+                new DateTimeZone($timeZone)
+            );
+
+            $endDateTime->modify('+' . ($weeksLoad * 7 - 1) . ' days');
+
+            $endDateTime->setTime(23, 59, 59);
+
+            if ($isFrontEndBooking && $endDateTime > $maximumDateTime) {
+                $endDateTime = clone $maximumDateTime;
+            }
+
+            $endDateTime->setTimezone(DateTimeService::getTimeZone());
         }
 
         // set initial search period if query dates are not set
@@ -398,6 +442,19 @@ class GetTimeSlotsCommandHandler extends CommandHandler
             $lastBookedProviderId = $appointmentRepository->getLastBookedEmployee($props['providerIds']);
         }
 
+        // searched period in the query time zone, so List view knows where the next weeks start
+        $period = null;
+
+        if ($weeksLoad > 0) {
+            $periodTimeZone = new DateTimeZone($timeZone);
+
+            $period = [
+                'start' => (clone $startDateTime)->setTimezone($periodTimeZone)->format('Y-m-d'),
+                'end'   => (clone $endDateTime)->setTimezone($periodTimeZone)->format('Y-m-d'),
+                'last'  => $endDateTime >= $maximumDateTime,
+            ];
+        }
+
         $resultData = [
           'slots' =>  $converted['available'] ?: $freeSlots['available'],
           'occupied' => $converted['occupied'] ?: $freeSlots['occupied'],
@@ -413,6 +470,7 @@ class GetTimeSlotsCommandHandler extends CommandHandler
           'lastBookedProviderId' => $lastBookedProviderId,
           'appCount' => $freeSlots['appCount'],
           'duration' => $freeSlots['duration'],
+          'period' => $period,
         ];
 
         $resultData = apply_filters('amelia_get_timeslots_filter', $resultData, $props);
@@ -431,9 +489,31 @@ class GetTimeSlotsCommandHandler extends CommandHandler
                 'lastProvider' => $resultData['lastBookedProviderId'],
                 'appCount' => $resultData['appCount'],
                 'duration' => $resultData['duration'],
+                'period' => $resultData['period'],
             ]
         );
 
         return $result;
+    }
+
+    private function hasValidDatesAndTimeZones(GetTimeSlotsCommand $command): bool
+    {
+        foreach (['queryTimeZone', 'timeZone'] as $field) {
+            $timeZone = (string)$command->getField($field);
+
+            if ($timeZone !== '' && !DateTimeService::isValidTimeZone($timeZone)) {
+                return false;
+            }
+        }
+
+        foreach (['startDateTime', 'endDateTime'] as $field) {
+            $dateTime = (string)$command->getField($field);
+
+            if ($dateTime !== '' && !DateTimeService::isValidDateTimeString($dateTime)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -1,7 +1,32 @@
 <template>
   <div class="am-advsc__wrapper" :style="cssVars">
+    <!-- Month / List Switch And Time Zone -->
+    <div v-if="props.viewSwitch" class="am-advsc__view-bar">
+      <div class="am-advsc__view-switch" role="group">
+        <span
+          v-for="view in viewOptions"
+          :key="view.value"
+          class="am-advsc__view-switch-option"
+          :class="{ 'am-advsc__view-switch-option-active': props.view === view.value }"
+          role="button"
+          tabindex="0"
+          :aria-pressed="props.view === view.value"
+          @click="changeView(view.value)"
+          @keydown.enter.prevent="changeView(view.value)"
+          @keydown.space.prevent="changeView(view.value)"
+        >
+          <span :class="view.icon" aria-hidden="true"></span>
+          {{ view.label }}
+        </span>
+      </div>
+      <span v-if="props.timeZone && timeZoneString" class="am-advsc__view-bar-time-zone">
+        {{ timeZoneString }}
+      </span>
+    </div>
+    <!-- /Month / List Switch And Time Zone -->
+
     <div
-      v-show="headerMonthOptions.length && calendarStartDate"
+      v-show="!isListView && headerMonthOptions.length && calendarStartDate"
       class="am-advsc__header"
       :class="[
         { 'am-advsc__header-mobile': checkScreen },
@@ -75,9 +100,15 @@
       </AmSelect>
     </div>
 
-    <div v-if="props.timeZone" class="am-advsc__time-zone">
+    <div v-if="props.timeZone && timeZoneString && !props.viewSwitch" class="am-advsc__time-zone">
       <span>{{ timeZoneString }}</span>
     </div>
+
+    <!-- List View Heading -->
+    <div v-if="isListView" class="am-advsc__list-heading">
+      {{ (props.viewLabels.availableDates || '').replace('{weeks}', calendarListState.weeks) }}
+    </div>
+    <!-- /List View Heading -->
 
     <div
       v-if="props.periodPricing && props.periodPricing.price && props.showEstimatedPricing"
@@ -97,7 +128,28 @@
       >
     </div>
 
+    <AmAdvancedSlotList
+      v-if="isListView"
+      :days="calendarListDays"
+      :selected-date="calendarEventDate"
+      :selected-time="calendarEventSlot"
+      :end-time="props.endTime"
+      :slot-duration="calendarSlotDuration"
+      :period-pricing="props.periodPricing"
+      :show-slot-pricing="props.showSlotPricing"
+      :show-people-waiting="props.showPeopleWaiting"
+      :label-waiting-list="props.labelWaitingList"
+      :labels="props.viewLabels"
+      :can-load-more="calendarListState.canLoadMore"
+      :loading-more="calendarListState.loadingMore"
+      :empty-weeks="calendarListState.emptyWeeks"
+      :mobile="checkScreen"
+      @select="listSlotSelected"
+      @more="emits('moreDates')"
+    ></AmAdvancedSlotList>
+
     <FullCalendar
+      v-else
       ref="advCalendarRef"
       class="am-advsc"
       :am-mobile="checkScreen"
@@ -105,7 +157,7 @@
       :options="options"
     ></FullCalendar>
 
-    <div v-if="shouldShowSlots" ref="slotsWrapper" class="am-advsc__slots-wrapper">
+    <div v-if="!isListView && shouldShowSlots" ref="slotsWrapper" class="am-advsc__slots-wrapper">
       <div class="am-advsc__slots-heading">
         {{ slotsHeading }}
       </div>
@@ -202,7 +254,12 @@
       </div>
     </div>
     <div
-      v-if="isDateSelected && !calendarEventSlots.length && !waitingListDisplayTimes.length"
+      v-if="
+        !isListView &&
+        isDateSelected &&
+        !calendarEventSlots.length &&
+        !waitingListDisplayTimes.length
+      "
       role="status"
       aria-live="polite"
       aria-atomic="true"
@@ -232,6 +289,7 @@ import AmButton from '../button/AmButton.vue'
 import AmIconArrowRight from '../icons/IconArrowRight.vue'
 import AmIconArrowLeft from '../icons/IconArrowLeft.vue'
 import AmOptionTemplate1 from '../../_components/select/parts/AmOptionTemplate1.vue'
+import AmAdvancedSlotList from './AmAdvancedSlotList.vue'
 
 // * Import from Vue
 import { ref, reactive, onBeforeMount, inject, computed, watch, onMounted, nextTick } from 'vue'
@@ -250,6 +308,7 @@ import { useColorTransparency } from '../../../assets/js/common/colorManipulatio
 import { useScrollTo } from '../../../assets/js/common/scrollElements.js'
 import { useSortedTimeStrings } from '../../../assets/js/common/helper.js'
 import { useFormattedPrice } from '../../../assets/js/common/formatting'
+import { CALENDAR_PERIOD_WEEKS } from '../../../assets/js/common/calendarView'
 
 /**
  * Component Props
@@ -259,6 +318,20 @@ const props = defineProps({
   initialView: {
     type: String,
     default: 'dayGridMonth',
+  },
+  // month / list
+  view: {
+    type: String,
+    default: 'month',
+  },
+  // the customer can switch between the Month and List view
+  viewSwitch: {
+    type: Boolean,
+    default: false,
+  },
+  viewLabels: {
+    type: Object,
+    default: () => ({}),
   },
   periodPricing: {
     type: Object,
@@ -408,6 +481,14 @@ let headerMonthOptions = ref([])
 let calYear = ref(1)
 let headerYearOption = reactive([])
 
+// * Calendar view
+let isListView = computed(() => props.view === 'list')
+
+let viewOptions = computed(() => [
+  { value: 'month', label: props.viewLabels.month, icon: 'am-icon-calendar' },
+  { value: 'list', label: props.viewLabels.list, icon: 'am-icon-list-bulleted' },
+])
+
 function selectDuration(duration) {
   emits('selectedDuration', duration)
 }
@@ -521,6 +602,10 @@ function renderedMonth(data) {
 }
 
 let calendarStartDate = inject('calendarStartDate')
+
+function calendarAspectRatio() {
+  return mobileS.value ? 1 : checkScreen.value ? 1.2 : 1.45
+}
 
 // * Amelia Calendar Options
 const options = ref({
@@ -652,7 +737,23 @@ const emits = defineEmits([
   'selectedDuration',
   'unselectDate',
   'waitingListSlot',
+  'changeView',
+  'moreDates',
 ])
+
+// * List view days and paging, provided by the parent
+let calendarListDays = inject('calendarListDays', ref([]))
+
+let calendarListState = inject(
+  'calendarListState',
+  ref({ canLoadMore: false, loadingMore: false, weeks: CALENDAR_PERIOD_WEEKS, emptyWeeks: 0 }),
+)
+
+function changeView(view) {
+  if (view !== props.view) {
+    emits('changeView', view)
+  }
+}
 
 let calendarEventSlots = inject('calendarEventSlots')
 
@@ -774,6 +875,11 @@ function calendarDayHeaderClassBuilder(data) {
 }
 
 watch(calendarStartDate, () => {
+  // the List view has no calendar
+  if (!advCalendarRef.value) {
+    return
+  }
+
   const advCalendar = advCalendarRef.value.getApi()
 
   advCalendar.gotoDate(calendarStartDate.value)
@@ -781,9 +887,24 @@ watch(calendarStartDate, () => {
   syncHeaderFromCalendar()
 })
 
+// The calendar is created again when the List view switches back to it, so it gets the current
+// date, size and header
+watch(isListView, (listView) => {
+  if (listView) {
+    return
+  }
+
+  options.value.initialDate = calendarStartDate.value
+
+  options.value.aspectRatio = calendarAspectRatio()
+
+  initHeader()
+})
+
 // iOS: ensure first available slot auto-selects once slots load, and keep heading in sync
 watch(calendarEventSlots, (val) => {
-  if (!iOS() || !isDateSelected.value) return
+  // List view selects the date and the time with one click
+  if (!iOS() || !isDateSelected.value || isListView.value) return
 
   const hasSlots = Array.isArray(val) && val.length > 0
 
@@ -1089,11 +1210,24 @@ function slotSelected(slot) {
   emits('selectedTime', slot.time)
 }
 
+// * Click on a List view slot selects its date and the time
+function listSlotSelected(date, slot) {
+  if (!isDateSelected.value || calendarEventDate.value !== date) {
+    isDateSelected.value = true
+
+    emits('selectedDate', date)
+  }
+
+  slotsHeading.value = getFrontedFormattedDate(date)
+
+  slotSelected(slot)
+}
+
 window.addEventListener('resize', resize)
 // * resize function
 function resize() {
   if (advCalendarRef.value) {
-    advCalendarRef.value.options.aspectRatio = mobileS.value ? 1 : checkScreen.value ? 1.2 : 1.45
+    advCalendarRef.value.options.aspectRatio = calendarAspectRatio()
     advCalendarRef.value.getApi().render()
 
     if (shortLocale === 'zh' || shortLocale === 'ja') {
@@ -1245,6 +1379,9 @@ const cssVars = computed(() => {
       0.8,
     ),
     '--am-c-advsc-bgr-op10': useColorTransparency(amColors.value.colorMainText, 0.1),
+    // Month / List switch
+    '--am-c-advsc-switch-bgr': useColorTransparency(amColors.value.colorMainText, 0.06),
+    '--am-c-advsc-switch-active-bgr': amColors.value.colorMainBgr,
     '--am-c-cal-init': amColors.value.colorCalCell,
     '--am-c-cal-init-text': amColors.value.colorCalCellText,
     '--am-c-cal-init-op10': useColorTransparency(amColors.value.colorCalCell, 0.1),
@@ -1263,15 +1400,14 @@ const cssVars = computed(() => {
   }
 })
 
-/**
- * Lifecycle Hooks
- */
-onBeforeMount(() => {
+function initHeader() {
   let minimumDate = moment(props.calendarMinimumDate, 'YYYY-MM-DD HH:mm')
   let maximumDate = moment(props.calendarMaximumDate, 'YYYY-MM-DD HH:mm')
 
   let pastYears = parseInt(minimumDate.format('YYYY'))
   let futureYears = parseInt(maximumDate.format('YYYY'))
+
+  headerYearOption.splice(0)
 
   for (pastYears; pastYears <= futureYears; pastYears++) {
     headerYearOption.push(pastYears)
@@ -1286,11 +1422,18 @@ onBeforeMount(() => {
   headerMonthOptions.value = getHeaderMonths(year)
 
   calYear.value = year
+}
+
+/**
+ * Lifecycle Hooks
+ */
+onBeforeMount(() => {
+  initHeader()
 })
 
 onMounted(() => {
   if (advCalendarRef.value) {
-    advCalendarRef.value.options.aspectRatio = mobileS.value ? 1 : checkScreen.value ? 1.2 : 1.45
+    advCalendarRef.value.options.aspectRatio = calendarAspectRatio()
 
     if (shortLocale === 'zh' || shortLocale === 'ja') {
       document.querySelectorAll('.fc-daygrid-day-number').forEach((el) => {
@@ -1376,6 +1519,85 @@ $amCalClass: am-advsc;
         color: var(--am-c-advsc-cell-text);
         padding: 4px 8px;
       }
+    }
+
+    // Month / List switch and the time zone
+    &__view-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0 0 16px;
+
+      &-time-zone {
+        font-size: 13px;
+        font-weight: 400;
+        line-height: 1;
+        background-color: var(--am-c-advsc-cell-bgr);
+        border-radius: 8px;
+        color: var(--am-c-advsc-cell-text);
+        padding: 4px 8px;
+        margin-inline-start: auto;
+      }
+    }
+
+    // Segmented control
+    &__view-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 8px;
+      background-color: var(--am-c-advsc-switch-bgr);
+
+      &-option {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1.4;
+        color: var(--am-c-advsc-text);
+        opacity: 0.8;
+        border-radius: 6px;
+        padding: 5px 12px;
+        cursor: pointer;
+        transition:
+          background-color 0.2s ease-in-out,
+          color 0.2s ease-in-out;
+
+        [class^='am-icon-'] {
+          font-size: 18px;
+        }
+
+        &:hover {
+          opacity: 1;
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--am-c-cal-selected);
+          outline-offset: 1px;
+        }
+
+        &-active {
+          color: var(--am-c-cal-init-text);
+          background-color: var(--am-c-advsc-switch-active-bgr);
+          box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12);
+          opacity: 1;
+          cursor: default;
+        }
+      }
+    }
+
+    // "Next 4 weeks · available dates only"
+    &__list-heading {
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.4;
+      color: var(--am-c-advsc-text);
+      opacity: 0.8;
+      margin: 12px 0;
     }
 
     &__period-pricing {

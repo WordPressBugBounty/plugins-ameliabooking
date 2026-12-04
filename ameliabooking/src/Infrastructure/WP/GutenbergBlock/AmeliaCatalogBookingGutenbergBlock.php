@@ -58,7 +58,7 @@ class AmeliaCatalogBookingGutenbergBlock extends GutenbergBlock
     /**
      * Register Amelia Booking block for Gutenberg
      */
-    public static function registerBlockType()
+    public static function registerBlockType(): void
     {
         // Enqueue shared icon and styles
         parent::enqueueSharedIcon();
@@ -67,7 +67,8 @@ class AmeliaCatalogBookingGutenbergBlock extends GutenbergBlock
         wp_enqueue_script(
             'amelia_catalog_booking_gutenberg_block',
             AMELIA_URL . 'public/js/gutenberg/amelia-catalog-booking/amelia-catalog-booking-gutenberg.js',
-            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon')
+            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon'),
+            AMELIA_VERSION
         );
 
         wp_localize_script(
@@ -79,11 +80,10 @@ class AmeliaCatalogBookingGutenbergBlock extends GutenbergBlock
             )
         );
 
-        self::localizePreviewImages(
+        self::localizePreviewImage(
             'amelia_catalog_booking_gutenberg_block',
             'wpAmeliaCatalogBookingPreview',
-            'cbf-preview.svg',
-            'cbf-mobile-preview.svg'
+            'cbf-preview.webp'
         );
     }
 }

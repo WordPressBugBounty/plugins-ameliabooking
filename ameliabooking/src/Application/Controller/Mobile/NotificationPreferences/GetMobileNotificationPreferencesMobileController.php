@@ -20,9 +20,6 @@ class GetMobileNotificationPreferencesMobileController extends MobileV1Controlle
     {
         $command = new GetMobileNotificationPreferencesCommand($args);
 
-        $command->setToken($request);
-        $this->forceCabinetContext($command);
-
         return $command;
     }
 }

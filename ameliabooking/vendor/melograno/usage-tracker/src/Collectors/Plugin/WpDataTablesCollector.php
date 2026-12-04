@@ -170,6 +170,7 @@ class WpDataTablesCollector extends BaseCollector implements ConsentNoticeCollec
 
         $rawTier = $this->resolveLicenseTier();
         $data['license'] = self::normalizeLicenseTier($rawTier);
+        $data['license_activated'] = $this->resolveLicenseActivated();
 
         $data['tables_count'] = $this->resolveContentCount('table');
         $data['charts_count'] = $this->resolveContentCount('chart');
@@ -191,6 +192,9 @@ class WpDataTablesCollector extends BaseCollector implements ConsentNoticeCollec
             if ($featureTelemetry['skins'] !== []) {
                 $data['skins'] = $featureTelemetry['skins'];
             }
+            if (($featureTelemetry['file_source_actions'] ?? []) !== []) {
+                $data['file_source_actions'] = $featureTelemetry['file_source_actions'];
+            }
             // Empty PHP arrays become JSON [] and fail BI object validation.
             $data['features'] = $featureTelemetry['features'] === []
                 ? new \stdClass()
@@ -208,6 +212,7 @@ class WpDataTablesCollector extends BaseCollector implements ConsentNoticeCollec
     /**
      * @return array{
      *     skins: array<string, int>,
+     *     file_source_actions?: array<string, int>,
      *     features: array<string, bool>,
      *     feature_metrics: array<string, array{usage_count: int}>
      * }|null
@@ -262,6 +267,14 @@ class WpDataTablesCollector extends BaseCollector implements ConsentNoticeCollec
         }
 
         return wdtmcp_detect_tier_from_features(wdtmcp_detect_integrations());
+    }
+
+    /**
+     * Store-validated purchase-code activation (option wdtActivated).
+     */
+    protected function resolveLicenseActivated(): bool
+    {
+        return (bool) get_option('wdtActivated');
     }
 
     private function isLitePluginInstall(): bool

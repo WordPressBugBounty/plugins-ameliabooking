@@ -7,17 +7,14 @@
 
 namespace AmeliaBooking\Application\Services\Placeholder;
 
-use AmeliaBooking\Domain\Entity\User\AbstractUser;
-use Exception;
 use Interop\Container\Exception\ContainerException;
-use Slim\Exception\ContainerValueNotFoundException;
 
 /**
  * Class BasicPackagePlaceholderService
  *
  * @package AmeliaBooking\Application\Services\Placeholder
  */
-class BasicPackagePlaceholderService extends AppointmentPlaceholderService
+class BasicPackagePlaceholderService extends AbstractPackagePlaceholderService
 {
     /**
      * @return array
@@ -29,35 +26,6 @@ class BasicPackagePlaceholderService extends AppointmentPlaceholderService
         return [];
     }
 
-    /** @noinspection MoreThanThreeArgumentsInspection */
-    /**
-     * @param array        $package
-     * @param int          $bookingKey
-     * @param string       $type
-     * @param AbstractUser $customer
-     * @param array        $allBookings
-     * @param bool         $invoice
-     * @param string       $notificationType
-     *
-     * @return array
-     *
-     * @throws ContainerValueNotFoundException
-     * @throws ContainerException
-     * @throws Exception
-     */
-    public function getPlaceholdersData(
-        $package,
-        $bookingKey = null,
-        $type = null,
-        $customer = null,
-        $allBookings = null,
-        $invoice = false,
-        $notificationType = null,
-        $notificationContent = null
-    ): array {
-        return [];
-    }
-
     /**
      * @param array $entity
      *
@@ -66,7 +34,7 @@ class BasicPackagePlaceholderService extends AppointmentPlaceholderService
      * @param int    $userId
      * @return array
      */
-    public function reParseContentForProvider($entity, $subject, $body, $userId)
+    public function reParseContentForProvider($entity, $subject, $body, $userId): array
     {
         return [
             'body'    => '',

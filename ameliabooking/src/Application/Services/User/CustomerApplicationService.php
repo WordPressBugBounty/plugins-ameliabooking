@@ -20,6 +20,7 @@ use AmeliaBooking\Domain\Entity\User\Customer;
 use AmeliaBooking\Domain\Factory\User\UserFactory;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
+use AmeliaBooking\Domain\ValueObjects\String\Email;
 use AmeliaBooking\Domain\ValueObjects\String\Name;
 use AmeliaBooking\Domain\ValueObjects\String\Phone;
 use AmeliaBooking\Infrastructure\Common\Container;
@@ -56,13 +57,14 @@ class CustomerApplicationService extends UserApplicationService
     }
 
     /**
-     * @param array $fields
+     * @param array             $fields
+     * @param AbstractUser|null $currentUser Caller; defaults to the logged-in WP user
      *
      * @return CommandResult
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function createCustomer($fields): CommandResult
+    public function createCustomer($fields, ?AbstractUser $currentUser = null): CommandResult
     {
         $result = new CommandResult();
 
@@ -71,8 +73,10 @@ class CustomerApplicationService extends UserApplicationService
 
         $fields['type'] = Entities::CUSTOMER;
 
-        /** @var AbstractUser|null $currentUser */
-        $currentUser = $this->container->get('logged.in.user');
+        if ($currentUser === null) {
+            /** @var AbstractUser|null $currentUser */
+            $currentUser = $this->container->get('logged.in.user');
+        }
 
         // Linking to an existing WP user is admin/manager only. A provider-cabinet
         // token can add customers, but must not attach them to someone else's account.
@@ -87,7 +91,15 @@ class CustomerApplicationService extends UserApplicationService
             return $result;
         }
 
-        if ((int)$fields['externalId'] && !$userAS->isRoleForExternalIdAllowed((int)$fields['externalId'], Entities::CUSTOMER)) {
+        if (!empty($fields['externalId']) && $userAS->isWpUserLinkedToAnotherUser((int)$fields['externalId'])) {
+            $result->setResult(CommandResult::RESULT_CONFLICT);
+            $result->setMessage('This WordPress user is already linked to another Amelia user.');
+            $result->setData([]);
+
+            return $result;
+        }
+
+        if (!empty($fields['externalId']) && !$userAS->isRoleForExternalIdAllowed((int)$fields['externalId'], Entities::CUSTOMER)) {
             $result->setResult(CommandResult::RESULT_ERROR);
             $result->setMessage('Could not create user.');
 
@@ -103,7 +115,21 @@ class CustomerApplicationService extends UserApplicationService
         if ($oldUser = $userRepository->getByEmail($user->getEmail()->getValue())) {
             $result->setResult(CommandResult::RESULT_CONFLICT);
             $result->setMessage('Email already exist.');
-            $result->setData('This email is already in use.');
+            $result->setData(['emailError' => true]);
+
+            return $result;
+        }
+
+        if (
+            $userAS->isWpUserMatchLinkedToAnotherUser(
+                isset($fields['externalId']) ? $fields['externalId'] : null,
+                $user->getEmail()->getValue(),
+                $currentUser
+            )
+        ) {
+            $result->setResult(CommandResult::RESULT_CONFLICT);
+            $result->setMessage('This WordPress user is already linked to another Amelia user.');
+            $result->setData([]);
 
             return $result;
         }
@@ -125,7 +151,9 @@ class CustomerApplicationService extends UserApplicationService
                 isset($fields['externalId']) ? $fields['externalId'] : null,
                 $userId,
                 $user,
-                Entities::CUSTOMER
+                Entities::CUSTOMER,
+                null,
+                $currentUser
             );
 
             $result->setResult(CommandResult::RESULT_SUCCESS);
@@ -175,14 +203,20 @@ class CustomerApplicationService extends UserApplicationService
      * @param CommandResult $result
      * @param bool          $validateUserName
      * @param bool          $updateExisting
+     * @param string        $requestType
      *
-     * @return Customer
+     * @return AbstractUser
      *
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function getNewOrExistingCustomer($userData, $result, $validateUserName, $updateExisting = true)
-    {
+    public function getNewOrExistingCustomer(
+        $userData,
+        $result,
+        $validateUserName,
+        $updateExisting = true,
+        string $requestType = Entities::APPOINTMENT
+    ): AbstractUser {
         /** @var AbstractUser $loggedInUser */
         $loggedInUser = $this->container->get('logged.in.user');
 
@@ -245,37 +279,72 @@ class CustomerApplicationService extends UserApplicationService
                 $result->setData($userWithSameMail ? ['emailError' => true] : ['phoneError' => true]);
             } else {
                 if ($updateExisting) {
-                    if (empty($userWithSameValue->getEmail()->getValue()) && !empty($user->getEmail())) {
-                        $userRepository->updateFieldById(
-                            $userWithSameValue->getId()->getValue(),
-                            $user->getEmail()->getValue(),
-                            'email'
+                    /** @var Id|null $matchedCustomerId */
+                    $matchedCustomerId = $userWithSameValue->getId();
+                    $canUpdateExistingProfile = false;
+
+                    if ($matchedCustomerId && $matchedCustomerId->getValue()) {
+                        /** @var BookingApplicationService $bookingAS */
+                        $bookingAS = $this->container->get('application.booking.booking.service');
+                        $canUpdateExistingProfile = $bookingAS->canUseExistingCustomerData(
+                            $matchedCustomerId->getValue(),
+                            $requestType
                         );
-                        $userWithSameValue->setEmail($user->getEmail());
                     }
 
-                    if (
-                        empty($userWithSameValue->getPhone() ? $userWithSameValue->getPhone()->getValue() : null) &&
-                        !empty($user->getPhone() ? $user->getPhone()->getValue() : null)
-                    ) {
-                        $userRepository->updateFieldById(
-                            $userWithSameValue->getId()->getValue(),
-                            $user->getPhone()->getValue(),
-                            'phone'
-                        );
-                        $userWithSameValue->setPhone(new Phone($user->getPhone()->getValue()));
+                    if ($canUpdateExistingProfile) {
+                        /** @var Email|null $customerEmail */
+                        $customerEmail = $userWithSameValue->getEmail();
+                        /** @var Email|null $requestEmail */
+                        $requestEmail = $user->getEmail();
+
+                        $existingEmail = $customerEmail
+                            ? trim((string)$customerEmail->getValue())
+                            : '';
+                        $incomingEmail = $requestEmail
+                            ? trim((string)$requestEmail->getValue())
+                            : '';
 
                         if (
-                            empty($userWithSameValue->getCountryPhoneIso() ? $userWithSameValue->getCountryPhoneIso()->getValue() : null) &&
-                            !empty($user->getCountryPhoneIso() ? $user->getCountryPhoneIso()->getValue() : null)
+                            $existingEmail === '' &&
+                            $incomingEmail !== '' &&
+                            isset($bookingAS) &&
+                            $bookingAS->canBackfillExistingCustomerEmail(
+                                $matchedCustomerId ? $matchedCustomerId->getValue() : null,
+                                $requestType
+                            )
                         ) {
                             $userRepository->updateFieldById(
                                 $userWithSameValue->getId()->getValue(),
-                                $user->getCountryPhoneIso()->getValue(),
-                                'countryPhoneIso'
+                                $incomingEmail,
+                                'email'
                             );
+                            $userWithSameValue->setEmail(new Email($incomingEmail));
+                        }
 
-                            $userWithSameValue->setCountryPhoneIso(new Name($user->getCountryPhoneIso()->getValue()));
+                        if (
+                            empty($userWithSameValue->getPhone() ? $userWithSameValue->getPhone()->getValue() : null) &&
+                            !empty($user->getPhone() ? $user->getPhone()->getValue() : null)
+                        ) {
+                            $userRepository->updateFieldById(
+                                $userWithSameValue->getId()->getValue(),
+                                $user->getPhone()->getValue(),
+                                'phone'
+                            );
+                            $userWithSameValue->setPhone(new Phone($user->getPhone()->getValue()));
+
+                            if (
+                                empty($userWithSameValue->getCountryPhoneIso() ? $userWithSameValue->getCountryPhoneIso()->getValue() : null) &&
+                                !empty($user->getCountryPhoneIso() ? $user->getCountryPhoneIso()->getValue() : null)
+                            ) {
+                                $userRepository->updateFieldById(
+                                    $userWithSameValue->getId()->getValue(),
+                                    $user->getCountryPhoneIso()->getValue(),
+                                    'countryPhoneIso'
+                                );
+
+                                $userWithSameValue->setCountryPhoneIso(new Name($user->getCountryPhoneIso()->getValue()));
+                            }
                         }
                     }
                 }

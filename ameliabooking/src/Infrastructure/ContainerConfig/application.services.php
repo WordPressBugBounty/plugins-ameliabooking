@@ -175,10 +175,10 @@ $entries['application.reservation.appointment.service'] = function ($c) {
  *
  * @param Container $c
  *
- * @return AmeliaBooking\Application\Services\Reservation\PackageReservationService
+ * @return AmeliaBooking\Application\Services\Reservation\AbstractPackageReservationService
  */
 $entries['application.reservation.package.service'] = function ($c) {
-    return new AmeliaBooking\Application\Services\Reservation\PackageReservationService($c);
+    return AmeliaBooking\Infrastructure\Licence\ApplicationService::getPackageReservationService($c);
 };
 
 /**
@@ -424,6 +424,17 @@ $entries['application.mobile.pushNotification.service'] = function ($c) {
 };
 
 /**
+ * Mobile Permission Service
+ *
+ * @param Container $c
+ *
+ * @return AmeliaBooking\Application\Services\Mobile\MobilePermissionService
+ */
+$entries['application.mobile.permission.service'] = function ($c) {
+    return new AmeliaBooking\Application\Services\Mobile\MobilePermissionService($c);
+};
+
+/**
  * SMS Notification Service
  *
  * @param Container $c
@@ -473,10 +484,10 @@ $entries['application.placeholder.appointments.service'] = function ($c) {
  *
  * @param Container $c
  *
- * @return \AmeliaBooking\Application\Services\Placeholder\PackagePlaceholderService
+ * @return \AmeliaBooking\Application\Services\Placeholder\AbstractPackagePlaceholderService
  */
 $entries['application.placeholder.package.service'] = function ($c) {
-    return new AmeliaBooking\Application\Services\Placeholder\PackagePlaceholderService($c);
+    return AmeliaBooking\Infrastructure\Licence\ApplicationService::getPackagePlaceholderService($c);
 };
 
 /**
@@ -587,6 +598,28 @@ $entries['application.stripe.webhook.registration.service'] = function ($c) {
  */
 $entries['application.invoice.service'] = function ($c) {
     return AmeliaBooking\Infrastructure\Licence\ApplicationService::getInvoiceService($c);
+};
+
+/**
+ * Invoice amounts, rounded to cents (PDF, XML and Finance)
+ *
+ * @return AmeliaBooking\Application\Services\Invoice\InvoiceAmountService
+ */
+$entries['application.invoice.amount.service'] = function () {
+    return new AmeliaBooking\Application\Services\Invoice\InvoiceAmountService();
+};
+
+/**
+ * XML invoice (UBL). generateXml() starts a new document on every call.
+ *
+ * @param Container $c
+ *
+ * @return AmeliaBooking\Application\Services\Invoice\XMLInvoiceService
+ */
+$entries['application.invoice.xml.service'] = function ($c) {
+    return new AmeliaBooking\Application\Services\Invoice\XMLInvoiceService(
+        $c->get('application.invoice.amount.service')
+    );
 };
 
 /**

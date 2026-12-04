@@ -27,7 +27,7 @@ import eventWaitingListOptions from '../../../store/modules/eventWaitingListOpti
 import stepByStepFilters from '../../../store/modules/stepByStepFilters.js'
 import appointmentWaitingListOptions from '../../../store/modules/appointmentWaitingListOptions'
 
-import { provide, ref, reactive, readonly } from 'vue'
+import { provide, inject, ref, reactive, readonly, watch } from 'vue'
 import VueGtag from 'vue-gtag'
 import { MazUi } from 'maz-ui/plugins'
 import { mazUi as mazUiThemePreset } from '@maz-ui/themes/presets/mazUi'
@@ -71,6 +71,15 @@ const WpaEventsLandingFormWrapper = defineAsyncComponent({
 
 const DialogForms = defineAsyncComponent({
   loader: () => import('../../../views/public/Dialog/DialogForms.vue'),
+  // * Rendered in place of the popup when its chunk fails to load, so held trigger clicks are let go
+  errorComponent: {
+    props: ['error'],
+    setup() {
+      inject('isLoadFailed').value = true
+
+      return () => null
+    },
+  },
 })
 
 const CustomerPanelWrapper = defineAsyncComponent({
@@ -168,7 +177,13 @@ if (!registerAmeliaIvyFormsHook()) {
   window.addEventListener('ivyforms:ready', () => registerAmeliaIvyFormsHook(), { once: true })
 }
 
-let isMounted = ref(false)
+function getTriggerButtons(shortCodeData) {
+  return (
+    shortCodeData.trigger_type && shortCodeData.trigger_type === 'class'
+      ? [...document.getElementsByClassName(shortCodeData.trigger)]
+      : [document.getElementById(shortCodeData.trigger)]
+  ).filter((btn) => !!btn)
+}
 
 function getMazLocale() {
   const locale = Array.isArray(window.localeLanguage) ? window.localeLanguage[0] : ''
@@ -185,18 +200,37 @@ if (window.ameliaShortcodeDataTriggered !== undefined) {
   window.ameliaShortcodeDataTriggered.forEach((shortCodeData) => {
     // * Shortcodes that are rendered in Amelia Popup
     if (shortCodeData.in_dialog) {
+      // * Until the popup component attaches its own click listener, clicks on external buttons are
+      // * held by the inline script printed with the shortcode (view/frontend/popup-trigger.inc.php),
+      // * which runs before this file, so a click during page load is not lost. Replay it once mounted
+      let releaseEarlyClick = (replay) => {
+        let clicks = window.ameliaPopupTriggerClicks
+
+        if (!clicks) {
+          return
+        }
+
+        clicks.ready[shortCodeData.counter] = true
+
+        let pendingClickButton = clicks.pending[shortCodeData.counter]
+
+        delete clicks.pending[shortCodeData.counter]
+
+        getTriggerButtons(shortCodeData).forEach((btn) => {
+          btn.classList.remove('amelia-popup-trigger-loading')
+          btn.removeAttribute('aria-busy')
+        })
+
+        if (replay && pendingClickButton) {
+          pendingClickButton.dispatchEvent(new Event('click'))
+        }
+      }
+
       // * Collection of all external buttons that are connected to "Amelia popup"
       let externalButtonsLoading = setInterval(() => {
-        let externalButtons =
-          shortCodeData.trigger_type && shortCodeData.trigger_type === 'class'
-            ? [...document.getElementsByClassName(shortCodeData.trigger)]
-            : [document.getElementById(shortCodeData.trigger)]
+        let externalButtons = getTriggerButtons(shortCodeData)
 
-        if (
-          externalButtons.length > 0 &&
-          externalButtons[0] !== null &&
-          typeof externalButtons[0] !== 'undefined'
-        ) {
+        if (externalButtons.length > 0) {
           clearInterval(externalButtonsLoading)
 
           // * Detect if form loaded from redirection
@@ -216,35 +250,32 @@ if (window.ameliaShortcodeDataTriggered !== undefined) {
           }
 
           // * vue creation
-          createAmelia(shortCodeData)
+          let popup = createAmelia(shortCodeData)
 
-          // * Made the buttons invisible because amelia components are not fully loaded
-          externalButtons.forEach((btn) => {
-            btn.style.pointerEvents = 'none'
-          })
+          // * No popup app was created for this shortcode, so nothing will take over the clicks
+          if (!popup) {
+            releaseEarlyClick(false)
+            return
+          }
 
-          // Create a timeout to prevent buttons from being permanently disabled
-          let componentLoadTimeout
-
-          let componentsLoaded = setInterval(() => {
-            if (isMounted.value) {
-              clearInterval(componentsLoaded)
-              clearTimeout(componentLoadTimeout)
-              // * Made the buttons visible because amelia components are fully loaded
-              externalButtons.forEach((btn) => {
-                btn.style.removeProperty('pointer-events')
-              })
-            }
-          }, 250)
-
-          // Safety timeout - if components don't load within 12 seconds, enable buttons anyway
-          componentLoadTimeout = setTimeout(() => {
-            clearInterval(componentsLoaded)
-            console.warn('Amelia components loading timeout')
-            externalButtons.forEach((btn) => {
-              btn.style.removeProperty('pointer-events')
-            })
-          }, 12000)
+          // * Popup component listens to the buttons once mounted, hand over the held click then.
+          // * Clicks stay held until that point however long it takes, otherwise on a slow
+          // * connection the click would be replayed before anything listens to it and get lost.
+          // * If the popup fails to load nothing would handle the click, so only let the buttons go.
+          // * Popup is mounted already when another popup on the page has loaded its chunk before
+          if (popup.isMounted.value) {
+            releaseEarlyClick(true)
+          } else {
+            let stopWatchingMount = watch(
+              [popup.isMounted, popup.isLoadFailed],
+              ([mounted, loadFailed]) => {
+                if (mounted || loadFailed) {
+                  stopWatchingMount()
+                  releaseEarlyClick(mounted)
+                }
+              },
+            )
+          }
         }
       }, 250)
     } else if (!shortCodeData.ivy) {
@@ -374,6 +405,10 @@ function createAmelia(shortcodeData) {
 
   let wpAmeliaTimeZones = 'wpAmeliaTimeZones' in window ? window.wpAmeliaTimeZones : []
 
+  // * Flags for determination when popup component of this shortcode is fully loaded, or failed to load
+  let isMounted = ref(false)
+  let isLoadFailed = ref(false)
+
   let app = createApp({
     setup() {
       const baseURLs = reactive(window.wpAmeliaUrls)
@@ -391,6 +426,7 @@ function createAmelia(shortcodeData) {
       provide('shortcodeData', readonly(ref(shortcodeData)))
       provide('licence', licence)
       provide('isMounted', isMounted)
+      provide('isLoadFailed', isLoadFailed)
       provide('ameliaMountElement', mountElement)
     },
     // * Explicit render, so Vue never uses the container's innerHTML as the root template
@@ -425,6 +461,9 @@ function createAmelia(shortcodeData) {
       preset: mazUiThemePreset,
       strategy: 'runtime',
       darkModeStrategy: 'class',
+      // Light only - otherwise maz-ui toggles the "dark" class on the host page's <html>
+      mode: 'light',
+      colorMode: 'light',
     },
     translations: {
       locale: getMazLocale(),
@@ -558,6 +597,8 @@ function createAmelia(shortcodeData) {
       }),
     )
     .mount(mountElement)
+
+  return { isMounted, isLoadFailed }
 }
 
 window.amelia = { load: createAmelia }

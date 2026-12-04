@@ -55,7 +55,7 @@ class AmeliaCatalogGutenbergBlock extends GutenbergBlock
     /**
      * Register Amelia Catalog block for gutenberg
      */
-    public static function registerBlockType()
+    public static function registerBlockType(): void
     {
         // Enqueue shared icon and styles
         parent::enqueueSharedIcon();
@@ -64,7 +64,8 @@ class AmeliaCatalogGutenbergBlock extends GutenbergBlock
         wp_enqueue_script(
             'amelia_catalog_gutenberg_block',
             AMELIA_URL . 'public/js/gutenberg/amelia-catalog/amelia-catalog-gutenberg.js',
-            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon')
+            array('wp-blocks', 'wp-components', 'wp-element', 'wp-block-editor', 'amelia_block_icon'),
+            AMELIA_VERSION
         );
 
         wp_enqueue_style(

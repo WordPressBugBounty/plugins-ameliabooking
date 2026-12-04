@@ -10,6 +10,7 @@ use AmeliaBooking\Application\Services\Deposit\AbstractDepositApplicationService
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\TimeSlot\TimeSlotService as ApplicationTimeSlotService;
 use AmeliaBooking\Application\Services\Zoom\AbstractZoomApplicationService;
+use AmeliaBooking\Application\Services\WaitingList\WaitingListService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\BookingUnavailableException;
 use AmeliaBooking\Domain\Common\Exceptions\CustomerBookedException;
@@ -184,11 +185,8 @@ class AppointmentApplicationService
      * @return Appointment|null
      * @throws QueryExecutionException
      */
-    public function getAlreadyBookedAppointment($appointmentData, $isFrontEndBooking, $service)
+    public function getAlreadyBookedAppointment($appointmentData, $isFrontEndBooking, $service): ?Appointment
     {
-        /** @var AppointmentRepository $appointmentRepo */
-        $appointmentRepo = $this->container->get('domain.booking.appointment.repository');
-
         /** @var SettingsService $settingsDS */
         $settingsDS = $this->container->get('domain.settings.service');
 
@@ -199,8 +197,13 @@ class AppointmentApplicationService
 
         // AMR-1474: avoid reusing canceled capacity-1 appointments on frontend so they do not look like group bookings.
         // Exception (AMR-2358): still reuse when waitlist customers remain on that appointment.
+        $isWaitingRequest = ($appointmentData['bookings'][0]['status'] ?? null) === BookingStatus::WAITING;
+
+        /** @var Appointment|null $canceledAppointment */
+        $canceledAppointment = null;
+
         $avoidReuseCanceledCapacityOne =
-            ($appointmentData['bookings'][0]['status'] ?? null) !== BookingStatus::WAITING &&
+            !$isWaitingRequest &&
             $service->getMaxCapacity()->getValue() === 1 &&
             (
                 ($appointmentData['bookings'][0]['status'] ?? null) === BookingStatus::APPROVED ||
@@ -217,19 +220,16 @@ class AppointmentApplicationService
                 throw new InvalidArgumentException("Number of persons must be a positive number");
             }
 
-            $personsCount += (int)$bookingData['persons'];
+            if (($bookingData['status'] ?? null) !== BookingStatus::WAITING) {
+                $personsCount += (int)$bookingData['persons'];
+            }
         }
 
         /** @var Collection $existingAppointments */
-        $existingAppointments = $appointmentRepo->getFiltered(
-            [
-                'dates'         => [$appointmentData['bookingStart'], $appointmentData['bookingStart']],
-                'services'      => [$appointmentData['serviceId']],
-                'providers'     => [$appointmentData['providerId']],
-                'skipServices'  => true,
-                'skipProviders' => true,
-                'skipCustomers' => true,
-            ]
+        $existingAppointments = $this->getSlotAppointments(
+            (int)$appointmentData['serviceId'],
+            (int)$appointmentData['providerId'],
+            $appointmentData['bookingStart']
         );
 
         if ($existingAppointments->length()) {
@@ -274,20 +274,147 @@ class AppointmentApplicationService
                         continue;
                     }
 
+                    // a waiting request belongs on a full approved or pending appointment of this slot, and the
+                    // slot appointments come in no fixed order, so a canceled one is kept only as the fallback
+                    if ($isWaitingRequest) {
+                        $canceledAppointment = $canceledAppointment ?: $existingAppointment;
+
+                        continue;
+                    }
+
                     return $existingAppointment;
                 }
 
                 if (
                     ($status === BookingStatus::APPROVED && $hasCapacity && $hasLocation) ||
                     ($status === BookingStatus::PENDING && ($bookIfPending || $hasCapacity) && $hasLocation) ||
-                    (($appointmentData['bookings'][0]['status'] ?? null) === BookingStatus::WAITING && !$hasCapacity)
+                    ($isWaitingRequest && !$hasCapacity && $hasLocation)
                 ) {
                     return $existingAppointment;
                 }
             }
         }
 
-        return null;
+        return $canceledAppointment;
+    }
+
+    /**
+     * @param array<int|string, mixed> $bookings
+     *
+     * @return array<int|string, mixed>|null
+     */
+    public function assignMissingBookingStatuses(
+        array $bookings,
+        Service $service,
+        int $providerId,
+        string $bookingStart,
+        int $ignoredAppointmentId = 0
+    ): ?array {
+        $hasMissingStatus = false;
+
+        foreach ($bookings as $booking) {
+            if (empty($booking['status'])) {
+                $hasMissingStatus = true;
+
+                break;
+            }
+        }
+
+        if (!$hasMissingStatus) {
+            return $bookings;
+        }
+
+        /** @var SettingsService $settingsDS */
+        $settingsDS = $this->container->get('domain.settings.service');
+
+        /** @var WaitingListService $waitingListService */
+        $waitingListService = $this->container->get('application.waitingList.service');
+
+        /** @var AppointmentDomainService $appointmentDS */
+        $appointmentDS = $this->container->get('domain.booking.appointment.service');
+
+        $regularPersons = 0;
+
+        $waitingPersons = 0;
+
+        /** @var Collection $slotAppointments */
+        $slotAppointments = $this->getSlotAppointments($service->getId()->getValue(), $providerId, $bookingStart);
+
+        /** @var Appointment $existingAppointment */
+        foreach ($slotAppointments->getItems() as $existingAppointment) {
+            if ($existingAppointment->getId()->getValue() === $ignoredAppointmentId) {
+                continue;
+            }
+
+            /** @var CustomerBooking $existingBooking */
+            foreach ($existingAppointment->getBookings()->getItems() as $existingBooking) {
+                $existingStatus = $existingBooking->getStatus()->getValue();
+
+                if (in_array($existingStatus, [BookingStatus::APPROVED, BookingStatus::PENDING], true)) {
+                    $regularPersons += $existingBooking->getPersons()->getValue();
+                } elseif ($existingStatus === BookingStatus::WAITING) {
+                    $waitingPersons += $existingBooking->getPersons()->getValue();
+                }
+            }
+        }
+
+        return $appointmentDS->assignMissingBookingStatuses(
+            $bookings,
+            $settingsDS->getEntitySettings($service->getSettings())->getGeneralSettings()->getDefaultAppointmentStatus(),
+            $service->getMaxCapacity()->getValue(),
+            $waitingListService->getAppointmentWaitingListCapacity($service),
+            $regularPersons,
+            $waitingPersons
+        );
+    }
+
+    public function getCapacityExceededResult(): CommandResult
+    {
+        $result = new CommandResult();
+
+        $result->setResult(CommandResult::RESULT_ERROR);
+        $result->setMessage('Appointment capacity exceeded');
+        $result->setData(['capacityExceeded' => true]);
+
+        return $result;
+    }
+
+    /**
+     * @param string $bookingStart
+     */
+    private function getSlotAppointments(int $serviceId, int $providerId, $bookingStart): Collection
+    {
+        /** @var AppointmentRepository $appointmentRepository */
+        $appointmentRepository = $this->container->get('domain.booking.appointment.repository');
+
+        return $appointmentRepository->getFiltered(
+            [
+                'dates'         => [$bookingStart, $bookingStart],
+                'services'      => [$serviceId],
+                'providers'     => [$providerId],
+                'skipServices'  => true,
+                'skipProviders' => true,
+                'skipCustomers' => true,
+            ]
+        );
+    }
+
+    private function hasNewWaitingBookings(Appointment $appointment): bool
+    {
+        /** @var CustomerBooking $booking */
+        foreach ($appointment->getBookings()->getItems() as $booking) {
+            /** @var Id|null $bookingId */
+            $bookingId = $booking->getId();
+
+            if (
+                (!$bookingId || !$bookingId->getValue()) &&
+                $booking->getStatus()->getValue() === BookingStatus::WAITING
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -308,11 +435,11 @@ class AppointmentApplicationService
     }
 
     /**
-     * @param Appointment $appointment
-     * @param Appointment $oldAppointment
-     * @param Service     $service
-     * @param array       $appointmentData
-     * @param array       $paymentData
+     * @param Appointment      $appointment
+     * @param Appointment|null $oldAppointment
+     * @param Service          $service
+     * @param array            $appointmentData
+     * @param array            $paymentData
      *
      * @return void
      * @throws QueryExecutionException
@@ -328,7 +455,7 @@ class AppointmentApplicationService
         $service,
         $appointmentData,
         $paymentData
-    ) {
+    ): void {
         /** @var BookingApplicationService $bookingAS */
         $bookingAS = $this->container->get('application.booking.booking.service');
 
@@ -497,7 +624,17 @@ class AppointmentApplicationService
         /** @var ApplicationTimeSlotService $applicationTimeSlotService */
         $applicationTimeSlotService = $this->container->get('application.timeSlot.service');
 
+        $hasNewWaitingBookings = $this->hasNewWaitingBookings($appointment);
+
+        /** @var WaitingListService $waitingListService */
+        $waitingListService = $this->container->get('application.waitingList.service');
+
+        if ($hasNewWaitingBookings && !$waitingListService->hasAppointmentWaitingListCapacity($service, $appointment)) {
+            throw new BookingUnavailableException(FrontendStrings::getCommonStrings()['time_slot_unavailable']);
+        }
+
         if (
+            !($oldAppointment !== null && $personsCount === 0 && $hasNewWaitingBookings) &&
             !$applicationTimeSlotService->isSlotFree(
                 $service,
                 $appointment->getBookingStart()->getValue(),
@@ -681,12 +818,77 @@ class AppointmentApplicationService
         /** @var AbstractDepositApplicationService $depositAS */
         $depositAS = $this->container->get('application.deposit.service');
 
+        $oldBookingsById = [];
+        $oldExtrasByBookingId = [];
+
+        /** @var CustomerBooking $oldBooking */
+        foreach ($oldAppointment->getBookings()->getItems() as $oldBooking) {
+            /** @var Id|null $oldBookingId */
+            $oldBookingId = $oldBooking->getId();
+
+            if ($oldBookingId && $oldBookingId->getValue()) {
+                $oldBookingIdValue = $oldBookingId->getValue();
+                $oldBookingsById[$oldBookingIdValue] = $oldBooking;
+                $oldExtrasByBookingId[$oldBookingIdValue] = [];
+
+                /** @var CustomerBookingExtra $oldExtra */
+                foreach ($oldBooking->getExtras()->getItems() as $oldExtra) {
+                    /** @var Id|null $oldExtraId */
+                    $oldExtraId = $oldExtra->getId();
+
+                    if ($oldExtraId && $oldExtraId->getValue()) {
+                        $oldExtrasByBookingId[$oldBookingIdValue][$oldExtraId->getValue()] = $oldExtra;
+                    }
+                }
+            }
+        }
+
+        /** @var CustomerBooking $newBooking */
+        foreach ($newAppointment->getBookings()->getItems() as $newBooking) {
+            /** @var Id|null $newBookingId */
+            $newBookingId = $newBooking->getId();
+
+            if ($newBookingId && $newBookingId->getValue()) {
+                $bookingId = $newBookingId->getValue();
+
+                if (!isset($oldBookingsById[$bookingId])) {
+                    throw new InvalidArgumentException('Booking does not belong to this appointment.');
+                }
+
+                /** @var CustomerBookingExtra $newExtra */
+                foreach ($newBooking->getExtras()->getItems() as $newExtra) {
+                    /** @var Id|null $newExtraId */
+                    $newExtraId = $newExtra->getId();
+
+                    if (
+                        $newExtraId &&
+                        $newExtraId->getValue() &&
+                        !isset($oldExtrasByBookingId[$bookingId][$newExtraId->getValue()])
+                    ) {
+                        throw new InvalidArgumentException('Booking extra does not belong to this booking.');
+                    }
+                }
+            } else {
+                /** @var CustomerBookingExtra $newExtra */
+                foreach ($newBooking->getExtras()->getItems() as $newExtra) {
+                    /** @var Id|null $newExtraId */
+                    $newExtraId = $newExtra->getId();
+
+                    if ($newExtraId && $newExtraId->getValue()) {
+                        throw new InvalidArgumentException('New booking cannot reference an existing booking extra.');
+                    }
+                }
+            }
+        }
+
         $appointmentRepo->update($oldAppointment->getId()->getValue(), $newAppointment);
 
         /** @var CustomerBooking $newBooking */
         foreach ($newAppointment->getBookings()->getItems() as $newBooking) {
             // Update Booking if ID exist
             if ($newBooking->getId() && $newBooking->getId()->getValue()) {
+                $newBooking->setAppointmentId($oldAppointment->getId());
+
                 $bookingRepository->update($newBooking->getId()->getValue(), $newBooking);
 
                 if ($oldAppointment->getServiceId()->getValue() !== $newAppointment->getServiceId()->getValue()) {
@@ -695,9 +897,9 @@ class AppointmentApplicationService
                     $bookingRepository->updateTax($newBooking->getId()->getValue(), $newBooking);
                 }
 
-                if ($oldAppointment->getBookings()->keyExists($newBooking->getId()->getValue())) {
+                if (isset($oldBookingsById[$newBooking->getId()->getValue()])) {
                     /** @var CustomerBooking $oldBooking */
-                    $oldBooking = $oldAppointment->getBookings()->getItem($newBooking->getId()->getValue());
+                    $oldBooking = $oldBookingsById[$newBooking->getId()->getValue()];
 
                     if (
                         $this->isDurationPricingType($service) &&
@@ -788,6 +990,7 @@ class AppointmentApplicationService
                 // Update Extra if ID exist
                 /** @var CustomerBookingExtra $newExtra */
                 if ($newExtra->getId() && $newExtra->getId()->getValue()) {
+                    $newExtra->setCustomerBookingId($newBooking->getId());
                     $customerBookingExtraRepository->update($newExtra->getId()->getValue(), $newExtra);
                 }
 
@@ -814,9 +1017,9 @@ class AppointmentApplicationService
                 $newExtrasIds[] = $newExtra->getId()->getValue();
             }
 
-            if ($oldAppointment->getBookings()->keyExists($newBooking->getId()->getValue())) {
+            if (isset($oldBookingsById[$newBooking->getId()->getValue()])) {
                 /** @var CustomerBooking $oldBooking */
-                $oldBooking = $oldAppointment->getBookings()->getItem($newBooking->getId()->getValue());
+                $oldBooking = $oldBookingsById[$newBooking->getId()->getValue()];
 
                 /** @var CustomerBookingExtra $oldExtra */
                 foreach ($oldBooking->getExtras()->getItems() as $oldExtra) {

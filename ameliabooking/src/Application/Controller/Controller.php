@@ -126,6 +126,10 @@ abstract class Controller
      */
     abstract protected function instantiateCommand(Request $request, $args);
 
+    protected function prepareCommand(Command $command, Request $request): void
+    {
+    }
+
     /**
      * Emit a success domain event, do nothing by default
      *
@@ -162,10 +166,12 @@ abstract class Controller
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      */
-    public function __invoke(Request $request, Response $response, $args, $validApiCall = false)
+    public function __invoke(Request $request, Response $response, $args, $validApiCall = false): Response
     {
         /** @var Command $command */
         $command = $this->instantiateCommand($request, $args);
+
+        $this->prepareCommand($command, $request);
 
         /** @var SettingsService $settingsService */
         $settingsService = new SettingsService(new SettingsStorage());
