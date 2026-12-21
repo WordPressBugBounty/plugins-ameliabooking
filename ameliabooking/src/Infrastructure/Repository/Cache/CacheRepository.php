@@ -43,15 +43,27 @@ class CacheRepository extends AbstractRepository
      */
     public const PAID_CLAIM_STALE_SECONDS = 300;
 
+    private const TEXT_COLUMN_BYTES = [
+        'tinytext'   => 255,
+        'text'       => 65535,
+        'mediumtext' => 16777215,
+        'longtext'   => 4294967295,
+    ];
+
+    /** @var array<string, int> Size of the data column in bytes, per table. */
+    private static $dataColumnCapacity = [];
+
     /**
      * @param Cache $entity
      *
      * @return int
      * @throws QueryExecutionException
      */
-    public function add($entity)
+    public function add($entity): int
     {
         $data = $entity->toArray();
+
+        $this->assertDataFits($data['data']);
 
         $params = [
             ':name' => $data['name'],
@@ -76,7 +88,7 @@ class CacheRepository extends AbstractRepository
             throw new QueryExecutionException('Unable to add data in ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
         }
 
-        return $this->connection->lastInsertId();
+        return (int)$this->connection->lastInsertId();
     }
 
     /**
@@ -86,9 +98,11 @@ class CacheRepository extends AbstractRepository
      * @return bool
      * @throws QueryExecutionException
      */
-    public function update($id, $entity)
+    public function update($id, $entity): bool
     {
         $data = $entity->toArray();
+
+        $this->assertDataFits($data['data']);
 
         $params = [
             ':paymentId' => $data['paymentId'],
@@ -350,6 +364,60 @@ class CacheRepository extends AbstractRepository
         }
 
         return (time() - (int)$cacheData['paidClaimedAt']) >= max((int)$staleAfterSeconds, 0);
+    }
+
+    /**
+     * MySQL cuts a longer value without an error, because WordPress turns the strict modes off.
+     *
+     * @param string|null $data
+     *
+     * @return void
+     * @throws QueryExecutionException
+     */
+    private function assertDataFits($data): void
+    {
+        if ($data === null) {
+            return;
+        }
+
+        $capacity = $this->getDataColumnCapacity();
+
+        if ($capacity !== null && strlen((string)$data) > $capacity) {
+            throw new QueryExecutionException(
+                'Unable to save data in ' . __CLASS__ . '. Cache data of ' . strlen((string)$data) .
+                ' bytes does not fit the data column (' . $capacity . ' bytes).'
+            );
+        }
+    }
+
+    /**
+     * @return int|null Null when the size of the column cannot be read.
+     */
+    private function getDataColumnCapacity(): ?int
+    {
+        if (isset(self::$dataColumnCapacity[$this->table])) {
+            return self::$dataColumnCapacity[$this->table];
+        }
+
+        try {
+            $statement = $this->connection->prepare("SHOW COLUMNS FROM {$this->table} LIKE 'data'");
+
+            $statement->execute();
+
+            $row = $statement->fetch();
+        } catch (\Exception $e) {
+            return null;
+        }
+
+        $type = $row && !empty($row['Type']) ? strtolower($row['Type']) : '';
+
+        if (!isset(self::TEXT_COLUMN_BYTES[$type])) {
+            return null;
+        }
+
+        self::$dataColumnCapacity[$this->table] = self::TEXT_COLUMN_BYTES[$type];
+
+        return self::$dataColumnCapacity[$this->table];
     }
 
     /**

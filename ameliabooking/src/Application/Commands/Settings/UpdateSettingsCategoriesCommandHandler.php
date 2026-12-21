@@ -6,6 +6,7 @@ use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Payment\PaymentConnectSettings;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
@@ -82,6 +83,10 @@ class UpdateSettingsCategoriesCommandHandler extends CommandHandler
 
                 if ($category === 'ivy') {
                     $categorySettings = !empty($data['ivy']) ? $data['ivy'] : [];
+                }
+
+                if (is_array($data)) {
+                    $data = SecretSettings::forSave([$category => $data], [$category => $categorySettings])[$category];
                 }
 
                 $categorySettings = array_replace_recursive($categorySettings, $data);

@@ -10,9 +10,9 @@ use IvyForms\Repository\Form\FormRepository;
 use IvyForms\Services\InstallActions\DB\Entry\EntriesTable;
 use IvyForms\Services\InstallActions\DB\Form\FormsTable;
 use AmeliaVendor\Melograno\UsageTracker\Collectors\BaseCollector;
-use AmeliaVendor\Melograno\UsageTracker\Collectors\ConsentNoticeCollectorInterface;
+use AmeliaVendor\Melograno\UsageTracker\Collectors\ReappliesDefaultConsentInterface;
 
-class IvyFormsCollector extends BaseCollector implements ConsentNoticeCollectorInterface
+class IvyFormsCollector extends BaseCollector implements ReappliesDefaultConsentInterface
 {
     /** @var array<string, string> */
     private const LICENSE_TIER_MAP = [
@@ -165,8 +165,23 @@ class IvyFormsCollector extends BaseCollector implements ConsentNoticeCollectorI
 
         $data = array_merge($data, $this->resolveRecordCounts());
 
+        $paymentTelemetry = $this->resolvePayments();
+        if ($paymentTelemetry !== null) {
+            $data = array_merge($data, $paymentTelemetry['profile']);
+        }
+
         $featureTelemetry = $this->resolveFeatures();
         if ($featureTelemetry !== null) {
+            if ($paymentTelemetry !== null) {
+                $featureTelemetry['features'] = array_merge(
+                    $featureTelemetry['features'],
+                    $paymentTelemetry['features']
+                );
+                $featureTelemetry['feature_metrics'] = array_merge(
+                    $featureTelemetry['feature_metrics'] ?? [],
+                    $paymentTelemetry['feature_metrics']
+                );
+            }
             // Empty PHP arrays become JSON [] and fail BI object validation;
             // always emit a JSON object for features.
             $data['features'] = $featureTelemetry['features'] === []
@@ -206,6 +221,22 @@ class IvyFormsCollector extends BaseCollector implements ConsentNoticeCollectorI
     {
         try {
             return IvyFormsFeatureTelemetry::collect();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array{
+     *     features: array<string, bool>,
+     *     feature_metrics: array<string, array{usage_count: int}>,
+     *     profile: array<string, mixed>
+     * }|null null when collection fails
+     */
+    protected function resolvePayments(): ?array
+    {
+        try {
+            return IvyFormsPaymentTelemetry::collect();
         } catch (\Throwable $e) {
             return null;
         }

@@ -121,6 +121,11 @@ class HelperService
         return ($hours ? ($hours . 'h ') : '') . ($hours && $minutes ? ' ' : '') . ($minutes ? ($minutes . 'min') : '');
     }
 
+    public function escapeCsvFormula(string $value): string
+    {
+        return $value !== '' && strpos("=+-@\t\r", $value[0]) !== false ? "'" . $value : $value;
+    }
+
     /**
      * @param string   $email
      * @param string   $secret

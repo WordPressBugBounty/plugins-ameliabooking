@@ -6,6 +6,7 @@ use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Entity\EntityApplicationService;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
@@ -87,23 +88,33 @@ class UpdateProviderCommandHandler extends CommandHandler
 
         $providerData['type'] = Entities::PROVIDER;
 
-        if (!isset($providerData['stripeConnect'])) {
-            $providerData['stripeConnect'] = null;
+        if (SecretSettings::isMask($providerData['googleCalendar']['token'] ?? null)) {
+            $providerData['googleCalendar'] = SecretSettings::withStoredCalendarToken(
+                $providerData['googleCalendar'],
+                $providerRepository->getGoogleCalendarAccounts($userId)
+            );
         }
 
-        if (!isset($providerData['zoomUserId'])) {
-            $providerData['zoomUserId'] = null;
+        if (SecretSettings::isMask($providerData['outlookCalendar']['token'] ?? null)) {
+            $providerData['outlookCalendar'] = SecretSettings::withStoredCalendarToken(
+                $providerData['outlookCalendar'],
+                $providerRepository->getOutlookCalendarAccounts($userId)
+            );
         }
 
-        if (!isset($providerData['appleCalendarId'])) {
-            $providerData['appleCalendarId'] = null;
-        }
-
-        if (!isset($providerData['employeeAppleCalendar'])) {
-            $providerData['employeeAppleCalendar'] = null;
-        } else {
+        // stripeConnect, zoomUserId, appleCalendarId, employeeAppleCalendar and badgeId the request leaves out keep
+        // their stored values through the merge with the old user below; a null sent for them clears them.
+        // Partial updates (panel password change, admin note, calendar selection) leave them out.
+        if (isset($providerData['employeeAppleCalendar'])) {
             /** @var AbstractAppleCalendarService $appleCalendarService */
             $appleCalendarService = $this->container->get('infrastructure.apple.calendar.service');
+
+            $storedAppleCalendar = $oldUser->toArray()['employeeAppleCalendar'] ?? [];
+
+            $providerData['employeeAppleCalendar']['appSpecificPassword'] = SecretSettings::resolve(
+                $providerData['employeeAppleCalendar']['appSpecificPassword'] ?? null,
+                $storedAppleCalendar['appSpecificPassword'] ?? null
+            );
 
             $appleId       = $providerData['employeeAppleCalendar']['iCloudId'];
             $applePassword = $providerData['employeeAppleCalendar']['appSpecificPassword'];
@@ -119,10 +130,6 @@ class UpdateProviderCommandHandler extends CommandHandler
         $entityService = $this->container->get('application.entity.service');
 
         $entityService->removeMissingEntitiesForProvider($providerData);
-
-        if (!!$oldUser->getBadgeId() && !isset($providerData['badgeId'])) {
-            $providerData['badgeId'] = null;
-        }
 
         if ($oldUser->getTimeZone() && $settingsDS->isFeatureEnabled('timezones') === false) {
             $providerData['timeZone'] = $oldUser->getTimeZone()->getValue();
@@ -191,8 +198,14 @@ class UpdateProviderCommandHandler extends CommandHandler
             return $result;
         }
 
-        // If the phone is not set and the old phone is set, set the phone and country phone iso to null
-        if (empty($providerData['phone']) && $oldUser->getPhone() && $oldUser->getPhone()->getValue()) {
+        // Clear the stored phone and country phone iso only when the request sends an empty phone.
+        // Partial updates (panel password change, admin note, calendar selection) omit the key and keep them.
+        if (
+            array_key_exists('phone', $providerData) &&
+            empty($providerData['phone']) &&
+            $oldUser->getPhone() &&
+            $oldUser->getPhone()->getValue()
+        ) {
             $newUser->setPhone(new Phone(null));
             $newUser->setCountryPhoneIso(new Name(null));
         }

@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amelia Dashboard Stats</title>
+    <style>
+      :root {
+        --bg: var(--color-background-primary, #ffffff);
+        --bg-soft: var(--color-background-secondary, #f7f8fa);
+        --bg-muted: var(--color-background-tertiary, #eef1f6);
+        --text: var(--color-text-primary, #1a2c37);
+        --text-sec: var(--color-text-secondary, #5b6b79);
+        --border: var(--color-border-primary, #e2e8f0);
+        --accent: var(--color-ring-primary, #4d55ff);
+        --accent-soft: var(--color-background-info, rgba(77, 85, 255, 0.12));
+        --success: var(--color-text-success, #16a34a);
+        --success-bg: var(--color-background-success, rgba(22, 163, 74, 0.12));
+        --warning: var(--color-text-warning, #d97706);
+        --warning-bg: var(--color-background-warning, rgba(217, 119, 6, 0.14));
+        --danger: var(--color-text-danger, #dc2626);
+        --danger-bg: var(--color-background-danger, rgba(220, 38, 38, 0.12));
+        --font: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+      }
+
+      [data-theme='dark'] {
+        --bg: var(--color-background-primary, #14171f);
+        --bg-soft: var(--color-background-secondary, #1c212c);
+        --bg-muted: var(--color-background-tertiary, #252b38);
+        --text: var(--color-text-primary, #f1f5f9);
+        --text-sec: var(--color-text-secondary, #94a3b8);
+        --border: var(--color-border-primary, #2e3646);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+
+      .title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .period-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--bg-muted);
+        color: var(--text-sec);
+      }
+
+      .range-switch {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+
+      .range-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-sec);
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-family: var(--font);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .range-btn:hover:not(:disabled) {
+        color: var(--text);
+      }
+
+      .range-btn.active {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .range-btn:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .kpi-card {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+
+      .kpi-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-sec);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      .kpi-val {
+        font-size: 19px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+
+      .kpi-foot {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 2px;
+      }
+
+      .delta {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .delta--up {
+        color: var(--success);
+        background: var(--success-bg);
+      }
+
+      .delta--down {
+        color: var(--danger);
+        background: var(--danger-bg);
+      }
+
+      .delta--flat {
+        color: var(--text-sec);
+        background: var(--bg-muted);
+      }
+
+      .kpi-sub {
+        font-size: 11px;
+        color: var(--text-sec);
+      }
+
+      .boards-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 12px;
+      }
+
+      .board {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+
+      .board-title {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .rank-list {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .rank-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .rank-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .rank-name {
+        font-size: 12px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .rank-metrics {
+        font-size: 12px;
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+
+      .rank-metrics__sub {
+        font-weight: 500;
+        color: var(--text-sec);
+        font-size: 11px;
+        margin-left: 5px;
+      }
+
+      .bar-track {
+        height: 6px;
+        width: 100%;
+        border-radius: 999px;
+        background: var(--bg-muted);
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+
+      .empty,
+      .loading {
+        text-align: center;
+        padding: 24px 16px;
+        border-radius: 10px;
+        border: 1px dashed var(--border);
+        color: var(--text-sec);
+      }
+
+      .toast--error {
+        margin-bottom: 10px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+
+      .trend-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+
+      .trend-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .trend-title-wrap {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .trend-readout {
+        font-size: 11px;
+        color: var(--text-sec);
+        font-weight: 500;
+      }
+
+      .trend-bars {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        height: 68px;
+        padding-top: 4px;
+      }
+
+      .trend-col {
+        flex: 1 1 0;
+        min-width: 2px;
+        height: 100%;
+        display: flex;
+        align-items: flex-end;
+        padding: 0;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .trend-bar {
+        width: 100%;
+        min-height: 3px;
+        border-radius: 3px 3px 1px 1px;
+        background: var(--accent);
+        opacity: 0.72;
+        transition: opacity 0.12s ease, height 0.18s ease;
+      }
+
+      .trend-bar--zero {
+        background: var(--bg-muted);
+        opacity: 1;
+      }
+
+      .trend-col:hover .trend-bar,
+      .trend-col.active .trend-bar {
+        opacity: 1;
+      }
+
+      .trend-axis {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 10px;
+        color: var(--text-sec);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="loading">Loading performance report…</div>
+    </div>
+
+    <script>
+      (function () {
+        const I18N = /*__AMELIA_I18N__*/{};
+        const LOCALES = /*__AMELIA_LOCALES__*/{};
+        const DEFAULT_CURRENCY = /*__AMELIA_CURRENCY__*/{};
+        const PRIMARY_WP_LANG = String(I18N.__locale || '').split('-')[0].toLowerCase();
+
+        function normalizeLangTag(raw) {
+          const m = /^([a-z]{2,3})(?:[_-]([a-z0-9]{2,4}))?/i.exec(String(raw || '').trim());
+          if (!m) return '';
+          const lang = m[1].toLowerCase();
+          if (!m[2]) return lang;
+          const sub = m[2].length === 4 ? m[2][0].toUpperCase() + m[2].slice(1).toLowerCase() : m[2].toUpperCase();
+          return lang + '-' + sub;
+        }
+
+        const state = {
+          stats: null,
+          currency: DEFAULT_CURRENCY,
+          queryFilters: {},
+          activePresetDays: null,
+          trendMetric: 'revenue', // 'revenue' | 'occupancy' | 'bookings'
+          selectedTrendDate: null,
+          fetchingRange: false,
+          requestSeq: 0,
+          loadError: null,
+          hostCapabilities: {},
+          locale: I18N.__locale || undefined,
+          langOverride: '',
+          loaded: false,
+        };
+
+        function t(key, fallback, vars) {
+          let str = fallback;
+          if (state.langOverride) {
+            if (state.langOverride === PRIMARY_WP_LANG && typeof I18N[key] === 'string' && I18N[key] !== '') {
+              str = I18N[key];
+            } else if (LOCALES[state.langOverride] && typeof LOCALES[state.langOverride][key] === 'string') {
+              str = LOCALES[state.langOverride][key];
+            }
+          } else if (typeof I18N[key] === 'string' && I18N[key] !== '') {
+            str = I18N[key];
+          }
+          if (vars) {
+            Object.entries(vars).forEach(([k, v]) => {
+              str = str.replace('{' + k + '}', String(v));
+            });
+          }
+          return str;
+        }
+
+        function formatMoney(amount) {
+          const cfg = state.currency && typeof state.currency === 'object' ? state.currency : {};
+          const symbol = typeof cfg.symbol === 'string' && cfg.symbol ? cfg.symbol : '$';
+          const pos = typeof cfg.position === 'string' ? cfg.position : 'before';
+          const decimals = typeof cfg.decimals === 'number' ? Math.max(0, Math.min(4, cfg.decimals)) : 2;
+          const sep = typeof cfg.separator === 'number' ? cfg.separator : 1;
+
+          const num = Number(amount || 0);
+          const sign = num < 0 ? '-' : '';
+          const absFixed = Math.abs(num).toFixed(decimals);
+          const parts = absFixed.split('.');
+          const thousandsSep = sep === 2 ? '.' : sep === 3 || sep === 4 ? ' ' : ',';
+          const decimalSep = sep === 2 || sep === 4 ? ',' : '.';
+          const intFormatted = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsSep);
+          const formattedNum = decimals > 0 && parts[1] !== undefined ? intFormatted + decimalSep + parts[1] : intFormatted;
+
+          if (pos === 'after') return sign + formattedNum + symbol;
+          if (pos === 'afterWithSpace') return sign + formattedNum + ' ' + symbol;
+          if (pos === 'beforeWithSpace') return sign + symbol + ' ' + formattedNum;
+          return sign + symbol + formattedNum;
+        }
+
+        let nextId = 1;
+        const pendingRequests = new Map();
+
+        function sendNotification(method, params) {
+          window.parent.postMessage({ jsonrpc: '2.0', method, params: params || {} }, '*');
+        }
+
+        function sendRequest(method, params, timeoutMs) {
+          const id = nextId++;
+          const limit = typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : 20000;
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (!pendingRequests.has(id)) return;
+              pendingRequests.delete(id);
+              const err = new Error(t('requestTimedOut', 'Request timed out.'));
+              err.isTimeout = true;
+              reject(err);
+            }, limit);
+            pendingRequests.set(id, {
+              resolve: (val) => {
+                clearTimeout(timer);
+                resolve(val);
+              },
+              reject: (err) => {
+                clearTimeout(timer);
+                reject(err);
+              },
+            });
+            window.parent.postMessage({ jsonrpc: '2.0', id, method, params: params || {} }, '*');
+          });
+        }
+
+        function drainPendingRequests(reason) {
+          pendingRequests.forEach((pending) => {
+            pending.reject(new Error(reason));
+          });
+          pendingRequests.clear();
+        }
+
+        function applyLanguageOverride(rawLang) {
+          const tag = normalizeLangTag(rawLang);
+          if (!tag) return;
+          state.locale = tag;
+          state.langOverride = tag.split('-')[0].toLowerCase();
+        }
+
+        function applyHostContext(ctx) {
+          if (!ctx || typeof ctx !== 'object') return;
+          if (!state.langOverride && !I18N.__locale && typeof ctx.locale === 'string' && ctx.locale) {
+            state.locale = ctx.locale;
+          }
+          if (ctx.theme === 'dark' || ctx.theme === 'light') {
+            document.documentElement.setAttribute('data-theme', ctx.theme);
+          }
+          if (ctx.styles && ctx.styles.variables && typeof ctx.styles.variables === 'object') {
+            Object.entries(ctx.styles.variables).forEach(([key, val]) => {
+              if (typeof key === 'string' && key.startsWith('--') && typeof val === 'string') {
+                document.documentElement.style.setProperty(key, val);
+              }
+            });
+          }
+        }
+
+        function reportSize() {
+          const height = Math.max(
+            120,
+            Math.ceil(document.body ? document.body.offsetHeight : document.documentElement.scrollHeight)
+          );
+          const width = Math.ceil(document.documentElement.scrollWidth);
+          sendNotification('ui/notifications/size-changed', { width, height });
+        }
+
+        function parseToolResult(params) {
+          if (!params || typeof params !== 'object') return null;
+          if (params.structuredContent && typeof params.structuredContent === 'object') {
+            return params.structuredContent;
+          }
+          if (Array.isArray(params.content)) {
+            for (const block of params.content) {
+              if (block && block.type === 'text' && typeof block.text === 'string') {
+                try {
+                  return JSON.parse(block.text);
+                } catch (_err) {
+                  // Ignore non-JSON text blocks.
+                }
+              }
+            }
+          }
+          return null;
+        }
+
+        function extractErrorMessage(params, fallback) {
+          if (params && Array.isArray(params.content)) {
+            const parts = params.content
+              .filter((b) => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim())
+              .map((b) => b.text.trim());
+            if (parts.length) return parts.join(' ');
+          }
+          if (params && typeof params.reason === 'string' && params.reason.trim()) {
+            return params.reason.trim();
+          }
+          return fallback;
+        }
+
+        function todayIso() {
+          const now = new Date();
+          return (
+            now.getFullYear() +
+            '-' +
+            String(now.getMonth() + 1).padStart(2, '0') +
+            '-' +
+            String(now.getDate()).padStart(2, '0')
+          );
+        }
+
+        function addDaysIso(isoDate, days) {
+          const parts = String(isoDate).split('-').map(Number);
+          const dt = new Date(Date.UTC(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1, 12));
+          dt.setUTCDate(dt.getUTCDate() + days);
+          return dt.toISOString().slice(0, 10);
+        }
+
+        function detectPresetDays(period) {
+          if (!period || !period.startDate || !period.endDate) return null;
+          const sParts = String(period.startDate).split('-').map(Number);
+          const eParts = String(period.endDate).split('-').map(Number);
+          const sUtc = Date.UTC(sParts[0], (sParts[1] || 1) - 1, sParts[2] || 1);
+          const eUtc = Date.UTC(eParts[0], (eParts[1] || 1) - 1, eParts[2] || 1);
+          const spanDays = Math.round((eUtc - sUtc) / 86400000) + 1;
+          if (spanDays === 7 || spanDays === 30 || spanDays === 90) {
+            return spanDays;
+          }
+          return null;
+        }
+
+        function ingestStats(payload) {
+          if (!payload || typeof payload !== 'object') return;
+          state.stats = payload;
+          if (payload.currency && typeof payload.currency === 'object') {
+            state.currency = payload.currency;
+          }
+          state.activePresetDays = detectPresetDays(payload.period);
+          state.selectedTrendDate = null;
+          if (Array.isArray(payload.daily) && payload.daily.length) {
+            const hasRev = payload.daily.some((d) => Number(d && d.revenue) > 0);
+            const hasOcc = payload.daily.some((d) => Number(d && d.occupancyRatePercent) > 0);
+            if (!hasRev && state.trendMetric === 'revenue') {
+              state.trendMetric = hasOcc ? 'occupancy' : 'bookings';
+            }
+          }
+          state.loadError = null;
+          state.loaded = true;
+          render();
+        }
+
+        async function switchRangePreset(days) {
+          if (state.fetchingRange || !state.hostCapabilities || !state.hostCapabilities.serverTools) return;
+          const prevPreset = state.activePresetDays;
+          const seq = ++state.requestSeq;
+          state.fetchingRange = true;
+          state.activePresetDays = days;
+          render();
+
+          const end = todayIso();
+          const start = addDaysIso(end, -(days - 1));
+          const args = Object.assign({}, state.queryFilters, {
+            startDate: start,
+            endDate: end,
+            includePreviousPeriod: true,
+          });
+
+          try {
+            const res = await sendRequest('tools/call', {
+              name: 'amelia-get-dashboard-stats',
+              arguments: args,
+            });
+            if (seq !== state.requestSeq) return;
+            if (res && res.isError) {
+              throw new Error(extractErrorMessage(res, t('actionFailed', 'Action failed.')));
+            }
+            const parsed = parseToolResult(res);
+            if (parsed) {
+              ingestStats(parsed);
+            }
+          } catch (err) {
+            if (seq === state.requestSeq) {
+              state.activePresetDays =
+                state.stats && state.stats.period ? detectPresetDays(state.stats.period) : prevPreset;
+              state.loadError = (err && err.message) || t('actionFailed', 'Action failed.');
+            }
+          } finally {
+            if (seq === state.requestSeq) {
+              state.fetchingRange = false;
+              render();
+            }
+          }
+        }
+
+        function formatPeriodBadge(period) {
+          if (!period || !period.startDate || !period.endDate) return '';
+          const fmt = (iso) => {
+            const dt = new Date(iso + 'T12:00:00Z');
+            if (Number.isNaN(dt.getTime())) return iso;
+            return dt.toLocaleDateString(state.locale, { timeZone: 'UTC', month: 'short', day: 'numeric' });
+          };
+          return fmt(period.startDate) + ' – ' + fmt(period.endDate);
+        }
+
+        function computePercentDelta(delta, prevValue, explicitPct) {
+          if (typeof explicitPct === 'number' && !Number.isNaN(explicitPct)) {
+            return explicitPct;
+          }
+          const prev = Number(prevValue || 0);
+          if (prev > 0) {
+            return Math.round((Number(delta || 0) / prev) * 1000) / 10;
+          }
+          return Number(delta || 0) === 0 ? 0 : null;
+        }
+
+        function el(tag, attrs, children) {
+          const node = document.createElement(tag);
+          if (attrs) {
+            Object.entries(attrs).forEach(([k, v]) => {
+              if (k === 'className') node.className = v;
+              else if (k === 'textContent') node.textContent = v;
+              else if (k === 'style' && typeof v === 'object') {
+                Object.assign(node.style, v);
+              } else if (k.startsWith('on') && typeof v === 'function') {
+                node.addEventListener(k.slice(2).toLowerCase(), v);
+              } else if (v !== null && v !== undefined && v !== false) {
+                node.setAttribute(k, String(v));
+              }
+            });
+          }
+          (children || []).forEach((child) => {
+            if (child) node.appendChild(child);
+          });
+          return node;
+        }
+
+        function buildDeltaBadge(delta, pct, formattedDelta) {
+          const numDelta = Number(delta || 0);
+          const cls = numDelta > 0 ? 'delta delta--up' : numDelta < 0 ? 'delta delta--down' : 'delta delta--flat';
+          const arrow = numDelta > 0 ? '▲ ' : numDelta < 0 ? '▼ ' : '';
+          let label = arrow + formattedDelta;
+          if (pct !== null && pct !== undefined) {
+            const pctSign = pct > 0 ? '+' : '';
+            label = arrow + pctSign + pct + '% (' + formattedDelta + ')';
+          }
+          return el('span', { className: cls, textContent: label });
+        }
+
+        function formatShortDay(iso) {
+          const dt = new Date(String(iso || '') + 'T12:00:00Z');
+          if (Number.isNaN(dt.getTime())) return String(iso || '');
+          return dt.toLocaleDateString(state.locale, { timeZone: 'UTC', month: 'short', day: 'numeric' });
+        }
+
+        function dailyMetricValue(day, metric) {
+          if (!day || typeof day !== 'object') return 0;
+          if (metric === 'occupancy') return Number(day.occupancyRatePercent || 0);
+          if (metric === 'bookings') return Number(day.appointments || 0) + Number(day.eventAttendees || 0);
+          return Number(day.revenue || 0);
+        }
+
+        function formatDailyReadout(day) {
+          if (!day) return '';
+          const totalBookings = dailyMetricValue(day, 'bookings');
+          const appts = Number(day.appointments || 0);
+          const attendees = Number(day.eventAttendees || 0);
+          let bookingsPart = totalBookings + ' ' + t('bookingsShort', 'Bookings').toLowerCase();
+          if (attendees > 0 && appts > 0) {
+            bookingsPart += ' (' + appts + ' + ' + attendees + ' ' + t('attendees', 'attendees') + ')';
+          } else if (attendees > 0 && appts === 0) {
+            bookingsPart += ' (' + attendees + ' ' + t('attendees', 'attendees') + ')';
+          }
+          const parts = [
+            formatShortDay(day.date),
+            formatMoney(day.revenue || 0),
+            bookingsPart,
+          ];
+          if (Number(day.availableMinutes || 0) > 0 || Number(day.occupancyRatePercent || 0) > 0) {
+            parts.push(Number(day.occupancyRatePercent || 0) + '%');
+          }
+          return parts.join(' · ');
+        }
+
+        function buildDailyTrendCard(daily) {
+          if (!Array.isArray(daily) || daily.length < 2) return null;
+          const hasAnyActivity = daily.some(
+            (d) =>
+              Number(d && d.revenue) > 0 ||
+              Number(d && d.appointments) > 0 ||
+              Number(d && d.eventAttendees) > 0 ||
+              Number(d && d.occupancyRatePercent) > 0
+          );
+          if (!hasAnyActivity) return null;
+
+          const metric = state.trendMetric;
+          const maxVal = daily.reduce((mx, d) => Math.max(mx, dailyMetricValue(d, metric)), 0);
+          const activeDay =
+            daily.find((d) => d && d.date === state.selectedTrendDate) ||
+            daily.reduce(
+              (best, d) => (dailyMetricValue(d, metric) >= dailyMetricValue(best, metric) ? d : best),
+              daily[daily.length - 1]
+            );
+
+          const metricOptions = [
+            { id: 'revenue', label: t('revenueShort', 'Revenue') },
+            { id: 'occupancy', label: t('occupancyRate', 'Occupancy') },
+            { id: 'bookings', label: t('bookingsShort', 'Bookings') },
+          ];
+
+          const cols = daily.map((d) => {
+            const val = dailyMetricValue(d, metric);
+            const pct = maxVal > 0 && val > 0 ? Math.max(8, Math.round((val / maxVal) * 100)) : 4;
+            const isSelected = Boolean(activeDay && d.date === activeDay.date);
+            return el(
+              'button',
+              {
+                type: 'button',
+                className: 'trend-col' + (isSelected ? ' active' : ''),
+                title: formatDailyReadout(d),
+                'aria-label': formatDailyReadout(d),
+                onClick: () => {
+                  state.selectedTrendDate = d.date;
+                  render();
+                },
+              },
+              [
+                el('div', {
+                  className: 'trend-bar' + (val <= 0 ? ' trend-bar--zero' : ''),
+                  style: { height: pct + '%' },
+                }),
+              ]
+            );
+          });
+
+          const firstDate = daily[0].date;
+          const midDate = daily[Math.floor(daily.length / 2)].date;
+          const lastDate = daily[daily.length - 1].date;
+          const axisNodes = [el('span', { textContent: formatShortDay(firstDate) })];
+          if (daily.length >= 5) {
+            axisNodes.push(el('span', { textContent: formatShortDay(midDate) }));
+          }
+          axisNodes.push(el('span', { textContent: formatShortDay(lastDate) }));
+
+          return el('div', { className: 'trend-card' }, [
+            el('div', { className: 'trend-head' }, [
+              el('div', { className: 'trend-title-wrap' }, [
+                el('h3', { className: 'board-title', textContent: t('dailyTrend', 'Daily trend') }),
+                activeDay
+                  ? el('span', { className: 'trend-readout', textContent: formatDailyReadout(activeDay) })
+                  : null,
+              ]),
+              el(
+                'div',
+                { className: 'range-switch' },
+                metricOptions.map((opt) =>
+                  el('button', {
+                    type: 'button',
+                    className: 'range-btn' + (metric === opt.id ? ' active' : ''),
+                    'aria-pressed': String(metric === opt.id),
+                    textContent: opt.label,
+                    onClick: () => {
+                      state.trendMetric = opt.id;
+                      render();
+                    },
+                  })
+                )
+              ),
+            ]),
+            el('div', { className: 'trend-bars' }, cols),
+            el('div', { className: 'trend-axis' }, axisNodes),
+          ]);
+        }
+
+        function buildLeaderboard(title, items, countKey, countUnit, extraFormatter) {
+          const useRevenueBars = items.some((it) => Number(it.revenue || 0) > 0);
+          const maxMetric = items.reduce((mx, it) => {
+            const val = useRevenueBars ? Number(it.revenue || 0) : Number(it[countKey] || 0);
+            return Math.max(mx, val);
+          }, 0);
+
+          const rows = items.slice(0, 6).map((item) => {
+            const rev = Number(item.revenue || 0);
+            const cnt = Number(item[countKey] || 0);
+            const metric = useRevenueBars ? rev : cnt;
+            const widthPct = maxMetric > 0 ? Math.max(6, Math.round((metric / maxMetric) * 100)) : 6;
+            const subParts = [cnt + ' ' + countUnit];
+            if (extraFormatter) {
+              const extra = extraFormatter(item);
+              if (extra) subParts.push(extra);
+            }
+
+            return el('div', { className: 'rank-item' }, [
+              el('div', { className: 'rank-top' }, [
+                el('span', { className: 'rank-name', textContent: String(item.name || '#' + item.id) }),
+                el('span', { className: 'rank-metrics' }, [
+                  el('span', { textContent: formatMoney(rev) }),
+                  el('span', { className: 'rank-metrics__sub', textContent: '· ' + subParts.join(' · ') }),
+                ]),
+              ]),
+              el('div', { className: 'bar-track' }, [
+                el('div', { className: 'bar-fill', style: { width: widthPct + '%' } }),
+              ]),
+            ]);
+          });
+
+          return el('div', { className: 'board' }, [
+            el('h3', { className: 'board-title', textContent: title }),
+            el('div', { className: 'rank-list' }, rows),
+          ]);
+        }
+
+        function render() {
+          const root = document.getElementById('root');
+          root.textContent = '';
+
+          if (!state.loaded) {
+            root.appendChild(
+              el('div', { className: 'loading', textContent: t('loadingStats', 'Loading performance report…') })
+            );
+            reportSize();
+            return;
+          }
+
+          if (state.loadError && !state.stats) {
+            root.appendChild(el('div', { className: 'toast--error', textContent: state.loadError }));
+            reportSize();
+            return;
+          }
+
+          if (state.loadError) {
+            root.appendChild(el('div', { className: 'toast--error', textContent: state.loadError }));
+          }
+
+          const stats = state.stats || {};
+          const summary = stats.summary || {};
+          const prev = stats.previousPeriodComparison || null;
+          const customers = stats.customers || {};
+          const topServices = Array.isArray(stats.topServices) ? stats.topServices : [];
+          const topEmployees = Array.isArray(stats.topEmployees) ? stats.topEmployees : [];
+          const topEvents = Array.isArray(stats.topEvents) ? stats.topEvents : [];
+
+          const canCallTools = Boolean(state.hostCapabilities && state.hostCapabilities.serverTools);
+          const headerChildren = [
+            el('div', { className: 'title-wrap' }, [
+              el('h2', { className: 'title', textContent: t('dashboardTitle', 'Amelia Performance') }),
+              stats.period
+                ? el('span', { className: 'period-badge', textContent: formatPeriodBadge(stats.period) })
+                : null,
+            ]),
+          ];
+
+          if (canCallTools) {
+            const presets = [
+              { days: 7, label: t('last7Days', '7d') },
+              { days: 30, label: t('last30Days', '30d') },
+              { days: 90, label: t('last90Days', '90d') },
+            ];
+            headerChildren.push(
+              el(
+                'div',
+                { className: 'range-switch' },
+                presets.map((p) =>
+                  el('button', {
+                    type: 'button',
+                    className: 'range-btn' + (state.activePresetDays === p.days ? ' active' : ''),
+                    'aria-pressed': String(state.activePresetDays === p.days),
+                    disabled: state.fetchingRange,
+                    textContent: p.label,
+                    onClick: () => switchRangePreset(p.days),
+                  })
+                )
+              )
+            );
+          }
+
+          root.appendChild(el('div', { className: 'header' }, headerChildren));
+
+          const kpis = [];
+
+          // 1. Revenue KPI
+          const revFoot = [];
+          if (prev) {
+            const revDelta = Number(prev.revenueDelta || 0);
+            const revPct = computePercentDelta(revDelta, prev.totalRevenue, prev.revenueDeltaPercent);
+            const revSign = revDelta > 0 ? '+' : '';
+            revFoot.push(buildDeltaBadge(revDelta, revPct, revSign + formatMoney(revDelta)));
+            revFoot.push(el('span', { className: 'kpi-sub', textContent: t('vsPrevPeriod', 'vs prev. period') }));
+          }
+          kpis.push(
+            el('div', { className: 'kpi-card' }, [
+              el('div', { className: 'kpi-label', textContent: t('totalRevenue', 'Total revenue') }),
+              el('div', { className: 'kpi-val', textContent: formatMoney(summary.totalRevenue || 0) }),
+              revFoot.length ? el('div', { className: 'kpi-foot' }, revFoot) : null,
+            ])
+          );
+
+          // 2. Approved bookings KPI
+          const apptFoot = [];
+          if (prev) {
+            const apptDelta = Number(prev.appointmentsDelta || 0);
+            const apptPct = computePercentDelta(apptDelta, prev.approvedAppointments, prev.appointmentsDeltaPercent);
+            const apptSign = apptDelta > 0 ? '+' : '';
+            apptFoot.push(buildDeltaBadge(apptDelta, apptPct, apptSign + apptDelta));
+          }
+          if (Number(summary.eventAttendees || 0) > 0) {
+            apptFoot.push(
+              el('span', {
+                className: 'kpi-sub',
+                textContent: '+' + Number(summary.eventAttendees) + ' ' + t('attendees', 'attendees'),
+              })
+            );
+          } else if (prev) {
+            apptFoot.push(el('span', { className: 'kpi-sub', textContent: t('vsPrevPeriod', 'vs prev. period') }));
+          }
+          kpis.push(
+            el('div', { className: 'kpi-card' }, [
+              el('div', { className: 'kpi-label', textContent: t('approvedBookings', 'Approved bookings') }),
+              el('div', { className: 'kpi-val', textContent: String(summary.approvedAppointments || 0) }),
+              apptFoot.length ? el('div', { className: 'kpi-foot' }, apptFoot) : null,
+            ])
+          );
+
+          // 3. Occupancy KPI
+          const occHours = Math.round((Number(summary.occupiedMinutes || 0) / 60) * 10) / 10;
+          const availHours = Math.round((Number(summary.availableMinutes || 0) / 60) * 10) / 10;
+          kpis.push(
+            el('div', { className: 'kpi-card' }, [
+              el('div', { className: 'kpi-label', textContent: t('occupancyRate', 'Occupancy') }),
+              el('div', { className: 'kpi-val', textContent: Number(summary.occupancyRatePercent || 0) + '%' }),
+              availHours > 0
+                ? el('div', { className: 'kpi-foot' }, [
+                    el('span', { className: 'kpi-sub', textContent: occHours + 'h / ' + availHours + 'h' }),
+                  ])
+                : null,
+            ])
+          );
+
+          // 4. Customers Mix KPI
+          kpis.push(
+            el('div', { className: 'kpi-card' }, [
+              el('div', { className: 'kpi-label', textContent: t('customersMix', 'New / Returning') }),
+              el('div', {
+                className: 'kpi-val',
+                textContent: Number(customers.newCustomers || 0) + ' / ' + Number(customers.returningCustomers || 0),
+              }),
+            ])
+          );
+
+          root.appendChild(el('div', { className: 'kpi-grid' }, kpis));
+
+          const dailyCard = buildDailyTrendCard(stats.daily);
+          if (dailyCard) {
+            root.appendChild(dailyCard);
+          }
+
+          const boards = [];
+          if (topServices.length) {
+            boards.push(
+              buildLeaderboard(
+                t('topServices', 'Top Services'),
+                topServices,
+                'appointments',
+                t('appointments', 'Appointments').toLowerCase()
+              )
+            );
+          }
+          if (topEmployees.length) {
+            boards.push(
+              buildLeaderboard(
+                t('topEmployees', 'Top Employees'),
+                topEmployees,
+                'appointments',
+                t('appointments', 'Appointments').toLowerCase(),
+                (emp) => {
+                  const mins = Number(emp.occupiedMinutes || 0);
+                  if (mins <= 0) return '';
+                  const hrs = Math.round((mins / 60) * 10) / 10;
+                  return t('hoursOccupied', '{hours}h occupied', { hours: hrs });
+                }
+              )
+            );
+          }
+          if (topEvents.length) {
+            boards.push(
+              buildLeaderboard(
+                t('topEvents', 'Top Events'),
+                topEvents,
+                'attendees',
+                t('attendees', 'attendees')
+              )
+            );
+          }
+
+          if (boards.length) {
+            root.appendChild(el('div', { className: 'boards-grid' }, boards));
+          } else {
+            root.appendChild(
+              el('div', {
+                className: 'empty',
+                textContent: t('noStatsActivity', 'No bookings or revenue recorded in this period.'),
+              })
+            );
+          }
+
+          reportSize();
+        }
+
+        window.addEventListener('message', (event) => {
+          if (event.source !== window.parent) return;
+          const msg = event.data;
+          if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+
+          if (msg.id !== undefined && !msg.method) {
+            const pending = pendingRequests.get(msg.id);
+            if (pending) {
+              pendingRequests.delete(msg.id);
+              if (msg.error) pending.reject(msg.error);
+              else pending.resolve(msg.result);
+            }
+            return;
+          }
+
+          if (msg.method === 'ping' || msg.method === 'ui/resource-teardown') {
+            if (msg.method === 'ui/resource-teardown') {
+              drainPendingRequests('Host torn down.');
+            }
+            if (msg.id !== undefined) {
+              window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*');
+            }
+            return;
+          }
+
+          if (msg.method === 'ui/notifications/host-context-changed') {
+            applyHostContext(msg.params);
+            return;
+          }
+
+          if (msg.method === 'ui/notifications/tool-input') {
+            const args = (msg.params && msg.params.arguments) || {};
+            if (typeof args.language === 'string') {
+              applyLanguageOverride(args.language);
+            }
+            const preserved = {};
+            if (Array.isArray(args.serviceIds)) preserved.serviceIds = args.serviceIds;
+            if (Array.isArray(args.providerIds)) preserved.providerIds = args.providerIds;
+            if (Array.isArray(args.locationIds)) preserved.locationIds = args.locationIds;
+            state.queryFilters = preserved;
+            render();
+            return;
+          }
+
+          if (msg.method === 'ui/notifications/tool-cancelled') {
+            state.loadError = extractErrorMessage(msg.params, t('requestCancelled', 'Request was cancelled.'));
+            state.loaded = true;
+            render();
+            return;
+          }
+
+          if (msg.method === 'ui/notifications/tool-result') {
+            if (msg.params && msg.params.isError) {
+              state.loadError = extractErrorMessage(msg.params, t('actionFailed', 'Action failed.'));
+              state.loaded = true;
+              render();
+              return;
+            }
+            const parsed = parseToolResult(msg.params);
+            if (parsed) ingestStats(parsed);
+          }
+        });
+
+        if (typeof ResizeObserver === 'function') {
+          new ResizeObserver(reportSize).observe(document.body || document.documentElement);
+        }
+
+        sendRequest('ui/initialize', {
+          protocolVersion: '2026-01-26',
+          appInfo: { name: 'Amelia Dashboard Stats', version: '1.0.0' },
+          appCapabilities: {},
+        })
+          .then((res) => {
+            if (res && res.hostCapabilities) state.hostCapabilities = res.hostCapabilities;
+            if (res && res.hostContext) applyHostContext(res.hostContext);
+            sendNotification('ui/notifications/initialized', {});
+            reportSize();
+          })
+          .catch(() => {
+            reportSize();
+          });
+      })();
+    </script>
+  </body>
+</html>

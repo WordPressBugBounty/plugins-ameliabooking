@@ -52,6 +52,7 @@
       "
       :tax-excluded="amSettings.payments.taxes.excluded"
       :info-items="serviceInfoArray(service)"
+      :rating="serviceRating(service.id)"
       :info-btn-visibility="customizeOptions.moreBtn.visibility"
       :packages-btn-visibility="
         !!(
@@ -92,6 +93,8 @@
     :employees-data="displayServiceEmployees(selectedService.id)"
     :locations-heading="amLabels.locations"
     :locations-data="displayServiceLocation(selectedService.id)"
+    :rating="serviceRating(selectedService.id)"
+    :labels="amLabels"
   />
   <!-- /More Info -->
 </template>
@@ -136,6 +139,7 @@ import { useTaxVisibility } from '../../../../assets/js/common/pricing'
 import { useFormattedPrice } from '../../../../assets/js/common/formatting'
 import { useElementSize } from '@vueuse/core'
 import { useCart } from '../../../../assets/js/public/cart'
+import { useEntityRating, useRatingTargets } from '../../../../assets/js/public/ratings'
 
 import { defaultCustomizeSettings } from '../../../../assets/js/common/defaultCustomize'
 
@@ -181,6 +185,15 @@ let licence = inject('licence')
 
 // * Amelia Settings
 const amSettings = inject('settings')
+
+// * Ratings & Reviews
+let ratingVisibility = computed(
+  () => (customizeOptions.value.rating?.visibility ?? true) && useRatingTargets(amSettings).service,
+)
+
+function serviceRating(serviceId) {
+  return ratingVisibility.value ? useEntityRating('service', serviceId) : null
+}
 
 // * Labels
 let labels = inject('labels')

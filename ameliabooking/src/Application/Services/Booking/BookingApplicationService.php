@@ -479,6 +479,12 @@ class BookingApplicationService
             unset($data['packageBookingFromBackend']);
         }
 
+        if (!empty($data['isBackendOrCabinet']) && $this->canUseExistingCustomerData(null, $requestType)) {
+            $data['isBackendOrCabinet'] = true;
+        } else {
+            unset($data['isBackendOrCabinet']);
+        }
+
         if (isset($data['isCart'])) {
             $data['isCart'] = is_string($data['isCart'])
                 ? filter_var($data['isCart'], FILTER_VALIDATE_BOOLEAN)
@@ -503,6 +509,10 @@ class BookingApplicationService
 
         if (isset($data['bookings'][0]['utcOffset']) && $data['bookings'][0]['utcOffset'] === '') {
             $data['bookings'][0]['utcOffset'] = null;
+        }
+
+        if (isset($data['bookings'][0]['duration']) && $data['bookings'][0]['duration'] === '') {
+            $data['bookings'][0]['duration'] = null;
         }
 
         if (isset($data['timeZone']) && $data['timeZone'] === '') {
@@ -573,11 +583,14 @@ class BookingApplicationService
             $customFields = $data['bookings'][0]['customFields'];
 
             foreach ($customFields as $customFieldId => $customField) {
+                if (isset($customField['label'])) {
+                    $customFields[$customFieldId]['label'] = is_scalar($customField['label'])
+                        ? sanitize_text_field($customField['label']) : '';
+                }
+
                 foreach ($customField as $key => $value) {
                     if (!in_array($key, ['type', 'value', 'label'])) {
                         unset($customFields[$customFieldId][$key]);
-
-                        continue 2;
                     }
                 }
 

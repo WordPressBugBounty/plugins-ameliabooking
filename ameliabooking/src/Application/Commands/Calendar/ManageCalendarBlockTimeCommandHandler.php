@@ -81,14 +81,17 @@ class ManageCalendarBlockTimeCommandHandler extends CommandHandler
 
         $dayOffRepository->beginTransaction();
 
+        $savedIds = [];
+
         try {
             foreach ($employeeIds as $employeeId) {
                 $blockTime = $this->createBlockTime($fields, $blockTimeId, $employeeId);
 
                 if ($isUpdate) {
                     $dayOffRepository->update($blockTime, $blockTimeId);
+                    $savedIds[] = (int)$blockTimeId;
                 } else {
-                    $dayOffRepository->add($blockTime, $employeeId);
+                    $savedIds[] = (int)$dayOffRepository->add($blockTime, $employeeId);
                 }
             }
 
@@ -100,7 +103,7 @@ class ManageCalendarBlockTimeCommandHandler extends CommandHandler
 
         $result->setResult(CommandResult::RESULT_SUCCESS);
         $result->setMessage('Successfully blocked.');
-        $result->setData([]);
+        $result->setData(['blockTimeIds' => array_values(array_unique($savedIds))]);
 
         return $result;
     }

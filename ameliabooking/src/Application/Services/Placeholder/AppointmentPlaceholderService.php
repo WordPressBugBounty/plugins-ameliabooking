@@ -97,6 +97,7 @@ class AppointmentPlaceholderService extends PlaceholderService
             'payment_due_amount'      => $helperService->getFormattedPrice(80),
             'appointment_cancel_url'  => 'http://cancel_url.com',
             'appointment_approve_url' => 'http://approve_url.com',
+            'appointment_confirm_url' => 'http://confirm_url.com',
             'appointment_reject_url'  => 'http://reject_url.com',
             'zoom_join_url'           => $type === 'email' ?
                 '<a href="#">' . BackendStrings::get('zoom_click_to_join') . '</a>' : 'https://join_zoom_link.com',
@@ -364,7 +365,7 @@ class AppointmentPlaceholderService extends PlaceholderService
      *
      * @throws Exception
      */
-    protected function getAppointmentData($appointment, $bookingKey = null, $type = null)
+    protected function getAppointmentData($appointment, $bookingKey = null, $type = null): array
     {
         /** @var UserRepository $userRepository */
         $userRepository = $this->container->get('domain.users.repository');
@@ -441,7 +442,11 @@ class AppointmentPlaceholderService extends PlaceholderService
                     'UTC'
                 );
             }
-        } elseif ($bookingKey === null && !empty($appointment['provider']['timeZone'])) {
+        } elseif (
+            $bookingKey === null
+            && !empty($appointment['provider']['timeZone'])
+            && $settingsService->isFeatureEnabled('timezones')
+        ) {
             $timeZone = $appointment['provider']['timeZone'];
 
             $bookingStart = DateTimeService::getDateTimeObjectInTimeZone(

@@ -8,6 +8,7 @@ use AmeliaBooking\Application\Services\Payment\StripeWebhookRegistrationService;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Location\AbstractCurrentLocation;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Application\Services\Stash\StashApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\ForbiddenFileUploadException;
@@ -112,7 +113,12 @@ class UpdateSettingsCommandHandler extends CommandHandler
         /** @var AbstractCurrentLocation $locationService */
         $locationService = $this->getContainer()->get('application.currentLocation.service');
 
-        $commandFields = $command->getFields();
+        $commandFields = SecretSettings::forSave($command->getFields(), $settingsService->getAllSettingsCategorized());
+
+        foreach ($commandFields as $field => $value) {
+            $command->setField($field, $value);
+        }
+
         $activationWasSubmitted = array_key_exists('activation', $commandFields) && is_array($commandFields['activation']);
         $activationActiveWasSubmitted = $activationWasSubmitted && array_key_exists('active', $commandFields['activation']);
         $savedActivationSettings = $settingsService->getCategorySettings('activation');
@@ -585,7 +591,10 @@ class UpdateSettingsCommandHandler extends CommandHandler
         if (!empty($settings['payments']['square'])) {
             $accessToken = $settings['payments']['square']['accessToken'] ?? null;
             $settings['payments']['square']['isConnected'] = is_array($accessToken) && !empty($accessToken['access_token']);
+            $settings['payments']['square']['accessToken'] = null;
         }
+
+        $settings = SecretSettings::forResponse($settings);
 
         do_action('amelia_after_settings_updated', $settingsFields);
 

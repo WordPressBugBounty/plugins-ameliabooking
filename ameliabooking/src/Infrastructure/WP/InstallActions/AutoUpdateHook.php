@@ -203,6 +203,11 @@ class AutoUpdateHook
                     // recognises the plugin as already installed (not showing "Install Now").
                     // The store API always returns 'ameliabooking' but the folder can differ.
                     $info->slug = dirname(AMELIA_PLUGIN_BASENAME);
+
+                    if (!empty($info->package)) {
+                        $info->plugin = AMELIA_PLUGIN_BASENAME;
+                    }
+
                     $remoteInformation = $info;
                 }
             }

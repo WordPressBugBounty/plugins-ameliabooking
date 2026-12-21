@@ -2,7 +2,9 @@
 
 namespace AmeliaBooking\Application\Services\Cache;
 
+use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Domain\Entity\Cache\Cache;
+use AmeliaBooking\Domain\ValueObjects\String\PaymentType;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Repository\Cache\CacheRepository;
@@ -40,22 +42,54 @@ class CacheApplicationService
      *
      * @throws QueryExecutionException
      */
-    public function getCacheByName($name)
+    public function getCacheByName($name): ?array
     {
-        /** @var CacheRepository $cacheRepository */
-        $cacheRepository = $this->container->get('domain.cache.repository');
+        $cache = $this->findByName($name);
 
-        /** @var Cache $cache */
-        $cache = ($data = explode('_', $name)) && isset($data[0], $data[1]) ?
-            $cacheRepository->getByIdAndName($data[0], $data[1]) : null;
+        $type = explode('_', $name)[2] ?? null;
 
         if ($cache && $cache->getData()) {
+            /** @var PaymentApplicationService $paymentAS */
+            $paymentAS = $this->container->get('application.payment.service');
+
+            if ($type && $paymentAS->settleMollieReturn($type, $cache)) {
+                $cache = $this->findByName($name);
+
+                if (!$cache) {
+                    return null;
+                }
+            }
+
             $cacheData = json_decode($cache->getData()->getValue(), true);
+
+            if (is_array($cacheData)) {
+                if (!empty($cacheData['molliePaymentId']) && empty($cacheData['paymentMethod'])) {
+                    $cacheData['paymentMethod'] = PaymentType::MOLLIE;
+                }
+
+                unset($cacheData['molliePaymentId']);
+            }
 
             return $this->withNonce(apply_filters('amelia_mollie_cache_data_filter', $cacheData));
         }
 
         return null;
+    }
+
+    /**
+     * @param string $name
+     *
+     * @return Cache|null
+     *
+     * @throws QueryExecutionException
+     */
+    private function findByName($name): ?Cache
+    {
+        /** @var CacheRepository $cacheRepository */
+        $cacheRepository = $this->container->get('domain.cache.repository');
+
+        return ($data = explode('_', $name)) && isset($data[0], $data[1]) ?
+            $cacheRepository->getByIdAndName($data[0], $data[1]) : null;
     }
 
     /**

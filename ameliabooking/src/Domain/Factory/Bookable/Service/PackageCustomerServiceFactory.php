@@ -8,6 +8,7 @@
 namespace AmeliaBooking\Domain\Factory\Bookable\Service;
 
 use AmeliaBooking\Domain\Collection\Collection;
+use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomer;
 use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomerService;
@@ -69,7 +70,7 @@ class PackageCustomerServiceFactory
      * @return Collection
      * @throws InvalidArgumentException
      */
-    public static function createCollection($rows)
+    public static function createCollection($rows): Collection
     {
         $packagesCustomersServices = [];
 
@@ -110,6 +111,9 @@ class PackageCustomerServiceFactory
                             'name' => $row['package_name']
                         ],
                         'ivyEntryId'    => $row['package_customer_ivyEntryId'],
+                        'bookedById'    => !empty($row['package_customer_bookedById']) ?
+                            (int)$row['package_customer_bookedById'] : null,
+                        'bookedBy'      => CustomerBookingFactory::getBookedByFromRow($row),
                     ]
                 ];
             }

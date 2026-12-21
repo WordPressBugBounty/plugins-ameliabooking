@@ -7,6 +7,7 @@ use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Payment\PaymentConnectSettings;
 use AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Infrastructure\Services\Mailchimp\AbstractMailchimpService;
@@ -97,6 +98,8 @@ class GetSettingsCommandHandler extends CommandHandler
         $settings = apply_filters('amelia_get_settings_filter', $settings);
 
         do_action('amelia_get_settings', $settings);
+
+        $settings = SecretSettings::forResponse($settings);
 
         $result->setData(
             [

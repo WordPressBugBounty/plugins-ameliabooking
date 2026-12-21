@@ -31,6 +31,11 @@ interface ReviewRepositoryInterface
 
     public function getAggregatesCount(string $entityType, array $criteria): int;
 
+    /**
+     * @return array<int, array{id: int, averageRating: float, reviewCount: int}>
+     */
+    public function getApprovedRatingSummaries(string $entityType): array;
+
     public function updateStatus(int $id, string $status): bool;
 
     public function delete($id): bool;

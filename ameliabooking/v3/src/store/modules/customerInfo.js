@@ -1,11 +1,19 @@
 import httpClient from '../../plugins/axios'
 import { settings } from '../../plugins/settings'
 import { normalizeCustomerBirthday } from '../../assets/js/common/date'
+import {
+  useDefaultAttendee,
+  useStoredFlag,
+  useBookingForAnotherPersonState,
+  bookingForAnotherPersonGetters,
+  bookingForAnotherPersonMutations,
+} from '../../assets/js/public/bookingForAnotherPerson'
 
 export default {
   namespaced: true,
 
   state: () => ({
+    ...useBookingForAnotherPersonState(),
     id: null,
     externalId: '',
     firstName: '',
@@ -79,6 +87,8 @@ export default {
       return state.loggedUser
     },
 
+    ...bookingForAnotherPersonGetters,
+
     getAllData(state) {
       return {
         id: state.id,
@@ -91,6 +101,8 @@ export default {
         birthday: state.birthday,
         loggedUser: state.loggedUser,
         customFields: state.customFields,
+        bookingForAnotherPerson: state.bookingForAnotherPerson,
+        attendee: state.attendee,
       }
     },
 
@@ -207,7 +219,11 @@ export default {
           : normalizeCustomerBirthday(payload.birthday)
       state.loggedUser = payload.loggedUser
       state.customFields = payload.customFields
+      state.bookingForAnotherPerson = useStoredFlag(payload.bookingForAnotherPerson)
+      state.attendee = { ...useDefaultAttendee(), ...payload.attendee }
     },
+
+    ...bookingForAnotherPersonMutations,
 
     setCustomer(state, payload) {
       state.id = payload.id

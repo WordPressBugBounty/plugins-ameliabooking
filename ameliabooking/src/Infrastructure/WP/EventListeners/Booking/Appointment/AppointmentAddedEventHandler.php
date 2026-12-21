@@ -40,17 +40,34 @@ class AppointmentAddedEventHandler
     /** @var string */
     public const BOOKING_ADDED = 'bookingAdded';
 
+    /** @var string */
+    public const STAGE_INTEGRATIONS = 'integrations';
+
+    /** @var string */
+    public const STAGE_NOTIFICATIONS = 'notifications';
+
+    /** @var string */
+    public const STAGE_WEBHOOKS = 'webhooks';
+
     /**
      * @param CommandResult $commandResult
      * @param Container     $container
+     * @param string[]      $completedStages Stages an earlier, interrupted run already finished.
+     * @param callable|null $stageDone       Called with the stage name after each stage.
      *
      * @throws NotFoundException
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      * @throws Exception
      */
-    public static function handle($commandResult, $container): void
-    {
+    public static function handle(
+        $commandResult,
+        $container,
+        array $completedStages = [],
+        ?callable $stageDone = null
+    ): void {
+        $runIntegrations = !in_array(self::STAGE_INTEGRATIONS, $completedStages, true);
+
         /** @var ApplicationNotificationService $applicationNotificationService */
         $applicationNotificationService = $container->get('application.notification.service');
         /** @var ApplicationIntegrationService $applicationIntegrationService */
@@ -101,14 +118,16 @@ class AppointmentAddedEventHandler
 
         $allPastAppointments = $pastAppointment;
 
-        $applicationIntegrationService->handleAppointment(
-            $appointmentObject,
-            $appointment,
-            ApplicationIntegrationService::APPOINTMENT_ADDED,
-            [
-                ApplicationIntegrationService::SKIP_ZOOM_MEETING => $pastAppointment,
-            ]
-        );
+        if ($runIntegrations) {
+            $applicationIntegrationService->handleAppointment(
+                $appointmentObject,
+                $appointment,
+                ApplicationIntegrationService::APPOINTMENT_ADDED,
+                [
+                    ApplicationIntegrationService::SKIP_ZOOM_MEETING => $pastAppointment,
+                ]
+            );
+        }
 
         foreach ($recurringData as $key => $recurringReservationData) {
             /** @var Appointment $recurringReservationObject */
@@ -124,15 +143,21 @@ class AppointmentAddedEventHandler
 
             $allPastAppointments = $allPastAppointments && $pastRecurringAppointment;
 
-            $applicationIntegrationService->handleAppointment(
-                $recurringReservationObject,
-                $recurringData[$key][Entities::APPOINTMENT],
-                ApplicationIntegrationService::BOOKING_ADDED,
-                [
-                    ApplicationIntegrationService::SKIP_ZOOM_MEETING => $pastRecurringAppointment,
-                    ApplicationIntegrationService::SKIP_LESSON_SPACE => $pastRecurringAppointment,
-                ]
-            );
+            if ($runIntegrations) {
+                $applicationIntegrationService->handleAppointment(
+                    $recurringReservationObject,
+                    $recurringData[$key][Entities::APPOINTMENT],
+                    ApplicationIntegrationService::BOOKING_ADDED,
+                    [
+                        ApplicationIntegrationService::SKIP_ZOOM_MEETING => $pastRecurringAppointment,
+                        ApplicationIntegrationService::SKIP_LESSON_SPACE => $pastRecurringAppointment,
+                    ]
+                );
+            }
+        }
+
+        if ($runIntegrations && $stageDone) {
+            $stageDone(self::STAGE_INTEGRATIONS);
         }
 
         $appointment['recurring'] = $recurringData;
@@ -141,76 +166,86 @@ class AppointmentAddedEventHandler
 
         $isRecurring = empty($commandResult->getData()['isCart']) && !empty($recurringData);
 
-        if (!$allPastAppointments && !$isCart && !$isRecurring) {
-            $applicationNotificationService->sendAppointmentProviderStatusNotifications(
-                $appointmentObject,
-                null,
-                [
-                    'sendIcs'  => true,
-                    'sendPush' => false,
-                ]
-            );
-
-            $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
-                $appointmentObject,
-                $appointmentObject->getBookings(),
-                [
-                    'sendInvoice'     => $settingsService->isFeatureEnabled('invoices')
-                        && !empty($settingsService->getSetting('notifications', 'sendInvoice')),
-                    'sendIcs'         => true,
-                    'notifyCustomers' => $appointmentObject->isNotifyParticipants(),
-                ]
-            );
-        } elseif (!$allPastAppointments && $isCart) {
-            $applicationNotificationService->sendCartNotifications(
-                $appointments
-            );
-        } elseif (!$allPastAppointments && $isRecurring) {
-            $applicationNotificationService->sendRecurringNotifications(
-                $appointmentObject,
-                $recurringAppointmentsObjects
-            );
-        }
-
-        // send push notifications
-        if (!$allPastAppointments && !$isCart) {
-            $pushNotificationService->sendFromArray(
-                $appointment,
-                MobileNotificationPreferences::CATEGORY_NEW_BOOKINGS
-            );
-        }
-
-
-        // send notifications for all bookings that are booked earlier if their appointment status is changed
-        foreach ($recurringData as $key => $recurringReservationData) {
-            /** @var Appointment $recurringReservationObject */
-            $recurringReservationObject = $appointments->getItem(
-                $recurringReservationData[Entities::APPOINTMENT]['id']
-            );
-
-            $pastRecurringAppointment =  $recurringReservationObject->getBookingStart()->getValue() < DateTimeService::getNowDateTimeObject();
-
-            if ($recurringReservationData[Entities::APPOINTMENT]['isChangedStatus'] === true && !$pastRecurringAppointment) {
-                foreach ($recurringReservationData[Entities::APPOINTMENT]['bookings'] as $bookingKey => $recurringReservationBooking) {
-                    if (!empty($newCustomersIds[$recurringReservationBooking['customerId']])) {
-                        $recurringReservationObject->getBookings()->getItem($bookingKey)->setSkipNotification(
-                            new BooleanValueObject(true)
-                        );
-                    }
-                }
-
-                $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
-                    $recurringReservationObject,
-                    $recurringReservationObject->getBookings(),
+        if (!in_array(self::STAGE_NOTIFICATIONS, $completedStages, true)) {
+            if (!$allPastAppointments && !$isCart && !$isRecurring) {
+                $applicationNotificationService->sendAppointmentProviderStatusNotifications(
+                    $appointmentObject,
+                    null,
                     [
-                        'sendIcs' => true,
+                        'sendIcs'  => true,
+                        'sendPush' => false,
                     ]
                 );
 
-                $pushNotificationService->sendStatusChange(
-                    $recurringData[$key][Entities::APPOINTMENT]
+                $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
+                    $appointmentObject,
+                    $appointmentObject->getBookings(),
+                    [
+                        'sendInvoice'     => $settingsService->isFeatureEnabled('invoices')
+                            && !empty($settingsService->getSetting('notifications', 'sendInvoice')),
+                        'sendIcs'         => true,
+                        'notifyCustomers' => $appointmentObject->isNotifyParticipants(),
+                    ]
+                );
+            } elseif (!$allPastAppointments && $isCart) {
+                $applicationNotificationService->sendCartNotifications(
+                    $appointments
+                );
+            } elseif (!$allPastAppointments && $isRecurring) {
+                $applicationNotificationService->sendRecurringNotifications(
+                    $appointmentObject,
+                    $recurringAppointmentsObjects
                 );
             }
+
+            // send push notifications
+            if (!$allPastAppointments && !$isCart) {
+                $pushNotificationService->sendFromArray(
+                    $appointment,
+                    MobileNotificationPreferences::CATEGORY_NEW_BOOKINGS
+                );
+            }
+
+
+            // send notifications for all bookings that are booked earlier if their appointment status is changed
+            foreach ($recurringData as $key => $recurringReservationData) {
+                /** @var Appointment $recurringReservationObject */
+                $recurringReservationObject = $appointments->getItem(
+                    $recurringReservationData[Entities::APPOINTMENT]['id']
+                );
+
+                $pastRecurringAppointment =  $recurringReservationObject->getBookingStart()->getValue() < DateTimeService::getNowDateTimeObject();
+
+                if ($recurringReservationData[Entities::APPOINTMENT]['isChangedStatus'] === true && !$pastRecurringAppointment) {
+                    foreach ($recurringReservationData[Entities::APPOINTMENT]['bookings'] as $bookingKey => $recurringReservationBooking) {
+                        if (!empty($newCustomersIds[$recurringReservationBooking['customerId']])) {
+                            $recurringReservationObject->getBookings()->getItem($bookingKey)->setSkipNotification(
+                                new BooleanValueObject(true)
+                            );
+                        }
+                    }
+
+                    $applicationNotificationService->sendAppointmentCustomersStatusNotifications(
+                        $recurringReservationObject,
+                        $recurringReservationObject->getBookings(),
+                        [
+                            'sendIcs' => true,
+                        ]
+                    );
+
+                    $pushNotificationService->sendStatusChange(
+                        $recurringData[$key][Entities::APPOINTMENT]
+                    );
+                }
+            }
+
+            if ($stageDone) {
+                $stageDone(self::STAGE_NOTIFICATIONS);
+            }
+        }
+
+        if (in_array(self::STAGE_WEBHOOKS, $completedStages, true)) {
+            return;
         }
 
         $webHookService->process(
@@ -230,6 +265,10 @@ class AppointmentAddedEventHandler
                 $recurringReservationData[Entities::APPOINTMENT],
                 $recurringReservationData[Entities::APPOINTMENT]['bookings']
             );
+        }
+
+        if ($stageDone) {
+            $stageDone(self::STAGE_WEBHOOKS);
         }
     }
 }

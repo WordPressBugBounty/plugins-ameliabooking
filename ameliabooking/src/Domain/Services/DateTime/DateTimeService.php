@@ -97,6 +97,11 @@ class DateTimeService
         return self::$timeZone;
     }
 
+    public static function getNamedTimeZoneOrUtc(): DateTimeZone
+    {
+        return self::getTimeZone()->getLocation() === false ? new DateTimeZone('UTC') : self::getTimeZone();
+    }
+
     /**
      * Return now date and time object by timezone settings
      *

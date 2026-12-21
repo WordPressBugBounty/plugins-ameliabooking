@@ -25,6 +25,16 @@
       {{ props.customer.phone }}
     </span>
   </div>
+  <div
+    v-if="props.bookedFor"
+    class="am-congrats__info-item am-fs__congrats-info-customer-booked-for"
+    :class="responsiveClass"
+  >
+    <span class="am-congrats__info-item__label"> {{ props.labels.booked_for_colon }} </span>
+    <span class="am-congrats__info-item__value">
+      {{ props.bookedFor }}
+    </span>
+  </div>
 </template>
 
 <script setup>
@@ -39,6 +49,10 @@ let props = defineProps({
   customer: {
     type: Object,
     required: true,
+  },
+  bookedFor: {
+    type: String,
+    default: '',
   },
   labels: {
     type: Object,

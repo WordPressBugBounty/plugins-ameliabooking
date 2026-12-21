@@ -49,13 +49,20 @@ class UpdateCustomerController extends Controller
      * @return UpdateCustomerCommand
      * @throws \RuntimeException
      */
-    protected function instantiateCommand(Request $request, $args)
+    protected function instantiateCommand(Request $request, $args): UpdateCustomerCommand
     {
         $command = new UpdateCustomerCommand($args);
 
         $requestBody = $request->getParsedBody();
 
         $this->setCommandFields($command, $requestBody);
+
+        // setCommandFields() skips null values, but the phone input sends null for a cleared number.
+        // Keep it so the handler can tell a cleared phone from a partial update that omits it.
+        if (is_array($requestBody) && array_key_exists('phone', $requestBody)) {
+            $command->setField('phone', $requestBody['phone']);
+        }
+
         $command->setField('id', $args['id']);
         $command->setToken($request);
 

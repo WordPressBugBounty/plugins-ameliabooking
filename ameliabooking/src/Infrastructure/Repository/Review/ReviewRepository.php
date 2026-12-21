@@ -273,6 +273,60 @@ class ReviewRepository extends AbstractRepository implements ReviewRepositoryInt
     }
 
     /**
+     * @return array<int, array{id: int, averageRating: float, reviewCount: int}>
+     *
+     * @throws QueryExecutionException
+     */
+    public function getApprovedRatingSummaries(string $entityType): array
+    {
+        $column = $this->getPublicEntityColumn($entityType);
+
+        if ($column === null) {
+            return [];
+        }
+
+        try {
+            $statement = $this->connection->prepare(
+                "SELECT
+                    r.{$column} AS entityId,
+                    AVG(r.rating) AS averageRating,
+                    COUNT(r.id) AS reviewCount
+                FROM {$this->table} r
+                WHERE r.status = 'approved' AND {$this->submittedReviewSql()}
+                GROUP BY r.{$column}"
+            );
+
+            $statement->execute();
+
+            $summaries = [];
+
+            foreach ($statement->fetchAll() as $row) {
+                $summaries[] = [
+                    'id'            => (int)$row['entityId'],
+                    'averageRating' => round((float)$row['averageRating'], 1),
+                    'reviewCount'   => (int)$row['reviewCount'],
+                ];
+            }
+
+            return $summaries;
+        } catch (\Exception $e) {
+            throw new QueryExecutionException('Unable to get rating summaries in ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
+        }
+    }
+
+    private function getPublicEntityColumn(string $entityType): ?string
+    {
+        switch ($entityType) {
+            case 'employee':
+                return 'providerId';
+            case 'service':
+                return 'serviceId';
+            default:
+                return null;
+        }
+    }
+
+    /**
      * @throws QueryExecutionException
      */
     public function updateStatus(int $id, string $status): bool

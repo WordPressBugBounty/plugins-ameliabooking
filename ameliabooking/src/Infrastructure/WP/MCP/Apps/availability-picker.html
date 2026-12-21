@@ -1,0 +1,1887 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amelia Availability Picker</title>
+    <style>
+      :root {
+        --bg: var(--color-background-primary, #ffffff);
+        --bg-soft: var(--color-background-secondary, #f7f8fa);
+        --bg-muted: var(--color-background-tertiary, #eef1f6);
+        --text: var(--color-text-primary, #1a2c37);
+        --text-sec: var(--color-text-secondary, #5b6b79);
+        --border: var(--color-border-primary, #e2e8f0);
+        --accent: var(--color-ring-primary, #4d55ff);
+        --accent-soft: var(--color-background-info, rgba(77, 85, 255, 0.1));
+        --success: var(--color-text-success, #16a34a);
+        --success-bg: var(--color-background-success, rgba(22, 163, 74, 0.12));
+        --font: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+      }
+
+      [data-theme='dark'] {
+        --bg: var(--color-background-primary, #14171f);
+        --bg-soft: var(--color-background-secondary, #1c212c);
+        --bg-muted: var(--color-background-tertiary, #252b38);
+        --text: var(--color-text-primary, #f1f5f9);
+        --text-sec: var(--color-text-secondary, #94a3b8);
+        --border: var(--color-border-primary, #2e3646);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+
+      .title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--bg-muted);
+        color: var(--text-sec);
+      }
+
+      .dates-strip {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding-bottom: 6px;
+        margin-bottom: 12px;
+      }
+
+      .date-chip {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        min-width: 72px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        color: var(--text);
+        cursor: pointer;
+        flex-shrink: 0;
+        font-family: var(--font);
+        transition: all 0.15s ease;
+      }
+
+      .date-chip:hover {
+        border-color: var(--accent);
+      }
+
+      .date-chip.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .date-chip__dow {
+        font-size: 11px;
+        opacity: 0.8;
+        text-transform: uppercase;
+      }
+
+      .date-chip__day {
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .date-chip__count {
+        font-size: 11px;
+        opacity: 0.85;
+      }
+
+      .slots-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+        gap: 8px;
+      }
+
+      .slot-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 9px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .slot-btn:hover {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .slot-btn.selected {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .slot-btn__sub {
+        font-size: 10px;
+        font-weight: 500;
+        opacity: 0.8;
+      }
+
+      .footer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+
+      .selection-summary {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .selection-title {
+        font-weight: 600;
+        font-size: 13px;
+      }
+
+      .selection-sub {
+        font-size: 12px;
+        color: var(--text-sec);
+      }
+
+      .btn-primary {
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: #ffffff;
+        border-radius: 8px;
+        padding: 7px 14px;
+        font-family: var(--font);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.15s ease;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        opacity: 0.92;
+      }
+
+      .btn-primary:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+
+      .toast {
+        margin-bottom: 10px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        background: var(--success-bg);
+        color: var(--success);
+      }
+
+      .toast--error {
+        background: var(--color-background-danger, rgba(220, 38, 38, 0.12));
+        color: var(--color-text-danger, #dc2626);
+      }
+
+      .footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .btn-secondary {
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-family: var(--font);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .empty,
+      .loading {
+        text-align: center;
+        padding: 28px 16px;
+        border-radius: 10px;
+        border: 1px dashed var(--border);
+        color: var(--text-sec);
+      }
+
+      .picker-nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 8px;
+        margin-bottom: 4px;
+        font-size: 11px;
+      }
+
+      .link-btn {
+        background: none;
+        border: none;
+        color: var(--accent);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 2px 4px;
+      }
+
+      .inline-extra {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .extra-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-sec);
+      }
+
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .choice-chip {
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .choice-chip.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .cust-search {
+        width: 100%;
+        padding: 6px 10px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+      }
+
+      .cust-results {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .cust-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 8px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .cust-row:hover {
+        border-color: var(--accent);
+      }
+
+      .cust-row__sub {
+        font-size: 11px;
+        color: var(--text-sec);
+      }
+
+      .options-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+
+      .opt-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .stepper {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 6px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+      }
+
+      .step-btn {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0;
+      }
+
+      .step-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      .step-val {
+        min-width: 18px;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .extra-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .new-cust-form {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 6px;
+      }
+
+      .form-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+      }
+
+      .form-error {
+        font-size: 11px;
+        color: var(--color-text-danger, #dc2626);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="loading">Checking available slots…</div>
+    </div>
+
+    <script>
+      (function () {
+        const I18N = /*__AMELIA_I18N__*/{};
+        const LOCALES = /*__AMELIA_LOCALES__*/{};
+        const PERMS = /*__AMELIA_PERMISSIONS__*/{};
+        const PRIMARY_WP_LANG = String(I18N.__locale || '').split('-')[0].toLowerCase();
+
+        function perm(key) {
+          return !PERMS || typeof PERMS !== 'object' || PERMS[key] !== false;
+        }
+
+        function normalizeLangTag(raw) {
+          const m = /^([a-z]{2,3})(?:[_-]([a-z0-9]{2,4}))?/i.exec(String(raw || '').trim());
+          if (!m) return '';
+          const lang = m[1].toLowerCase();
+          if (!m[2]) return lang;
+          const sub = m[2].length === 4 ? m[2][0].toUpperCase() + m[2].slice(1).toLowerCase() : m[2].toUpperCase();
+          return lang + '-' + sub;
+        }
+
+        function t(key, fallback, vars) {
+          let str = fallback;
+          if (state.langOverride) {
+            if (state.langOverride === PRIMARY_WP_LANG && typeof I18N[key] === 'string' && I18N[key] !== '') {
+              str = I18N[key];
+            } else if (LOCALES[state.langOverride] && typeof LOCALES[state.langOverride][key] === 'string') {
+              str = LOCALES[state.langOverride][key];
+            }
+          } else if (typeof I18N[key] === 'string' && I18N[key] !== '') {
+            str = I18N[key];
+          }
+          if (vars) {
+            Object.entries(vars).forEach(([k, v]) => {
+              str = str.replace('{' + k + '}', String(v));
+            });
+          }
+          return str;
+        }
+
+        const state = {
+          toolInput: {},
+          serviceId: 0,
+          serviceName: '',
+          customerId: 0,
+          excludeAppointmentId: 0,
+          excludeAppointmentProviderId: 0,
+          duration: 0,
+          persons: 1,
+          minCapacity: 1,
+          maxCapacity: 1,
+          clampedPersonsReloaded: false,
+          pendingClampedReload: false,
+          locations: [],
+          selectedLocationId: 0,
+          locationExplicitlySet: false,
+          providerNames: new Map(),
+          byDate: new Map(),
+          dates: [],
+          rangeStart: '',
+          selectedDate: null,
+          selectedSlot: null,
+          selectedProviderId: 0,
+          pickedCustomer: null,
+          customerQuery: '',
+          customerResults: null,
+          searchingCustomers: false,
+          creatingCustomer: false,
+          savingCustomer: false,
+          newCustomerForm: { firstName: '', lastName: '', email: '', phone: '' },
+          newCustomerError: '',
+          confirmingAction: false,
+          sending: false,
+          paging: false,
+          toast: null,
+          toastError: false,
+          loadError: null,
+          hostCapabilities: {},
+          locale: I18N.__locale || undefined,
+          langOverride: '',
+          loaded: false,
+        };
+
+        let searchTimer = null;
+
+        let nextId = 1;
+        const pendingRequests = new Map();
+
+        function sendNotification(method, params) {
+          window.parent.postMessage({ jsonrpc: '2.0', method, params: params || {} }, '*');
+        }
+
+        function sendRequest(method, params, timeoutMs) {
+          const id = nextId++;
+          const limit = typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : 20000;
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (!pendingRequests.has(id)) return;
+              pendingRequests.delete(id);
+              const err = new Error(t('requestTimedOut', 'Request timed out. Please verify the latest status before retrying.'));
+              err.isTimeout = true;
+              reject(err);
+            }, limit);
+            pendingRequests.set(id, {
+              resolve: (val) => {
+                clearTimeout(timer);
+                resolve(val);
+              },
+              reject: (err) => {
+                clearTimeout(timer);
+                reject(err);
+              },
+            });
+            window.parent.postMessage({ jsonrpc: '2.0', id, method, params: params || {} }, '*');
+          });
+        }
+
+        function drainPendingRequests(reason) {
+          pendingRequests.forEach((pending) => {
+            pending.reject(new Error(reason));
+          });
+          pendingRequests.clear();
+        }
+
+        function applyLanguageOverride(rawLang) {
+          const tag = normalizeLangTag(rawLang);
+          if (!tag) return;
+          state.locale = tag;
+          state.langOverride = tag.split('-')[0].toLowerCase();
+        }
+
+        function applyHostContext(ctx) {
+          if (!ctx || typeof ctx !== 'object') return;
+          if (!state.langOverride && !I18N.__locale && typeof ctx.locale === 'string' && ctx.locale) {
+            state.locale = ctx.locale;
+          }
+          if (ctx.theme === 'dark' || ctx.theme === 'light') {
+            document.documentElement.setAttribute('data-theme', ctx.theme);
+          }
+          if (ctx.styles && ctx.styles.variables && typeof ctx.styles.variables === 'object') {
+            Object.entries(ctx.styles.variables).forEach(([key, val]) => {
+              if (typeof key === 'string' && key.startsWith('--') && typeof val === 'string') {
+                document.documentElement.style.setProperty(key, val);
+              }
+            });
+          }
+        }
+
+        function reportSize() {
+          const height = Math.max(
+            120,
+            Math.ceil(document.body ? document.body.offsetHeight : document.documentElement.scrollHeight)
+          );
+          const width = Math.ceil(document.documentElement.scrollWidth);
+          sendNotification('ui/notifications/size-changed', { width, height });
+        }
+
+        function parseToolResult(params) {
+          if (!params || typeof params !== 'object') return null;
+          if (params.structuredContent && typeof params.structuredContent === 'object') {
+            return params.structuredContent;
+          }
+          if (Array.isArray(params.content)) {
+            for (const block of params.content) {
+              if (block && block.type === 'text' && typeof block.text === 'string') {
+                try {
+                  return JSON.parse(block.text);
+                } catch (_err) {
+                  // Ignore non-JSON text blocks.
+                }
+              }
+            }
+          }
+          return null;
+        }
+
+        function extractErrorMessage(params, fallback) {
+          if (params && Array.isArray(params.content)) {
+            const parts = params.content
+              .filter((b) => b && b.type === 'text' && typeof b.text === 'string' && b.text.trim())
+              .map((b) => b.text.trim());
+            if (parts.length) return parts.join(' ');
+          }
+          if (params && typeof params.reason === 'string' && params.reason.trim()) {
+            return params.reason.trim();
+          }
+          return fallback;
+        }
+
+        // Bumped by every availability result (own lookups and host tool-results alike), so a failed
+        // lookup can tell whether a newer result already replaced the slots it was going to roll back.
+        let availabilityRevision = 0;
+
+        function ingestAvailability(payload) {
+          availabilityRevision += 1;
+          const byDate = new Map();
+          const slots = Array.isArray(payload && payload.slots) ? payload.slots : [];
+
+          slots.forEach((slot) => {
+            if (!slot || typeof slot !== 'object' || !slot.date || !slot.time) return;
+            const date = String(slot.date);
+            if (!byDate.has(date)) byDate.set(date, []);
+            byDate.get(date).push({
+              date,
+              time: String(slot.time),
+              providerIds: Array.isArray(slot.providerIds) ? slot.providerIds.map(Number) : [],
+            });
+          });
+
+          const providerNames = new Map();
+          if (Array.isArray(payload && payload.providers)) {
+            payload.providers.forEach((p) => {
+              if (p && p.id && p.name) {
+                providerNames.set(Number(p.id), String(p.name));
+              }
+            });
+          }
+
+          state.serviceId = Number((payload && payload.serviceId) || state.toolInput.serviceId || 0);
+          state.serviceName = payload && payload.serviceName ? String(payload.serviceName) : '';
+          state.customerId = Number((payload && payload.customerId) || state.toolInput.customerId || 0);
+          state.excludeAppointmentId = Number(
+            (payload && payload.excludeAppointmentId) || state.toolInput.excludeAppointmentId || 0
+          );
+          state.excludeAppointmentProviderId = Number((payload && payload.excludeAppointmentProviderId) || 0);
+          state.duration = Number((payload && payload.duration) || 0);
+          state.minCapacity = Math.max(1, Number((payload && payload.minCapacity) || 1));
+          state.maxCapacity = Math.max(
+            state.minCapacity,
+            Number((payload && payload.maxCapacity) || state.minCapacity)
+          );
+          const rawIncomingPersons = Number(
+            (payload && payload.persons) || (state.toolInput && state.toolInput.persons) || 0
+          );
+          const incomingPersons = rawIncomingPersons > 0 ? rawIncomingPersons : state.persons || 1;
+          state.persons = Math.max(state.minCapacity, Math.min(state.maxCapacity, incomingPersons));
+          const needsClampedReload =
+            !state.clampedPersonsReloaded &&
+            rawIncomingPersons > 0 &&
+            state.persons !== rawIncomingPersons;
+          state.pendingClampedReload = needsClampedReload;
+          if (Array.isArray(payload && payload.locations)) {
+            state.locations = payload.locations
+              .filter((loc) => loc && loc.id && loc.name)
+              .map((loc) => ({ id: Number(loc.id), name: String(loc.name) }));
+          }
+          if (!state.locationExplicitlySet) {
+            if (payload && payload.locationId !== undefined && payload.locationId !== null) {
+              state.selectedLocationId = Number(payload.locationId) || 0;
+            } else if (state.toolInput && Number(state.toolInput.locationId) > 0) {
+              state.selectedLocationId = Number(state.toolInput.locationId);
+            }
+          }
+          state.providerNames = providerNames;
+          state.byDate = byDate;
+          state.dates = Array.from(byDate.keys()).sort();
+          if (!state.rangeStart) {
+            const minDate = payload && payload.minimum ? String(payload.minimum).slice(0, 10) : '';
+            state.rangeStart = state.dates[0] || minDate || todayIso();
+          }
+          state.selectedDate = state.dates.length ? state.dates[0] : null;
+          state.selectedSlot = null;
+          state.selectedProviderId = 0;
+          state.confirmingAction = false;
+          state.loadError = null;
+          state.loaded = true;
+          render();
+          if (
+            state.pendingClampedReload &&
+            !state.paging &&
+            state.serviceId > 0 &&
+            perm('canCheckAvailability') &&
+            state.hostCapabilities &&
+            state.hostCapabilities.serverTools
+          ) {
+            state.pendingClampedReload = false;
+            state.clampedPersonsReloaded = true;
+            pageAvailability(state.rangeStart || todayIso());
+          }
+        }
+
+        function todayIso() {
+          const now = new Date();
+          return (
+            now.getFullYear() +
+            '-' +
+            String(now.getMonth() + 1).padStart(2, '0') +
+            '-' +
+            String(now.getDate()).padStart(2, '0')
+          );
+        }
+
+        function addDaysIso(isoDate, days) {
+          const parts = String(isoDate).split('-').map(Number);
+          const dt = new Date(Date.UTC(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1, 12));
+          dt.setUTCDate(dt.getUTCDate() + days);
+          return dt.toISOString().slice(0, 10);
+        }
+
+        function restoreCriteria(prevCriteria) {
+          if (!prevCriteria) return;
+          state.persons = prevCriteria.persons;
+          state.selectedLocationId = prevCriteria.selectedLocationId;
+          state.locationExplicitlySet = prevCriteria.locationExplicitlySet;
+        }
+
+        // Changing guests/location invalidates the shown slots: drop the selection and, if the
+        // lookup fails, put the previous criteria back so the slots on screen still match them.
+        function changeCriteria(mutate) {
+          if (state.paging || state.sending) return;
+          const prevCriteria = {
+            persons: state.persons,
+            selectedLocationId: state.selectedLocationId,
+            locationExplicitlySet: state.locationExplicitlySet,
+          };
+          mutate();
+          state.selectedSlot = null;
+          state.selectedProviderId = 0;
+          state.confirmingAction = false;
+          pageAvailability(state.rangeStart || todayIso(), prevCriteria);
+        }
+
+        async function pageAvailability(newStartDate, prevCriteria) {
+          if (
+            !state.serviceId ||
+            state.paging ||
+            state.sending ||
+            !perm('canCheckAvailability') ||
+            !state.hostCapabilities ||
+            !state.hostCapabilities.serverTools
+          ) {
+            if (prevCriteria) {
+              restoreCriteria(prevCriteria);
+              render();
+            }
+            return;
+          }
+          state.paging = true;
+          state.toast = null;
+          render();
+          const revisionAtStart = availabilityRevision;
+          const rollback = () => {
+            if (availabilityRevision === revisionAtStart) restoreCriteria(prevCriteria);
+          };
+          try {
+            const args = {
+              serviceId: state.serviceId,
+              startDateTime: newStartDate + ' 00:00',
+              endDateTime: addDaysIso(newStartDate, 6) + ' 23:59',
+            };
+            if (state.customerId > 0) args.customerId = state.customerId;
+            if (state.excludeAppointmentId > 0) args.excludeAppointmentId = state.excludeAppointmentId;
+            if (state.toolInput && Array.isArray(state.toolInput.providerIds) && state.toolInput.providerIds.length) {
+              args.providerIds = state.toolInput.providerIds;
+            }
+            if (state.selectedLocationId > 0) {
+              args.locationId = state.selectedLocationId;
+            } else if (!state.locationExplicitlySet && state.toolInput && Number(state.toolInput.locationId) > 0) {
+              args.locationId = Number(state.toolInput.locationId);
+            }
+            if (state.persons > 1 || (state.toolInput && Number(state.toolInput.persons) > 0)) {
+              args.persons = Math.max(1, state.persons);
+            }
+            if (state.toolInput && Number(state.toolInput.serviceDuration) > 0) {
+              args.serviceDuration = Number(state.toolInput.serviceDuration);
+            }
+            if (state.toolInput && Array.isArray(state.toolInput.extras) && state.toolInput.extras.length) {
+              args.extras = state.toolInput.extras;
+            }
+            const res = await sendRequest('tools/call', {
+              name: 'amelia-check-availability',
+              arguments: args,
+            });
+            if (res && res.isError) {
+              throw new Error(extractErrorMessage(res, t('actionFailed', 'Action failed.')));
+            }
+            const parsed = parseToolResult(res);
+            if (parsed) {
+              state.rangeStart = newStartDate;
+              ingestAvailability(parsed);
+            } else {
+              rollback();
+            }
+          } catch (err) {
+            rollback();
+            state.toast = (err && err.message) || t('actionFailed', 'Action failed.');
+            state.toastError = true;
+          } finally {
+            state.paging = false;
+            render();
+          }
+        }
+
+        function openNewCustomerForm() {
+          const q = state.customerQuery.trim();
+          const draft = { firstName: '', lastName: '', email: '', phone: '' };
+          if (q.includes('@')) {
+            draft.email = q;
+          } else if (q) {
+            const parts = q.split(/\s+/);
+            draft.firstName = parts[0] || '';
+            draft.lastName = parts.slice(1).join(' ');
+          }
+          state.newCustomerForm = draft;
+          state.newCustomerError = '';
+          state.creatingCustomer = true;
+          render();
+        }
+
+        async function submitNewCustomer() {
+          if (state.savingCustomer || !perm('canWriteCustomers')) return;
+          const firstName = String(state.newCustomerForm.firstName || '').trim();
+          const lastName = String(state.newCustomerForm.lastName || '').trim();
+          const email = String(state.newCustomerForm.email || '').trim();
+          const phone = String(state.newCustomerForm.phone || '').trim();
+
+          if (!firstName || !lastName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            state.newCustomerError = t(
+              'customerRequiredFields',
+              'First name, last name, and a valid email are required.'
+            );
+            render();
+            return;
+          }
+
+          state.savingCustomer = true;
+          state.newCustomerError = '';
+          render();
+
+          try {
+            const args = { firstName, lastName, email };
+            if (phone) args.phone = phone;
+            const res = await sendRequest('tools/call', {
+              name: 'amelia-add-customer',
+              arguments: args,
+            });
+            if (res && res.isError) {
+              throw new Error(extractErrorMessage(res, t('actionFailed', 'Action failed.')));
+            }
+            const parsed = parseToolResult(res);
+            const created = parsed && parsed.user && parsed.user.id ? parsed.user : null;
+            if (!created) {
+              throw new Error(t('actionFailed', 'Action failed.'));
+            }
+            state.pickedCustomer = created;
+            state.creatingCustomer = false;
+            state.newCustomerForm = { firstName: '', lastName: '', email: '', phone: '' };
+            const cname = [created.firstName || '', created.lastName || ''].join(' ').trim() || created.email;
+            state.toast = t('customerCreatedToast', 'Created customer {name}.', { name: cname });
+            state.toastError = false;
+          } catch (err) {
+            state.newCustomerError = (err && err.message) || t('actionFailed', 'Action failed.');
+          } finally {
+            state.savingCustomer = false;
+            render();
+          }
+        }
+
+        async function runCustomerSearch() {
+          if (!perm('canListCustomers')) return;
+          const q = state.customerQuery.trim();
+          if (q.length < 2) {
+            state.customerResults = null;
+            render();
+            return;
+          }
+          state.searchingCustomers = true;
+          render();
+          try {
+            const res = await sendRequest('tools/call', {
+              name: 'amelia-list-customers',
+              arguments: { search: q, limit: 5 },
+            });
+            const parsed = parseToolResult(res);
+            if (q === state.customerQuery.trim()) {
+              state.customerResults = Array.isArray(parsed && parsed.users) ? parsed.users : [];
+            }
+          } catch (_err) {
+            state.customerResults = [];
+          } finally {
+            state.searchingCustomers = false;
+            render();
+          }
+        }
+
+        function formatDateChip(dateStr) {
+          const parsed = new Date(dateStr + 'T00:00:00');
+          if (Number.isNaN(parsed.getTime())) {
+            return { dow: '', day: dateStr };
+          }
+          return {
+            dow: parsed.toLocaleDateString(state.locale, { weekday: 'short' }),
+            day: parsed.toLocaleDateString(state.locale, { month: 'short', day: 'numeric' }),
+          };
+        }
+
+        function formatProviderLabel(id) {
+          return state.providerNames.get(Number(id)) || '#' + id;
+        }
+
+        function effectiveProviderId(slot) {
+          if (!slot || !Array.isArray(slot.providerIds) || !slot.providerIds.length) return 0;
+          // A direct reschedule keeps the appointment's own employee, so show that one.
+          if (
+            state.excludeAppointmentId > 0 &&
+            state.excludeAppointmentProviderId > 0 &&
+            slot.providerIds.includes(state.excludeAppointmentProviderId)
+          ) {
+            return state.excludeAppointmentProviderId;
+          }
+          if (state.selectedProviderId > 0 && slot.providerIds.includes(state.selectedProviderId)) {
+            return state.selectedProviderId;
+          }
+          return slot.providerIds[0];
+        }
+
+        function effectiveCustomerId() {
+          if (state.customerId > 0) return state.customerId;
+          if (state.pickedCustomer && state.pickedCustomer.id) return Number(state.pickedCustomer.id);
+          return 0;
+        }
+
+        function buildSlotSummary(slot) {
+          const pid = effectiveProviderId(slot);
+          const providerPart = pid > 0 ? ' with ' + formatProviderLabel(pid) : '';
+          let locationPart = '';
+          if (state.selectedLocationId > 0) {
+            const locObj = state.locations.find((l) => l.id === state.selectedLocationId);
+            locationPart = ' at location ' + (locObj ? locObj.name : '#' + state.selectedLocationId);
+          }
+          if (state.excludeAppointmentId > 0) {
+            return (
+              'Reschedule appointment #' +
+              state.excludeAppointmentId +
+              ' to ' +
+              slot.date +
+              ' at ' +
+              slot.time +
+              providerPart +
+              locationPart +
+              '.'
+            );
+          }
+          const servicePart = state.serviceName
+            ? state.serviceName
+            : state.toolInput.serviceId
+              ? 'service #' + state.toolInput.serviceId
+              : 'this service';
+          const details = [];
+          if (state.persons > 1) {
+            details.push(state.persons + ' guests');
+          }
+          const extras =
+            state.toolInput && Array.isArray(state.toolInput.extras)
+              ? state.toolInput.extras
+                  .filter((x) => x && Number(x.id) > 0)
+                  .map((x) => '#' + Number(x.id) + ' x' + Math.max(1, Number(x.quantity) || 1))
+              : [];
+          if (extras.length) {
+            details.push('extras ' + extras.join(', '));
+          }
+          if (state.toolInput && Number(state.toolInput.serviceDuration) > 0) {
+            details.push('custom duration ' + Math.round(Number(state.toolInput.serviceDuration) / 60) + ' min');
+          }
+          const detailsPart = details.length ? ' (' + details.join(', ') + ')' : '';
+          return (
+            'Book ' + servicePart + ' on ' + slot.date + ' at ' + slot.time + providerPart + locationPart + detailsPart + '.'
+          );
+        }
+
+        async function selectSlot(slot) {
+          state.selectedSlot = slot;
+          state.selectedProviderId =
+            slot && Array.isArray(slot.providerIds) && slot.providerIds.length ? slot.providerIds[0] : 0;
+          state.confirmingAction = false;
+          render();
+
+          if (state.hostCapabilities && state.hostCapabilities.updateModelContext) {
+            try {
+              await sendRequest('ui/update-model-context', {
+                content: [{ type: 'text', text: 'Selected Amelia slot: ' + buildSlotSummary(slot) }],
+              });
+            } catch (_err) {
+              // Optional capability.
+            }
+          }
+        }
+
+        function getDirectActionMode() {
+          const canCallTools = Boolean(state.hostCapabilities && state.hostCapabilities.serverTools);
+          if (state.excludeAppointmentId > 0) {
+            if (!perm('canRescheduleAppointments')) return 'none';
+            if (!canCallTools) return 'chat';
+            const slotProviders =
+              state.selectedSlot && Array.isArray(state.selectedSlot.providerIds)
+                ? state.selectedSlot.providerIds
+                : [];
+            if (
+              state.excludeAppointmentProviderId > 0 &&
+              slotProviders.includes(state.excludeAppointmentProviderId)
+            ) {
+              return 'reschedule';
+            }
+            return 'chat';
+          }
+          if (!perm('canWriteAppointments')) return 'none';
+          if (!canCallTools) return 'chat';
+          if (state.serviceId > 0 && effectiveCustomerId() > 0) {
+            if (state.toolInput && Number(state.toolInput.serviceDuration) > 0) {
+              return 'chat';
+            }
+            return 'book';
+          }
+          return 'chat';
+        }
+
+        async function executeDirectAction() {
+          if (!state.selectedSlot || state.sending || state.paging) return;
+          const mode = getDirectActionMode();
+          const slot = state.selectedSlot;
+          const bookingStart = slot.date + ' ' + slot.time;
+
+          state.sending = true;
+          state.toast = null;
+          state.toastError = false;
+          render();
+
+          try {
+            if (mode === 'reschedule') {
+              const res = await sendRequest('tools/call', {
+                name: 'amelia-reschedule-appointment',
+                arguments: {
+                  appointmentId: state.excludeAppointmentId,
+                  bookingStart,
+                },
+              });
+              if (res && res.isError) {
+                throw new Error('Could not reschedule appointment.');
+              }
+              state.toast = t('rescheduledToast', 'Appointment #{id} rescheduled to {datetime}.', {
+                id: state.excludeAppointmentId,
+                datetime: bookingStart,
+              });
+              state.confirmingAction = false;
+              state.selectedSlot = null;
+            } else if (mode === 'book') {
+              const args = {
+                serviceId: state.serviceId,
+                customerId: effectiveCustomerId(),
+                bookingStart,
+              };
+              const pid = effectiveProviderId(slot);
+              if (pid > 0) {
+                args.providerId = pid;
+              }
+              if (state.persons > 1 || (state.toolInput && Number(state.toolInput.persons) > 0)) {
+                args.persons = Math.max(1, state.persons);
+              }
+              if (state.selectedLocationId > 0) {
+                args.locationId = state.selectedLocationId;
+              } else if (!state.locationExplicitlySet && state.toolInput && Number(state.toolInput.locationId) > 0) {
+                args.locationId = Number(state.toolInput.locationId);
+              }
+              if (state.toolInput && Array.isArray(state.toolInput.extras) && state.toolInput.extras.length) {
+                args.extras = state.toolInput.extras;
+              }
+              const res = await sendRequest('tools/call', {
+                name: 'amelia-create-appointment',
+                arguments: args,
+              });
+              if (res && res.isError) {
+                throw new Error(extractErrorMessage(res, t('actionFailed', 'Action failed.')));
+              }
+              const parsed = parseToolResult(res);
+              const newId = parsed && parsed.appointment && parsed.appointment.id ? ' #' + parsed.appointment.id : '';
+              state.toast = t('bookedToast', 'Booked appointment{id} for {datetime}.', {
+                id: newId,
+                datetime: bookingStart,
+              });
+              state.confirmingAction = false;
+              state.selectedSlot = null;
+            }
+          } catch (err) {
+            state.toast = (err && err.message) || t('actionFailed', 'Action failed.');
+            state.toastError = true;
+            if (err && err.isTimeout) {
+              state.confirmingAction = false;
+              state.selectedSlot = null;
+            }
+          } finally {
+            state.sending = false;
+            render();
+          }
+        }
+
+        async function bookSelectedSlot() {
+          if (!state.selectedSlot || state.sending || state.paging) return;
+          const mode = getDirectActionMode();
+
+          if (mode === 'reschedule' || mode === 'book') {
+            if (!state.confirmingAction) {
+              state.confirmingAction = true;
+              render();
+              return;
+            }
+            await executeDirectAction();
+            return;
+          }
+
+          const summary = buildSlotSummary(state.selectedSlot);
+
+          if (state.hostCapabilities && state.hostCapabilities.message) {
+            state.sending = true;
+            state.toastError = false;
+            render();
+            try {
+              await sendRequest('ui/message', {
+                role: 'user',
+                content: [{ type: 'text', text: summary }],
+              });
+              state.toast = t('sentSlotToChat', 'Sent slot selection to chat.');
+            } finally {
+              state.sending = false;
+              render();
+            }
+            return;
+          }
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(summary);
+              state.toast = t('copiedSlotDetails', 'Slot details copied to clipboard.');
+              render();
+            } catch (_err) {
+              // Ignore clipboard restrictions in sandboxed iframes.
+            }
+          }
+        }
+
+        function el(tag, attrs, children) {
+          const node = document.createElement(tag);
+          if (attrs) {
+            Object.entries(attrs).forEach(([k, v]) => {
+              if (k === 'className') node.className = v;
+              else if (k === 'textContent') node.textContent = v;
+              else if (k.startsWith('on') && typeof v === 'function') {
+                node.addEventListener(k.slice(2).toLowerCase(), v);
+              } else if (v !== null && v !== undefined && v !== false) {
+                node.setAttribute(k, String(v));
+              }
+            });
+          }
+          (children || []).forEach((child) => {
+            if (child) node.appendChild(child);
+          });
+          return node;
+        }
+
+        function render() {
+          const root = document.getElementById('root');
+          const activeEl = document.activeElement;
+          const hadCustFocus = Boolean(
+            activeEl && activeEl.tagName === 'INPUT' && activeEl.classList && activeEl.classList.contains('cust-search')
+          );
+          const selStart = hadCustFocus ? activeEl.selectionStart : null;
+          const selEnd = hadCustFocus ? activeEl.selectionEnd : null;
+
+          root.textContent = '';
+
+          if (!state.loaded) {
+            root.appendChild(el('div', { className: 'loading', textContent: t('checkingSlots', 'Checking available slots…') }));
+            reportSize();
+            return;
+          }
+
+          if (state.loadError) {
+            root.appendChild(el('div', { className: 'toast toast--error', textContent: state.loadError }));
+            reportSize();
+            return;
+          }
+
+          if (state.toast) {
+            root.appendChild(
+              el('div', {
+                className: 'toast' + (state.toastError ? ' toast--error' : ''),
+                textContent: state.toast,
+              })
+            );
+          }
+
+          const totalSlots = state.dates.reduce((sum, d) => sum + (state.byDate.get(d) || []).length, 0);
+          const badges = [el('span', { className: 'badge', textContent: totalSlots + ' ' + t('slots', 'slots') })];
+          if (state.duration > 0) {
+            badges.unshift(el('span', { className: 'badge', textContent: state.duration + ' ' + t('min', 'min') }));
+          }
+          if (state.excludeAppointmentId > 0) {
+            badges.push(
+              el('span', {
+                className: 'badge',
+                textContent: t('reschedulingId', 'Rescheduling #{id}', { id: state.excludeAppointmentId }),
+              })
+            );
+          }
+
+          const titleText = state.serviceName
+            ? t('availableTimeSlots', 'Available Time Slots') + ' · ' + state.serviceName
+            : t('availableTimeSlots', 'Available Time Slots');
+
+          root.appendChild(
+            el('div', { className: 'header' }, [
+              el('div', { className: 'title-wrap' }, [
+                el('h2', { className: 'title', textContent: titleText }),
+                ...badges,
+              ]),
+            ])
+          );
+
+          const canPage = Boolean(
+            state.hostCapabilities &&
+              state.hostCapabilities.serverTools &&
+              perm('canCheckAvailability') &&
+              state.serviceId > 0
+          );
+
+          const showLocationFilter = canPage && perm('canReadLocations') && state.locations.length > 1;
+          const showGuestsStepper = canPage && state.excludeAppointmentId === 0 && state.maxCapacity > 1;
+          if (showLocationFilter || showGuestsStepper) {
+            const optChildren = [];
+            if (showLocationFilter) {
+              const locChips = [
+                el('button', {
+                  type: 'button',
+                  className: 'choice-chip' + (state.selectedLocationId === 0 ? ' active' : ''),
+                  'aria-pressed': String(state.selectedLocationId === 0),
+                  disabled: state.paging,
+                  textContent: t('allLocations', 'All locations'),
+                  onClick: () => {
+                    if (state.selectedLocationId === 0) return;
+                    changeCriteria(() => {
+                      state.selectedLocationId = 0;
+                      state.locationExplicitlySet = true;
+                    });
+                  },
+                }),
+                ...state.locations.map((loc) =>
+                  el('button', {
+                    type: 'button',
+                    className: 'choice-chip' + (state.selectedLocationId === loc.id ? ' active' : ''),
+                    'aria-pressed': String(state.selectedLocationId === loc.id),
+                    disabled: state.paging,
+                    textContent: loc.name,
+                    onClick: () => {
+                      if (state.selectedLocationId === loc.id) return;
+                      changeCriteria(() => {
+                        state.selectedLocationId = loc.id;
+                        state.locationExplicitlySet = true;
+                      });
+                    },
+                  })
+                ),
+              ];
+              optChildren.push(
+                el('div', { className: 'opt-group' }, [
+                  el('span', { className: 'extra-label', textContent: t('location', 'Location') + ':' }),
+                  ...locChips,
+                ])
+              );
+            }
+
+            if (showGuestsStepper) {
+              optChildren.push(
+                el('div', { className: 'opt-group' }, [
+                  el('span', {
+                    className: 'extra-label',
+                    textContent:
+                      t('guestsCount', 'Guests') +
+                      ' (' +
+                      t('maxGuestsHint', 'max {max}', { max: state.maxCapacity }) +
+                      '):',
+                  }),
+                  el('div', { className: 'stepper' }, [
+                    el('button', {
+                      type: 'button',
+                      className: 'step-btn',
+                      disabled: state.paging || state.persons <= state.minCapacity,
+                      textContent: '−',
+                      onClick: () => {
+                        if (state.persons <= state.minCapacity) return;
+                        changeCriteria(() => {
+                          state.persons -= 1;
+                        });
+                      },
+                    }),
+                    el('span', { className: 'step-val', textContent: String(state.persons) }),
+                    el('button', {
+                      type: 'button',
+                      className: 'step-btn',
+                      disabled: state.paging || state.persons >= state.maxCapacity,
+                      textContent: '+',
+                      onClick: () => {
+                        if (state.persons >= state.maxCapacity) return;
+                        changeCriteria(() => {
+                          state.persons += 1;
+                        });
+                      },
+                    }),
+                  ]),
+                ])
+              );
+            }
+
+            root.appendChild(el('div', { className: 'options-bar' }, optChildren));
+          }
+
+          if (!state.dates.length) {
+            root.appendChild(
+              el('div', {
+                className: 'empty',
+                textContent: t('noOpenSlots', 'No open slots found for the selected service and date range.'),
+              })
+            );
+            if (canPage && state.rangeStart) {
+              const today = todayIso();
+              root.appendChild(
+                el('div', { className: 'picker-nav' }, [
+                  state.rangeStart > today
+                    ? el('button', {
+                        type: 'button',
+                        className: 'link-btn',
+                        disabled: state.paging,
+                        textContent: '‹ ' + t('prevDays', 'Earlier'),
+                        onClick: () => {
+                          const prev = addDaysIso(state.rangeStart, -7);
+                          pageAvailability(prev < today ? today : prev);
+                        },
+                      })
+                    : el('span', {}),
+                  el('button', {
+                    type: 'button',
+                    className: 'link-btn',
+                    disabled: state.paging,
+                    textContent: t('nextDays', 'Next days') + ' ›',
+                    onClick: () => pageAvailability(addDaysIso(state.rangeStart, 7)),
+                  }),
+                ])
+              );
+            }
+            reportSize();
+            return;
+          }
+
+          const dateChips = state.dates.map((dateStr) => {
+            const parts = formatDateChip(dateStr);
+            const count = (state.byDate.get(dateStr) || []).length;
+            return el(
+              'button',
+              {
+                type: 'button',
+                className: 'date-chip' + (state.selectedDate === dateStr ? ' active' : ''),
+                'aria-pressed': String(state.selectedDate === dateStr),
+                onClick: () => {
+                  state.selectedDate = dateStr;
+                  state.selectedSlot = null;
+                  render();
+                },
+              },
+              [
+                el('span', { className: 'date-chip__dow', textContent: parts.dow }),
+                el('span', { className: 'date-chip__day', textContent: parts.day }),
+                el('span', { className: 'date-chip__count', textContent: count + ' ' + t('open', 'open') }),
+              ]
+            );
+          });
+
+          root.appendChild(el('div', { className: 'dates-strip' }, dateChips));
+
+          const activeSlots = state.selectedDate ? state.byDate.get(state.selectedDate) || [] : [];
+          const slotButtons = activeSlots.map((slot) => {
+            const isSelected =
+              state.selectedSlot &&
+              state.selectedSlot.date === slot.date &&
+              state.selectedSlot.time === slot.time;
+            const children = [el('span', { textContent: slot.time })];
+            if (slot.providerIds.length > 1) {
+              children.push(
+                el('span', {
+                  className: 'slot-btn__sub',
+                  textContent: slot.providerIds.length + ' ' + t('staff', 'staff'),
+                })
+              );
+            }
+            return el(
+              'button',
+              {
+                type: 'button',
+                className: 'slot-btn' + (isSelected ? ' selected' : ''),
+                'aria-pressed': String(Boolean(isSelected)),
+                onClick: () => selectSlot(slot),
+              },
+              children
+            );
+          });
+
+          root.appendChild(el('div', { className: 'slots-grid' }, slotButtons));
+
+          if (canPage && state.rangeStart) {
+            const today = todayIso();
+            const lastDate = state.dates[state.dates.length - 1] || state.rangeStart;
+            root.appendChild(
+              el('div', { className: 'picker-nav' }, [
+                state.rangeStart > today
+                  ? el('button', {
+                      type: 'button',
+                      className: 'link-btn',
+                      disabled: state.paging,
+                      textContent: '‹ ' + t('prevDays', 'Earlier'),
+                      onClick: () => {
+                        const prev = addDaysIso(state.rangeStart, -7);
+                        pageAvailability(prev < today ? today : prev);
+                      },
+                    })
+                  : el('span', {}),
+                el('button', {
+                  type: 'button',
+                  className: 'link-btn',
+                  disabled: state.paging,
+                  textContent: t('nextDays', 'Next days') + ' ›',
+                  onClick: () => pageAvailability(addDaysIso(lastDate, 1)),
+                }),
+              ])
+            );
+          }
+
+          if (state.selectedSlot) {
+            const canCallTools = Boolean(state.hostCapabilities && state.hostCapabilities.serverTools);
+            const canMessage = Boolean(state.hostCapabilities && state.hostCapabilities.message);
+            const slotProviders = state.selectedSlot.providerIds || [];
+            const canBookNewHere =
+              canCallTools &&
+              perm('canWriteAppointments') &&
+              state.excludeAppointmentId === 0 &&
+              !(state.toolInput && Number(state.toolInput.serviceDuration) > 0);
+            const canInlineCustomerSearch = canBookNewHere && state.customerId === 0 && perm('canListCustomers');
+            const canInlineCustomerCreate = canBookNewHere && state.customerId === 0 && perm('canWriteCustomers');
+            const showCustomerPicker = canInlineCustomerSearch || canInlineCustomerCreate;
+
+            if ((slotProviders.length > 1 && perm('canWriteAppointments')) || showCustomerPicker) {
+              const extraChildren = [];
+              if (slotProviders.length > 1 && state.excludeAppointmentId === 0 && perm('canWriteAppointments')) {
+                extraChildren.push(el('div', { className: 'extra-label', textContent: t('pickEmployee', 'Pick employee') }));
+                extraChildren.push(
+                  el(
+                    'div',
+                    { className: 'chip-row' },
+                    slotProviders.map((pid) =>
+                      el('button', {
+                        type: 'button',
+                        className: 'choice-chip' + (effectiveProviderId(state.selectedSlot) === pid ? ' active' : ''),
+                        'aria-pressed': String(effectiveProviderId(state.selectedSlot) === pid),
+                        textContent: formatProviderLabel(pid),
+                        onClick: () => {
+                          state.selectedProviderId = pid;
+                          state.confirmingAction = false;
+                          render();
+                        },
+                      })
+                    )
+                  )
+                );
+              }
+
+              if (showCustomerPicker) {
+                extraChildren.push(
+                  el('div', { className: 'extra-head' }, [
+                    el('div', { className: 'extra-label', textContent: t('findCustomer', 'Customer') }),
+                    canInlineCustomerCreate && !state.pickedCustomer && !state.creatingCustomer
+                      ? el('button', {
+                          type: 'button',
+                          className: 'link-btn',
+                          textContent: t('newCustomer', '+ New customer'),
+                          onClick: openNewCustomerForm,
+                        })
+                      : null,
+                  ])
+                );
+                if (state.pickedCustomer) {
+                  const cname =
+                    [state.pickedCustomer.firstName || '', state.pickedCustomer.lastName || ''].join(' ').trim() ||
+                    state.pickedCustomer.email ||
+                    '#' + state.pickedCustomer.id;
+                  extraChildren.push(
+                    el('div', { className: 'chip-row' }, [
+                      el('button', {
+                        type: 'button',
+                        className: 'choice-chip active',
+                        'aria-pressed': 'true',
+                        textContent: cname + ' ✕',
+                        onClick: () => {
+                          state.pickedCustomer = null;
+                          state.confirmingAction = false;
+                          render();
+                        },
+                      }),
+                    ])
+                  );
+                } else if (state.creatingCustomer && canInlineCustomerCreate) {
+                  extraChildren.push(
+                    el('div', { className: 'new-cust-form' }, [
+                      el('div', { className: 'form-grid' }, [
+                        el('input', {
+                          type: 'text',
+                          className: 'cust-search',
+                          placeholder: t('firstName', 'First name') + ' *',
+                          value: state.newCustomerForm.firstName,
+                          onInput: (e) => {
+                            state.newCustomerForm.firstName = e.target.value || '';
+                          },
+                        }),
+                        el('input', {
+                          type: 'text',
+                          className: 'cust-search',
+                          placeholder: t('lastName', 'Last name') + ' *',
+                          value: state.newCustomerForm.lastName,
+                          onInput: (e) => {
+                            state.newCustomerForm.lastName = e.target.value || '';
+                          },
+                        }),
+                        el('input', {
+                          type: 'email',
+                          className: 'cust-search',
+                          placeholder: t('email', 'Email') + ' *',
+                          value: state.newCustomerForm.email,
+                          onInput: (e) => {
+                            state.newCustomerForm.email = e.target.value || '';
+                          },
+                        }),
+                        el('input', {
+                          type: 'tel',
+                          className: 'cust-search',
+                          placeholder: t('phone', 'Phone (optional)'),
+                          value: state.newCustomerForm.phone,
+                          onInput: (e) => {
+                            state.newCustomerForm.phone = e.target.value || '';
+                          },
+                        }),
+                      ]),
+                      state.newCustomerError
+                        ? el('div', { className: 'form-error', textContent: state.newCustomerError })
+                        : null,
+                      el('div', { className: 'form-actions' }, [
+                        el('button', {
+                          type: 'button',
+                          className: 'btn-secondary',
+                          disabled: state.savingCustomer,
+                          textContent: t('cancel', 'Cancel'),
+                          onClick: () => {
+                            state.creatingCustomer = false;
+                            state.newCustomerError = '';
+                            render();
+                          },
+                        }),
+                        el('button', {
+                          type: 'button',
+                          className: 'btn-primary',
+                          disabled: state.savingCustomer,
+                          textContent: state.savingCustomer
+                            ? t('saving', 'Saving…')
+                            : t('createCustomer', 'Create customer'),
+                          onClick: submitNewCustomer,
+                        }),
+                      ]),
+                    ])
+                  );
+                } else if (canInlineCustomerSearch) {
+                  extraChildren.push(
+                    el('input', {
+                      type: 'search',
+                      className: 'cust-search',
+                      placeholder: t('searchCustomer', 'Search customer by name or email…'),
+                      value: state.customerQuery,
+                      onInput: (e) => {
+                        state.customerQuery = e.target.value || '';
+                        clearTimeout(searchTimer);
+                        searchTimer = setTimeout(runCustomerSearch, 280);
+                        render();
+                      },
+                    })
+                  );
+                  if (state.searchingCustomers) {
+                    extraChildren.push(el('div', { className: 'cust-row__sub', textContent: t('loadingCustomers', 'Loading customers…') }));
+                  } else if (Array.isArray(state.customerResults)) {
+                    if (!state.customerResults.length) {
+                      extraChildren.push(
+                        el('div', { className: 'cust-row__sub', textContent: t('noMatchingCustomers', 'No customers match your filter.') })
+                      );
+                    } else {
+                      extraChildren.push(
+                        el(
+                          'div',
+                          { className: 'cust-results' },
+                          state.customerResults.map((u) => {
+                            const cname = [u.firstName || '', u.lastName || ''].join(' ').trim() || u.email || '#' + u.id;
+                            return el(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'cust-row',
+                                onClick: () => {
+                                  state.pickedCustomer = u;
+                                  state.confirmingAction = false;
+                                  render();
+                                },
+                              },
+                              [
+                                el('span', { textContent: cname }),
+                                el('span', { className: 'cust-row__sub', textContent: u.email || u.phone || '#' + u.id }),
+                              ]
+                            );
+                          })
+                        )
+                      );
+                    }
+                  }
+                }
+              }
+
+              if (extraChildren.length) {
+                root.appendChild(el('div', { className: 'inline-extra' }, extraChildren));
+              }
+            }
+
+            const mode = getDirectActionMode();
+            const chosenPid = effectiveProviderId(state.selectedSlot);
+            const subParts = [];
+            if (chosenPid > 0) {
+              subParts.push(t('employee', 'Employee') + ': ' + formatProviderLabel(chosenPid));
+            }
+            if (state.selectedLocationId > 0) {
+              const locObj = state.locations.find((l) => l.id === state.selectedLocationId);
+              if (locObj) subParts.push(locObj.name);
+            }
+            if (state.persons > 1) {
+              subParts.push(state.persons + ' ' + t('guests', 'guest(s)'));
+            }
+            const providerSub = subParts.length ? subParts.join(' · ') : t('readyToBook', 'Ready to book');
+
+            let primaryLabel = canMessage
+              ? (showCustomerPicker && mode === 'chat' ? t('askAssistant', 'Finish in chat') : t('bookThisSlot', 'Book this slot'))
+              : t('copySlotDetails', 'Copy slot details');
+            let summaryTitle = state.selectedSlot.date + ' ' + t('at', 'at') + ' ' + state.selectedSlot.time;
+            if (mode === 'reschedule') {
+              primaryLabel = state.confirmingAction
+                ? t('confirmReschedule', 'Confirm reschedule')
+                : t('rescheduleToSlot', 'Reschedule to this slot');
+              if (state.confirmingAction) {
+                summaryTitle = t('confirmReschedulePrompt', 'Move appointment #{id} to {date} at {time}?', {
+                  id: state.excludeAppointmentId,
+                  date: state.selectedSlot.date,
+                  time: state.selectedSlot.time,
+                });
+              }
+            } else if (mode === 'book') {
+              primaryLabel = state.confirmingAction
+                ? t('confirmBooking', 'Confirm booking')
+                : t('bookThisSlot', 'Book this slot');
+              if (state.confirmingAction) {
+                summaryTitle = t('confirmBookingPrompt', 'Confirm booking on {date} at {time}?', {
+                  date: state.selectedSlot.date,
+                  time: state.selectedSlot.time,
+                });
+              }
+            }
+
+            const footerBtns = [];
+            if (mode !== 'none') {
+              if (state.confirmingAction) {
+                footerBtns.push(
+                  el('button', {
+                    type: 'button',
+                    className: 'btn-secondary',
+                    disabled: state.sending,
+                    textContent: t('back', 'Back'),
+                    onClick: () => {
+                      state.confirmingAction = false;
+                      render();
+                    },
+                  })
+                );
+              }
+              footerBtns.push(
+                el('button', {
+                  type: 'button',
+                  className: 'btn-primary',
+                  disabled: state.sending || state.paging,
+                  textContent: state.sending ? t('working', 'Working…') : primaryLabel,
+                  onClick: bookSelectedSlot,
+                })
+              );
+            }
+
+            root.appendChild(
+              el('div', { className: 'footer-bar' }, [
+                el('div', { className: 'selection-summary' }, [
+                  el('span', {
+                    className: 'selection-title',
+                    textContent: summaryTitle,
+                  }),
+                  el('span', { className: 'selection-sub', textContent: providerSub }),
+                ]),
+                footerBtns.length ? el('div', { className: 'footer-actions' }, footerBtns) : null,
+              ])
+            );
+          }
+
+          if (hadCustFocus) {
+            const nextCustInput = root.querySelector('input.cust-search');
+            if (nextCustInput) {
+              nextCustInput.focus();
+              if (selStart !== null && selEnd !== null && typeof nextCustInput.setSelectionRange === 'function') {
+                nextCustInput.setSelectionRange(selStart, selEnd);
+              }
+            }
+          }
+
+          reportSize();
+        }
+
+        window.addEventListener('message', (event) => {
+          if (event.source !== window.parent) return;
+          const msg = event.data;
+          if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+
+          if (msg.id !== undefined && !msg.method) {
+            const pending = pendingRequests.get(msg.id);
+            if (pending) {
+              pendingRequests.delete(msg.id);
+              if (msg.error) pending.reject(msg.error);
+              else pending.resolve(msg.result);
+            }
+            return;
+          }
+
+          if (msg.method === 'ping' || msg.method === 'ui/resource-teardown') {
+            if (msg.method === 'ui/resource-teardown') {
+              drainPendingRequests('Host torn down.');
+            }
+            if (msg.id !== undefined) {
+              window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*');
+            }
+            return;
+          }
+
+          if (msg.method === 'ui/notifications/host-context-changed') {
+            applyHostContext(msg.params);
+            return;
+          }
+
+          if (msg.method === 'ui/notifications/tool-input') {
+            if (msg.params && msg.params.arguments && typeof msg.params.arguments === 'object') {
+              state.toolInput = msg.params.arguments;
+              if (typeof msg.params.arguments.language === 'string') {
+                applyLanguageOverride(msg.params.arguments.language);
+              }
+            }
+            render();
+            return;
+          }
+
+          if (msg.method === 'ui/notifications/tool-cancelled') {
+            state.loadError = extractErrorMessage(msg.params, t('requestCancelled', 'Request was cancelled.'));
+            state.loaded = true;
+            render();
+            return;
+          }
+
+          if (msg.method === 'ui/notifications/tool-result') {
+            if (msg.params && msg.params.isError) {
+              state.loadError = extractErrorMessage(msg.params, t('actionFailed', 'Action failed.'));
+              state.loaded = true;
+              render();
+              return;
+            }
+            const parsed = parseToolResult(msg.params);
+            if (parsed) {
+              state.clampedPersonsReloaded = false;
+              ingestAvailability(parsed);
+            }
+          }
+        });
+
+        if (typeof ResizeObserver === 'function') {
+          new ResizeObserver(reportSize).observe(document.body || document.documentElement);
+        }
+
+        sendRequest('ui/initialize', {
+          protocolVersion: '2026-01-26',
+          appInfo: { name: 'Amelia Availability Picker', version: '1.0.0' },
+          appCapabilities: {},
+        })
+          .then((res) => {
+            if (res && res.hostCapabilities) state.hostCapabilities = res.hostCapabilities;
+            if (res && res.hostContext) applyHostContext(res.hostContext);
+            sendNotification('ui/notifications/initialized', {});
+            if (
+              state.pendingClampedReload &&
+              !state.paging &&
+              state.serviceId > 0 &&
+              perm('canCheckAvailability') &&
+              state.hostCapabilities &&
+              state.hostCapabilities.serverTools
+            ) {
+              state.pendingClampedReload = false;
+              state.clampedPersonsReloaded = true;
+              pageAvailability(state.rangeStart || todayIso());
+            } else {
+              render();
+            }
+            reportSize();
+          })
+          .catch(() => {
+            reportSize();
+          });
+      })();
+    </script>
+  </body>
+</html>

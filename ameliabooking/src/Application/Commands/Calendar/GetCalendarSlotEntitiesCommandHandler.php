@@ -17,7 +17,7 @@ use Exception;
 
 class GetCalendarSlotEntitiesCommandHandler extends CommandHandler
 {
-    public function handle(GetCalendarSlotEntitiesCommand $command)
+    public function handle(GetCalendarSlotEntitiesCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -38,6 +38,7 @@ class GetCalendarSlotEntitiesCommandHandler extends CommandHandler
             [
                 'isFrontEndBooking' => false,
                 'providerIds'       => !empty($params['providers']) ? $params['providers'] : [],
+                'startDateTime'     => $searchStartDateString,
             ]
         );
 

@@ -21,7 +21,7 @@ class StarterWebHookApplicationService extends AbstractWebHookApplicationService
      *
      * @return void
      */
-    public function process($action, $reservation, $bookings)
+    public function process($action, $reservation, $bookings): void
     {
     }
 }

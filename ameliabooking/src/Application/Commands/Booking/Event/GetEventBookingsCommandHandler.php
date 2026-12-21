@@ -86,7 +86,13 @@ class GetEventBookingsCommandHandler extends CommandHandler
 
         if ($user && $userAS->isAmeliaUser($user) && $userAS->isCustomer($user)) {
             $params['customers'] = [$user->getId()->getValue()];
-            $visibleCriteria['customers'] = $params['customers'];
+            $visibleCriteria['customersOrBookers'] = $params['customers'];
+        }
+
+        if (!empty($params['customers'])) {
+            $params['customersOrBookers'] = (array)$params['customers'];
+
+            unset($params['customers']);
         }
 
         if ($user && $user->getType() === AbstractUser::USER_ROLE_PROVIDER) {
@@ -324,6 +330,7 @@ class GetEventBookingsCommandHandler extends CommandHandler
                     'email' => $booking['customer']['email'],
                     'note' => $booking['customer']['note']
                 ],
+                'bookedBy' => !empty($booking['bookedBy']) ? $booking['bookedBy'] : null,
                 'code' => !empty($booking['token']) ? substr($booking['token'], 0, 5) : '',
                 'event' => [
                     'id' => (int)$booking['event']['id'],

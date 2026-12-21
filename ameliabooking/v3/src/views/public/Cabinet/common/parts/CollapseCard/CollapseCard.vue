@@ -59,6 +59,10 @@
               ></span>
               {{ `${props.customers[0].firstName} ${props.customers[0].lastName}` }}
             </div>
+
+            <div v-if="bookingPartyText" class="am-cc__customer">
+              {{ bookingPartyText }}
+            </div>
           </div>
 
           <div
@@ -317,7 +321,8 @@
                   v-if="
                     !licence.isStarter &&
                     props.booking.status !== 'waiting' &&
-                    amSettings.featuresIntegrations.invoices.enabled
+                    amSettings.featuresIntegrations.invoices.enabled &&
+                    !paidByAnotherPerson
                   "
                   class="am-cc__edit-item"
                   category="secondary"
@@ -335,7 +340,8 @@
                   v-if="
                     !licence.isStarter &&
                     props.booking.status !== 'waiting' &&
-                    amSettings.featuresIntegrations.invoices.enabled
+                    amSettings.featuresIntegrations.invoices.enabled &&
+                    !paidByAnotherPerson
                   "
                   class="am-cc__edit-item"
                   category="secondary"
@@ -662,6 +668,10 @@ import { useColorTransparency } from '../../../../../../assets/js/common/colorMa
 import { useFormattedPrice } from '../../../../../../assets/js/common/formatting'
 import { useSecondsToDuration } from '../../../../../../assets/js/common/date'
 import { usePaymentFromCustomerPanel } from '../../../../../../assets/js/public/cabinet'
+import {
+  useBookedByText,
+  useBookedForText,
+} from '../../../../../../assets/js/public/bookingForAnotherPerson'
 import httpClient from '../../../../../../plugins/axios'
 import { useStore } from 'vuex'
 import { createFileUrlFromResponse } from '../../../../../../assets/js/common/helper'
@@ -1055,6 +1065,42 @@ function employeesString(emp) {
 
   return `${props.employee.firstName} ${props.employee.lastName}`
 }
+
+function bookingCustomer(booking) {
+  if (booking.customer) {
+    return booking.customer
+  }
+
+  try {
+    return booking.info ? JSON.parse(booking.info) : null
+  } catch (e) {
+    return null
+  }
+}
+
+let profileId = computed(() => Number(store.getters['auth/getProfile']?.id))
+
+let paidByAnotherPerson = computed(
+  () => !!props.booking?.bookedById && Number(props.booking.bookedById) !== profileId.value,
+)
+
+let bookingPartyText = computed(() => {
+  if (
+    shortcodeData.value.cabinetType !== 'customer' ||
+    !props.booking ||
+    !props.booking.bookedById
+  ) {
+    return ''
+  }
+
+  if (!paidByAnotherPerson.value) {
+    return Number(props.booking.customerId) !== profileId.value
+      ? useBookedForText(amLabels.value, bookingCustomer(props.booking))
+      : ''
+  }
+
+  return useBookedByText(amLabels.value, props.booking.bookedBy)
+})
 
 let places = computed(() => {
   if (props.reservation.type === 'event') {

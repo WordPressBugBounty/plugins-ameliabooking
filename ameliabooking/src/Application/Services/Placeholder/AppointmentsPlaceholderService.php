@@ -10,6 +10,7 @@ namespace AmeliaBooking\Application\Services\Placeholder;
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
+use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Entity\User\Customer;
 use AmeliaBooking\Domain\Factory\User\UserFactory;
@@ -148,41 +149,69 @@ class AppointmentsPlaceholderService extends AppointmentPlaceholderService
             $customers->addItem(UserFactory::create($customer));
         }
 
+        $customersPlaceholders = $this->getCustomersPlaceholders($customers, $type, !empty($data['isForCustomer']));
+
+        $bookerFullName = $this->getBookerFullName(
+            [
+                'bookedById' => $this->getEntityBookedById(array_merge($data, ['type' => Entities::APPOINTMENTS]), null),
+                'customer'   => !empty($data['customer']) ? $data['customer'] : null,
+            ]
+        );
+
         return array_merge(
             $this->getCompanyData($bookingKey !== null ? $data['bookings'][$bookingKey]['info'] : null),
-            $this->getCustomersPlaceholders($customers, $type, !empty($data['isForCustomer'])),
+            $customersPlaceholders,
+            [
+                'attendee_full_name' => $customersPlaceholders['customer_full_name'],
+                'booker_full_name'   => $bookerFullName !== null ? $bookerFullName : $customersPlaceholders['customer_full_name'],
+            ],
             $this->getRecurringAppointmentsData($data, $bookingKey, $type, 'cart'),
             [
                 'icsFiles'              => !empty($data['icsFiles']) ? $data['icsFiles'] : [],
                 'providersAppointments' => $providersData,
-                'payment_receipt_url'   => $this->getCartPaymentReceiptUrlData($data['recurring'], $type),
+                'payment_receipt_url'   => $this->getPaymentReceiptLine($this->getCartPayments($data), $type),
             ]
         );
     }
 
     /**
-     * @param array<int, array<string, mixed>> $recurring
-     * @param string                           $type
+     * Payments of every cart item, oldest first, so the receipt line can pick the latest one with a link.
      *
-     * @return string
+     * One gateway charge covers the whole cart, but its receipt link is stored only on the payments
+     * the charge was recorded on, so all items are searched.
+     *
+     * @param array $data
+     *
+     * @return array
      */
-    private function getCartPaymentReceiptUrlData(array $recurring, $type): string
+    private function getCartPayments(array $data): array
     {
-        $receiptUrls = [];
+        $payments = [];
 
-        // a cart is paid with one charge, so every item normally carries the same receipt
-        foreach ($recurring as $item) {
-            $receiptUrl = $this->getPaymentReceiptUrlData(
-                !empty($item['booking']['payments'][0]) ? $item['booking']['payments'][0] : null,
-                $type
-            );
+        foreach ($data['recurring'] as $item) {
+            $bookingId = isset($item['booking']['id']) ? $item['booking']['id'] : null;
 
-            if ($receiptUrl !== '') {
-                $receiptUrls[$receiptUrl] = true;
+            if (!empty($item['booking']['payments'])) {
+                $payments = array_merge($payments, $item['booking']['payments']);
+
+                continue;
+            }
+
+            foreach (!empty($item['appointment']['bookings']) ? $item['appointment']['bookings'] : [] as $booking) {
+                if ($bookingId !== null && isset($booking['id']) && $booking['id'] === $bookingId && !empty($booking['payments'])) {
+                    $payments = array_merge($payments, $booking['payments']);
+                }
             }
         }
 
-        return implode($type === 'email' ? '<br>' : PHP_EOL, array_keys($receiptUrls));
+        usort(
+            $payments,
+            function ($a, $b) {
+                return (int)(isset($a['id']) ? $a['id'] : 0) <=> (int)(isset($b['id']) ? $b['id'] : 0);
+            }
+        );
+
+        return $payments;
     }
 
     /**

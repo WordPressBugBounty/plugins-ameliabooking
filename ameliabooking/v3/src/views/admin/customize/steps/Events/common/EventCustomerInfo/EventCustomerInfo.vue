@@ -66,15 +66,25 @@
         >
         </AmCheckbox>
       </el-form-item>
+
+      <BookingForAnotherPerson
+        v-if="bookingForAnotherPersonEnabled"
+        store-module="booking"
+        :labels="bookingForAnotherPersonLabels"
+        :email-visible="customizeOptions.email.visibility"
+        :phone-visible="customizeOptions.phone.visibility"
+      />
     </el-form>
   </div>
 </template>
 
 <script setup>
 import AmCheckbox from '../../../../../../_components/checkbox/AmCheckbox.vue'
+import BookingForAnotherPerson from '../../../../../../public/Parts/BookingForAnotherPerson.vue'
 
 // * Import from Vue
 import { ref, computed, inject } from 'vue'
+import { useStore } from 'vuex'
 
 // * Form Fields Templates
 import { formFieldsTemplates } from '../../../../../../../assets/js/common/formFieldsTemplates'
@@ -83,6 +93,11 @@ import { formFieldsTemplates } from '../../../../../../../assets/js/common/formF
 import { useResponsiveClass } from '../../../../../../../assets/js/common/responsive'
 import { useReactiveCustomize } from '../../../../../../../assets/js/admin/useReactiveCustomize.js'
 import { getInternationalPhoneValue } from '../../../../../../../assets/js/common/phone'
+import {
+  useBookingForAnotherPersonEnabled,
+  useBookingForAnotherPersonLabels,
+  useAttendeeFormRules,
+} from '../../../../../../../assets/js/public/bookingForAnotherPerson'
 import moment from 'moment'
 
 // * Components
@@ -139,6 +154,11 @@ function labelsDisplay(label) {
 
   return computedLabel.value
 }
+
+let store = useStore()
+let bookingForAnotherPersonEnabled = useBookingForAnotherPersonEnabled()
+let bookingForAnotherPersonLabels = useBookingForAnotherPersonLabels(labelsDisplay)
+let { rules: attendeeRules } = useAttendeeFormRules(store, 'booking', amLabels)
 
 // * Form data
 let infoFormData = ref({
@@ -262,6 +282,7 @@ let infoFormRules = computed(() => {
         trigger: ['blur', 'submit'],
       },
     ],
+    ...(bookingForAnotherPersonEnabled ? attendeeRules : {}),
   }
 })
 

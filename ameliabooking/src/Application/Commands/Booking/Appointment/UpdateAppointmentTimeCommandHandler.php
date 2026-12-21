@@ -55,7 +55,7 @@ class UpdateAppointmentTimeCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws NotFoundException
      */
-    public function handle(UpdateAppointmentTimeCommand $command)
+    public function handle(UpdateAppointmentTimeCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -111,7 +111,7 @@ class UpdateAppointmentTimeCommandHandler extends CommandHandler
                 $userAS->isAmeliaUser($user) &&
                 $userAS->isCustomer($user) &&
                 $bookingAS->isBookingApprovedOrPending($booking->getStatus()->getValue()) &&
-                ($user->getId() && $booking->getCustomerId()->getValue() !== $user->getId()->getValue())
+                ($user->getId() && !$booking->isCustomerOrBooker($user->getId()->getValue()))
             ) {
                 $isUserWithOnlyOneBooking = false;
 
@@ -126,7 +126,7 @@ class UpdateAppointmentTimeCommandHandler extends CommandHandler
                 $userAS->isCustomer($user) &&
                 $bookingAS->isBookingApprovedOrPending($booking->getStatus()->getValue()) &&
                 ($service->getMinCapacity()->getValue() !== 1 || $service->getMaxCapacity()->getValue() !== 1 || !$isUserWithOnlyOneBooking) &&
-                ($user->getId() && $booking->getCustomerId()->getValue() !== $user->getId()->getValue())
+                ($user->getId() && !$booking->isCustomerOrBooker($user->getId()->getValue()))
             ) {
                 throw new AccessDeniedException('You are not allowed to update appointment');
             }

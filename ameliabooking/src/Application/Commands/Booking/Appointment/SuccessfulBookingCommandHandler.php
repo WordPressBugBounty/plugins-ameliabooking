@@ -13,6 +13,7 @@ use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Infrastructure\Repository\Bookable\Service\PackageCustomerRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
 use AmeliaBooking\Infrastructure\Repository\Payment\PaymentRepository;
+use AmeliaBooking\Infrastructure\Repository\User\CustomerRepository;
 use Slim\Exception\ContainerValueNotFoundException;
 use Exception;
 
@@ -64,8 +65,12 @@ class SuccessfulBookingCommandHandler extends CommandHandler
                 )
             );
 
+        $customerData = $command->getField('customer');
+
         if (!$isBackendRequest) {
             $this->authorizePostBookingRequest($token, $packageCustomerId, $bookingId, $requestType, $recurring);
+
+            $customerData = $this->getStoredCustomerData($customerData, $bookingId, $requestType, $packageCustomerId);
         }
 
         /** @var AbstractReservationService $reservationService */
@@ -106,7 +111,7 @@ class SuccessfulBookingCommandHandler extends CommandHandler
             'isCart' => $command->getField('type') === Entities::CART,
             'appointmentStatusChanged' => $command->getFields()['appointmentStatusChanged'],
             'packageId' => $command->getField('packageId'),
-            'customer' => $command->getField('customer'),
+            'customer' => $customerData,
             'paymentId' => $command->getField('paymentId'),
             'packageCustomerId' => $command->getField('packageCustomerId'),
             'isPackageAppointment' => !empty($command->getFields()['isPackageAppointment']),
@@ -194,6 +199,50 @@ class SuccessfulBookingCommandHandler extends CommandHandler
                 );
             }
         }
+    }
+
+    /**
+     * @param mixed      $customerData
+     * @param int        $bookingId
+     * @param string     $requestType
+     * @param int|string $packageCustomerId
+     *
+     * @return mixed
+     */
+    private function getStoredCustomerData($customerData, int $bookingId, string $requestType, $packageCustomerId)
+    {
+        try {
+            if ($requestType === Entities::PACKAGE) {
+                /** @var PackageCustomerRepository $packageCustomerRepository */
+                $packageCustomerRepository = $this->container->get('domain.bookable.packageCustomer.repository');
+
+                $entity = $packageCustomerRepository->getById((int)$packageCustomerId);
+            } else {
+                /** @var CustomerBookingRepository $bookingRepository */
+                $bookingRepository = $this->container->get('domain.booking.customerBooking.repository');
+
+                $entity = $bookingRepository->getById($bookingId);
+            }
+
+            if (!$entity || !$entity->getCustomerId()) {
+                return $customerData;
+            }
+
+            /** @var CustomerRepository $customerRepository */
+            $customerRepository = $this->container->get('domain.users.customers.repository');
+
+            $storedData = $customerRepository->getById($entity->getCustomerId()->getValue())->toArray();
+        } catch (Exception $e) {
+            return $customerData;
+        }
+
+        foreach (['locale', 'timeZone'] as $key) {
+            if (is_array($customerData) && isset($customerData[$key])) {
+                $storedData[$key] = $customerData[$key];
+            }
+        }
+
+        return $storedData;
     }
 
     /**

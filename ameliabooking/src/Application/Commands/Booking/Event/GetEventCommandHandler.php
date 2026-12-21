@@ -206,7 +206,9 @@ class GetEventCommandHandler extends CommandHandler
 
             $customFields = $customFieldService->reformatCustomField($booking, $customFields, $customFieldsCollection);
 
-            $eventBookings[] = [
+            $bookedByData = $booking->getBookedByData();
+
+            $eventBooking = [
                 'persons' => $persons,
                 'customer' => [
                     'id' => $booking->getCustomerId()->getValue(),
@@ -218,6 +220,10 @@ class GetEventCommandHandler extends CommandHandler
                         : [],
                     'note' => $booking->getCustomer()->getNote() ? $booking->getCustomer()->getNote()->getValue() : null,
                 ],
+                'bookedBy' => $bookedByData ? array_intersect_key(
+                    $bookedByData,
+                    array_flip(['id', 'firstName', 'lastName', 'email'])
+                ) : null,
                 'tickets' => $ticketsData,
                 'status' => in_array($event->getStatus()->getValue(), [BookingStatus::CANCELED, BookingStatus::REJECTED]) ?
                     'canceled' :
@@ -241,6 +247,13 @@ class GetEventCommandHandler extends CommandHandler
                 ],
                 'qrCodes' => $booking->getQrCodes() ? $booking->getQrCodes()->getValue() : null,
             ];
+
+            if ($command->isMobilePage()) {
+                $eventBooking['bookedById'] = $booking->getBookedById() ? $booking->getBookedById()->getValue() : null;
+                $eventBooking['bookedBy']   = $bookedByData;
+            }
+
+            $eventBookings[] = $eventBooking;
         }
 
         $allEventFields = $event->toArray();

@@ -119,6 +119,8 @@ abstract class AbstractPackageReservationService extends AppointmentReservationS
 
         $price = (float)max(round($price, 2), 0);
 
+        $couponReduction = $reductionAmount['discount'] + $reductionAmount['deduction'];
+
         return [
             'price' => apply_filters('amelia_modify_payment_amount', $price, $booking),
             'discount' => $reductionAmount['discount'],
@@ -132,7 +134,13 @@ abstract class AbstractPackageReservationService extends AppointmentReservationS
             'tax_rate'   => $packageTax ? $this->getTaxRate($packageTax) : '',
             'tax_type'   => $packageTax ? $packageTax->getType()->getValue() : '',
             'tax_excluded' => $packageTax ? $packageTax->getExcluded()->getValue() : false,
-            'full_discount' => $reductionAmount['discount'] + $reductionAmount['deduction']
+            'full_discount' => $reductionAmount['discount'] + $reductionAmount['deduction'],
+            'listed_bookable' => round($bookingPrice, 4),
+            'listed_subtotal' => round($bookingPrice, 4),
+            'listed_discount' => $hasIncludedTax && $couponReduction > 0
+                ? round($bookingPrice - $price, 4)
+                : $couponReduction,
+            'listed_tax'      => $hasIncludedTax ? 0 : $invoiceTax,
         ];
     }
 

@@ -48,6 +48,10 @@ abstract class AbstractCustomerBooking
     /** @var Id */
     protected $ivyEntryId;
 
+    protected ?Id $bookedById = null;
+
+    protected ?Customer $bookedBy = null;
+
     /**
      * @return Id
      */
@@ -137,9 +141,9 @@ abstract class AbstractCustomerBooking
     }
 
     /**
-     * @param Coupon $coupon
+     * @param Coupon|null $coupon
      */
-    public function setCoupon(Coupon $coupon)
+    public function setCoupon(?Coupon $coupon): void
     {
         $this->coupon = $coupon;
     }
@@ -192,10 +196,44 @@ abstract class AbstractCustomerBooking
         $this->ivyEntryId = $ivyEntryId;
     }
 
+    public function getBookedById(): ?Id
+    {
+        return $this->bookedById;
+    }
+
+    public function setBookedById(?Id $bookedById): void
+    {
+        $this->bookedById = $bookedById;
+    }
+
+    public function getBookedBy(): ?Customer
+    {
+        return $this->bookedBy;
+    }
+
+    public function setBookedBy(?Customer $bookedBy): void
+    {
+        $this->bookedBy = $bookedBy;
+    }
+
+    public function getPayerId(): ?Id
+    {
+        return $this->bookedById ?: $this->customerId;
+    }
+
+    public function isCustomerOrBooker(int $userId): bool
+    {
+        /** @var Id|null $customerId */
+        $customerId = $this->customerId;
+
+        return ($customerId && $customerId->getValue() === $userId) ||
+            ($this->bookedById && $this->bookedById->getValue() === $userId);
+    }
+
     /**
      * @return array
      */
-    public function toArray()
+    public function toArray(): array
     {
         return [
             'id'           => null !== $this->getId() ? $this->getId()->getValue() : null,
@@ -207,6 +245,31 @@ abstract class AbstractCustomerBooking
             'coupon'       => null !== $this->getCoupon() ? $this->getCoupon()->toArray() : null,
             'tax'          => null !== $this->getTax() ? json_decode($this->getTax()->getValue(), true) : null,
             'ivyEntryId'   => null !== $this->getIvyEntryId() ? $this->getIvyEntryId()->getValue() : null,
+            'bookedById'   => null !== $this->getBookedById() ? $this->getBookedById()->getValue() : null,
+            'bookedBy'     => $this->getBookedByData(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getBookedByData(): ?array
+    {
+        $bookedBy = $this->bookedBy;
+
+        if (!$bookedBy) {
+            return null;
+        }
+
+        /** @var Id|null $id */
+        $id = $bookedBy->getId();
+
+        return [
+            'id'        => $id ? $id->getValue() : null,
+            'firstName' => $bookedBy->getFirstName()->getValue(),
+            'lastName'  => $bookedBy->getLastName()->getValue(),
+            'email'     => $bookedBy->getEmail()->getValue(),
+            'phone'     => $bookedBy->getPhone()->getValue(),
         ];
     }
 }

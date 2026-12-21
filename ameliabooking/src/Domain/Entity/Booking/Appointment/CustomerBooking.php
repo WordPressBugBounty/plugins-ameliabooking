@@ -93,9 +93,9 @@ class CustomerBooking extends AbstractCustomerBooking
     protected $icsFiles;
 
     /**
-     * @return Id
+     * @return Id|null
      */
-    public function getAppointmentId()
+    public function getAppointmentId(): ?Id
     {
         return $this->appointmentId;
     }
@@ -448,7 +448,7 @@ class CustomerBooking extends AbstractCustomerBooking
     /**
      * @return array
      */
-    public function toArray()
+    public function toArray(): array
     {
         return array_merge(
             parent::toArray(),

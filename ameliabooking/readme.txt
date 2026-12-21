@@ -6,7 +6,7 @@ Donate link: https://wpamelia.com/
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.4.16
+Stable tag: 2.4.17
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -292,6 +292,23 @@ Installing Amelia Lite WordPress Booking Plugin is as easy as 1-2-3!
 
 
 == Changelog ==
+v2.4.17
+This update introduces new AI assistant features, several improvements, multiple bug fixes, and security improvements. We strongly recommend updating to this version immediately:
+*Feature: AI Assistants (MCP) – Manage Amelia from AI assistants such as Claude, ChatGPT, and Cursor. Connect them on the new AI & MCP page in Features & Integrations, then ask in chat to check availability, book, approve, reschedule, and cancel appointments, and to manage events and attendee bookings, customers, the employee profile and schedule, special days, block times, days off, services, categories, and company settings. Requires WordPress 6.9 or newer.
+*Feature: Interactive views in AI assistants – In ChatGPT and Claude, results open as interactive cards right in the conversation: a performance dashboard, an appointments agenda with one-click approval and rescheduling, an availability picker for booking, an appointment card with the payment breakdown, and a customer directory with inline customer creation.
+*Improvement: Added guided AI assistant workflows for a daily briefing, step-by-step booking, and setting up a new business.
+*Improvement: AI assistant actions and views adapt to the user’s role. Only administrators can view or change global settings, and API keys and payment gateway secrets are never exposed.
+*Improvement: AI assistant views follow the language of the conversation, with support for English, Serbian, German, Spanish, French, Italian, Portuguese, Dutch, and Polish.
+*Improvement: API keys, passwords, and tokens are now masked on the settings pages and are no longer returned in full by the settings API.
+*Improvement: Reduced the number of time slot requests in the admin appointment date picker.
+*BugFix: Fixed an issue where a 24-hour service returned “Time slot is unavailable” for every remaining day of the month.
+*BugFix: Fixed an issue where time slots in the admin New Appointment form shifted (for example to :15/:45) on all empty days after a booking.
+*BugFix: Fixed an issue where the admin New Appointment form did not offer employees for past dates covered by Special Days, even with “Allow admin to book appointment at any time” enabled.
+*BugFix: Fixed an issue where admin-created appointments sometimes sent no Approved email or ICS file.
+*BugFix: Fixed an issue where saving a note on an employee cleared the employee’s phone number and country.
+*BugFix: Resolved security vulnerabilities and implemented additional security improvements.
+*Additional minor bug fixes and overall stability improvements.
+
 v2.4.16
 This update introduces a new feature, several improvements, multiple bug fixes, and security improvements. We strongly recommend updating to this version immediately:
 *Feature: Date & Time list view – Added a list view on the Date & Time step in the Step-by-step and Catalog booking forms, showing only dates with available time slots.

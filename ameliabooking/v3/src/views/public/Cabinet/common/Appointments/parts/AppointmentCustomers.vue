@@ -173,6 +173,13 @@
             </a>
           </div>
           <!-- /Customer Email -->
+
+          <div v-if="item.bookedBy" class="am-capai-customer__data">
+            <span class="am-icon-user"></span>
+            <span class="am-capai-customer__booked-by">
+              {{ useBookedByText(amLabels, item.bookedBy) }}
+            </span>
+          </div>
         </div>
         <!-- /Card Info -->
 
@@ -289,6 +296,7 @@ import { useFrontendCustomer } from '../../../../../../assets/js/common/customer
 import { useFocusCustomers, useSearchCustomers } from '../../../../../../assets/js/admin/customers'
 import { useSecondsToDuration } from '../../../../../../assets/js/common/date'
 import { useStatuses } from '../../../../../../assets/js/admin/status'
+import { useBookedByText } from '../../../../../../assets/js/public/bookingForAnotherPerson'
 
 // * Import Parts
 import DotsPopup from '../../../../Parts/DotsPopup.vue'
@@ -813,6 +821,13 @@ defineExpose({
   // am    - amelia
   // capai - cabinet-panel-appointment-item
   // cuf   - customers form
+  .am-capai-customer__booked-by {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.42857;
+    color: var(--am-c-cust-link);
+  }
+
   .am-capai-cuf {
     display: flex;
     flex-direction: column;

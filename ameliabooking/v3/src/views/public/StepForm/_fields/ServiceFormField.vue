@@ -29,6 +29,8 @@
       :aria-label="amLabels.select_service"
       :multiple-prices="multipleServicePricesOptions"
       :multiple-prices-label="amLabels.from"
+      :ratings="serviceRatings"
+      :rating-labels="amLabels"
       @change="changeService"
     ></AmAdvancedSelect>
     <AmSelect
@@ -55,6 +57,12 @@
           <span class="am-select-service-name">
             {{ service.name }}
           </span>
+          <AmRatingSummary
+            v-if="serviceRatings[service.id]"
+            class="am-select-service-rating"
+            :rating="serviceRatings[service.id]"
+            :labels="amLabels"
+          />
           <span
             v-if="
               service.price > 0 ||
@@ -89,10 +97,12 @@ import { computed, inject, reactive, ref } from 'vue'
 import AmSelect from '../../../_components/select/AmSelect'
 import AmOption from '../../../_components/select/AmOption'
 import AmAdvancedSelect from '../../../_components/advanced-select/AmAdvancedSelect'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 import useAction from '../../../../assets/js/public/actions'
 import { useFormattedPrice } from '../../../../assets/js/common/formatting'
 import { useEntityTax } from '../../../../assets/js/common/pricing'
 import { getServicePrices } from '../../../../assets/js/public/catalog'
+import { useEntityRating, useRatingTargets } from '../../../../assets/js/public/ratings'
 
 let props = defineProps({
   filterable: {
@@ -189,6 +199,30 @@ let taxServicesOptions = computed(() => {
   }
 
   return arr
+})
+
+// * Ratings & Reviews
+const amCustomize = inject('amCustomize', {})
+
+let serviceRatings = computed(() => {
+  let ratings = {}
+
+  if (
+    !(amCustomize?.initStep?.options?.rating?.visibility ?? true) ||
+    !useRatingTargets(amSettings).service
+  ) {
+    return ratings
+  }
+
+  serviceOptions.value.forEach((service) => {
+    let rating = useEntityRating('service', service.id)
+
+    if (rating) {
+      ratings[service.id] = rating
+    }
+  })
+
+  return ratings
 })
 
 let multipleServicePricesOptions = computed(() => {
@@ -362,6 +396,11 @@ export default {
       overflow: hidden;
       text-overflow: ellipsis;
       width: 100%;
+    }
+
+    &-rating {
+      margin-right: 8px;
+      color: var(--am-c-ss-item-name);
     }
 
     &-price {

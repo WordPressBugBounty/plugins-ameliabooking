@@ -20,7 +20,10 @@ class DisconnectFromSquareAccountController extends Controller
      */
     public $allowedFields = [
         'data',
-        'signature'
+        'merchant_id',
+        'event_id',
+        'timestamp',
+        'webhook_signature',
     ];
 
 

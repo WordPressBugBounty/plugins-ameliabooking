@@ -1,3 +1,5 @@
+import { useEmptyCustomFieldValue } from '../../assets/js/public/customFields'
+
 export default {
   namespaced: true,
 
@@ -85,17 +87,7 @@ export default {
             width: c.width,
             saveFirstChoice: c.saveFirstChoice,
             saveType: c.saveType,
-          }
-
-          switch (c.type) {
-            case 'checkbox':
-            case 'file':
-              customFields[`cf${c.id}`].value = []
-
-              break
-
-            default:
-              customFields[`cf${c.id}`].value = ''
+            value: useEmptyCustomFieldValue(c.type),
           }
 
           if (getters['getCustomFields'][`cf${c.id}`]) {

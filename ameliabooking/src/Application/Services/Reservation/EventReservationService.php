@@ -50,6 +50,7 @@ use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Domain\ValueObjects\String\PaymentType;
 use AmeliaBooking\Domain\ValueObjects\String\Token;
 use AmeliaBooking\Domain\ValueObjects\Json;
+use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingExtraRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
@@ -116,7 +117,7 @@ class EventReservationService extends AbstractReservationService
             $eventData['couponCode'],
             [$eventData['eventId']],
             Entities::EVENT,
-            $eventData['bookings'][0]['customerId'],
+            $this->getReservationPayerId($reservation, $eventData['bookings'][0]['customerId']),
             $reservation->hasCouponValidation()->getValue()
         ) : null;
 
@@ -583,13 +584,13 @@ class EventReservationService extends AbstractReservationService
      *
      * @throws InvalidArgumentException
      */
-    public function getWooCommerceData($reservation, $paymentGateway, $requestData)
+    public function getWooCommerceData($reservation, $paymentGateway, $requestData): array
     {
         /** @var Event $event */
         $event = $reservation->getBookable();
 
         /** @var AbstractUser $customer */
-        $customer = $reservation->getCustomer();
+        $customer = $reservation->getPayer();
 
         /** @var CustomerBooking $booking */
         $booking = $reservation->getBooking();
@@ -627,8 +628,8 @@ class EventReservationService extends AbstractReservationService
                             $requestData['bookings'][0]['customer']['birthday']
                                 ?? ($customer->getBirthday() ? $customer->getBirthday()->getValue() : null)
                         ),
-                        'customFields'    => $customer->getCustomFields() ?
-                            json_decode($customer->getCustomFields()->getValue(), true) : null,
+                        'customFields'    => $reservation->getCustomer()->getCustomFields() ?
+                            json_decode($reservation->getCustomer()->getCustomFields()->getValue(), true) : null,
                         'subscribeToMailchimp' => $this->isMailchimpSubscriptionRequested($requestData),
                     ],
                     'info'         => $booking->getInfo()->getValue(),
@@ -651,6 +652,10 @@ class EventReservationService extends AbstractReservationService
             'ivy'                => !empty($requestData['ivy']) ? $requestData['ivy'] : null,
         ];
 
+        if ($reservation->getBookedBy() && !empty($requestData['bookings'][0]['attendee'])) {
+            $info['bookings'][0]['attendee'] = $requestData['bookings'][0]['attendee'];
+        }
+
         foreach ($booking->getExtras()->keys() as $extraKey) {
             /** @var CustomerBookingExtra $bookingExtra */
             $bookingExtra = $booking->getExtras()->getItem($extraKey);
@@ -672,15 +677,17 @@ class EventReservationService extends AbstractReservationService
      *
      * @throws InvalidArgumentException
      */
-    public function getWooCommerceDataFromArray($reservation, $index)
+    public function getWooCommerceDataFromArray($reservation, $index): array
     {
         /** @var array $event */
         $event = $reservation['bookable'];
 
         /** @var array $customer */
-        $customer = !empty($reservation['customer'])
-            ? $reservation['customer']
-            : (!empty($reservation['booking']['customer']) ? $reservation['booking']['customer'] : null);
+        $customer = !empty($reservation['payer']) ? $reservation['payer'] : (
+            !empty($reservation['customer'])
+                ? $reservation['customer']
+                : (!empty($reservation['booking']['customer']) ? $reservation['booking']['customer'] : null)
+        );
 
         /** @var array $booking */
         $booking = $reservation['booking'];
@@ -764,13 +771,14 @@ class EventReservationService extends AbstractReservationService
      *
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
+     * @throws NotFoundException
      */
-    public function getReservationByBookingId($id)
+    public function getReservationByBookingId($id): Event
     {
         /** @var EventRepository $eventRepository */
         $eventRepository = $this->container->get('domain.booking.event.repository');
 
-        /** @var Event $event */
+        /** @var Event|null $event */
         $event = $eventRepository->getByBookingId(
             $id,
             [
@@ -781,6 +789,10 @@ class EventReservationService extends AbstractReservationService
             ]
         );
 
+        if (!$event) {
+            throw new NotFoundException('Event booking not found');
+        }
+
         /** @var Collection $eventsBookings */
         $eventsBookings = $eventRepository->getBookingsByCriteria(
             [
@@ -789,6 +801,7 @@ class EventReservationService extends AbstractReservationService
                 'fetchBookingsTickets'  => true,
                 'fetchBookingsUsers'    => true,
                 'fetchBookingsPayments' => true,
+                'fetchBookingsCoupons'  => true,
             ]
         );
 
@@ -979,7 +992,7 @@ class EventReservationService extends AbstractReservationService
         /** @var TaxApplicationService $taxApplicationService */
         $taxApplicationService = $this->container->get('application.tax.service');
 
-        /** @var Tax $eventTax */
+        /** @var Tax|null $eventTax */
         $eventTax = $this->getTax($booking->getTax());
 
         $coupon = $this->getPersistedCoupon($booking->getCoupon());
@@ -1040,6 +1053,10 @@ class EventReservationService extends AbstractReservationService
             $price = $ticketSumPrice;
         }
 
+        $listedPrice = $price;
+
+        $hasIncludedTax = $eventTax && !$eventTax->getExcluded()->getValue();
+
         if ($eventTax && !$eventTax->getExcluded()->getValue() && ($coupon || $invoice)) {
             $price = $taxApplicationService->getBasePrice($price, $eventTax);
         }
@@ -1079,6 +1096,8 @@ class EventReservationService extends AbstractReservationService
             }
         }
 
+        $couponReduction = $reductionAmount['discount'] + $reductionAmount['deduction'];
+
         return [
             'price'        => apply_filters('amelia_modify_payment_amount', $price, $booking),
             'discount'     => $reductionAmount['discount'],
@@ -1095,6 +1114,12 @@ class EventReservationService extends AbstractReservationService
             'tax_excluded' => $eventTax ? $eventTax->getExcluded()->getValue() : false,
             'tickets_tax'  => $ticketsTax,
             'full_discount' => $reductionAmount['discount'] + $reductionAmount['deduction'],
+            'listed_bookable' => round($listedPrice, 4),
+            'listed_subtotal' => round($listedPrice, 4),
+            'listed_discount' => $hasIncludedTax && $couponReduction > 0
+                ? round($listedPrice - $price, 4)
+                : $couponReduction,
+            'listed_tax'      => $hasIncludedTax ? 0 : $taxAmount,
         ];
     }
 
@@ -1146,7 +1171,7 @@ class EventReservationService extends AbstractReservationService
      *
      * @throws InvalidArgumentException
      */
-    public function getProvidersPaymentAmount($reservation, $usePayment = true)
+    public function getProvidersPaymentAmount($reservation, $usePayment = true): array
     {
         $amountData = [];
 
@@ -1156,9 +1181,23 @@ class EventReservationService extends AbstractReservationService
         /** @var Event $event */
         $event = $reservation->getBookable();
 
+        $providersIds = [];
+
         /** @var Provider $provider */
         foreach ($event->getProviders()->getItems() as $provider) {
-            $amountData[$provider->getId()->getValue()][] = [
+            $providersIds[] = $provider->getId()->getValue();
+        }
+
+        /** @var Id|null $organizerId */
+        $organizerId = $event->getOrganizerId();
+
+        // an event whose only employee is its organizer is paid out to the organizer
+        if (!$providersIds && $organizerId) {
+            $providersIds[] = $organizerId->getValue();
+        }
+
+        foreach ($providersIds as $providerId) {
+            $amountData[$providerId][] = [
                 'paymentId' => $payment ? $payment->getId()->getValue() : null,
                 'amount'    => $this->getReservationPaymentAmount($reservation),
             ];
@@ -1326,6 +1365,10 @@ class EventReservationService extends AbstractReservationService
         // Resolved in processBooking() before book() runs.
         if (isset($booking['customerId'])) {
             $allowed['customerId'] = $booking['customerId'];
+        }
+
+        if (!empty($booking['bookedById'])) {
+            $allowed['bookedById'] = $booking['bookedById'];
         }
 
         if (isset($booking['persons'])) {
@@ -1511,10 +1554,10 @@ class EventReservationService extends AbstractReservationService
                 // whether 'deposit' is what is due now for this item, or its whole amount is
                 'depositApplied' => $reservation->getApplyDeposit()->getValue(),
                 'deposit'        => $depositAmount,
-                'subtotal'       => $paymentAmountData['subtotal'],
-                'bookable'       => $paymentAmountData['bookable'],
-                'discount'       => $paymentAmountData['discount'] + $paymentAmountData['deduction'],
-                'tax'            => $paymentAmountData['total_tax'],
+                'subtotal'       => $paymentAmountData['listed_subtotal'],
+                'bookable'       => $paymentAmountData['listed_bookable'],
+                'discount'       => $paymentAmountData['listed_discount'],
+                'tax'            => $paymentAmountData['listed_tax'],
             ]
         ];
     }

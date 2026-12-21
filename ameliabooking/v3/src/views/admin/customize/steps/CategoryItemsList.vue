@@ -368,6 +368,12 @@
               </div>
               <!-- /Card Heading -->
 
+              <!-- Card Rating -->
+              <div v-if="serviceRating(item.id)" class="am-fcil__item-rating">
+                <AmRatingSummary :rating="serviceRating(item.id)" :labels="amLabels" />
+              </div>
+              <!-- /Card Rating -->
+
               <!-- Card Info -->
               <div class="am-fcil__item-info">
                 <div
@@ -521,6 +527,7 @@ import AmDialog from '../../../_components/dialog/AmDialog.vue'
 import AmCollapse from '../../../_components/collapse/AmCollapse.vue'
 import AmCollapseItem from '../../../_components/collapse/AmCollapseItem.vue'
 import AmImagePlaceholder from '../../../_components/image-placeholder/AmImagePlaceholder.vue'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 
 // * Moment
 import moment from 'moment'
@@ -534,6 +541,7 @@ import { useColorTransparency } from '../../../../assets/js/common/colorManipula
 import { getFrontedFormattedDate } from '../../../../assets/js/common/date.js'
 import { useReactiveCustomize } from '../../../../assets/js/admin/useReactiveCustomize.js'
 import { getSupportEmail } from '../../../../assets/js/common/whiteLabel.js'
+import { useRatingTargets } from '../../../../assets/js/public/ratings.js'
 
 // * Plugin Licence
 let licence = inject('licence')
@@ -556,6 +564,25 @@ let pageWidth = inject('containerWidth')
 let customizeOptions = computed(() => {
   return amCustomize.value.cbf.categoryItemsList.options
 })
+
+// * Ratings
+const sampleServiceRatings = [
+  { averageRating: 4.7, reviewCount: 31 },
+  { averageRating: 4.9, reviewCount: 12 },
+  { averageRating: 4.4, reviewCount: 7 },
+]
+
+function serviceRating(serviceId) {
+  if (
+    !(customizeOptions.value.rating?.visibility ?? true) ||
+    !features.value.ratingsReviews ||
+    !useRatingTargets(amSettings).service
+  ) {
+    return null
+  }
+
+  return sampleServiceRatings[(serviceId - 1) % sampleServiceRatings.length]
+}
 
 // * Base Urls
 const baseUrls = inject('baseUrls')
@@ -1543,6 +1570,15 @@ export default {
       &-discount {
         color: var(--am-c-fcil-success);
         background-color: var(--am-c-fcil-success-op20);
+      }
+
+      &-rating {
+        display: flex;
+        margin: -4px 0 12px;
+
+        .am-rating {
+          color: var(--am-c-fcil-card-text);
+        }
       }
 
       &-info {

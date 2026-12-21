@@ -897,6 +897,7 @@ class TimeSlotService
      * @param bool     $structured
      * @param array         $customPricing
      * @param DateTime|null $requiredDateTime
+     * @param bool          $allowAdminBookAtAnyTime
      *
      * @return array
      * @throws Exception
@@ -913,7 +914,8 @@ class TimeSlotService
         $timeZone,
         $structured,
         $customPricing,
-        $requiredDateTime = null
+        $requiredDateTime = null,
+        bool $allowAdminBookAtAnyTime = false
     ): array {
         $availableResult = [];
 
@@ -961,6 +963,8 @@ class TimeSlotService
         foreach ($freeIntervals as $dateKey => $dateProviders) {
             foreach ((array)$dateProviders as $providerKey => $provider) {
                 foreach ((array)$provider['intervals'] as $timePeriod) {
+                    $startsAtRequiredTime = false;
+
                     // A requested time inside this period, such as 09:15 in 09:00-12:00, becomes the
                     // period start so the generated slots include that time
                     if (
@@ -970,6 +974,8 @@ class TimeSlotService
                         $requiredTimeInSeconds <= $timePeriod[1]
                     ) {
                         $timePeriod[0] = $requiredTimeInSeconds;
+
+                        $startsAtRequiredTime = true;
                     }
 
                     $freeIntervalEnd = $timePeriod[1];
@@ -979,7 +985,8 @@ class TimeSlotService
                     if ($timePeriod[0] === 0 && $isContinuousTime && $continuousTimeSlot !== null) {
                         $isContinuousTime = false;
 
-                        $moveStart = true;
+                        // a requested midnight stays the period start, the slots of the day before do not move it
+                        $moveStart = !$startsAtRequiredTime;
                     }
 
                     if ($timePeriod[1] === 86400) {
@@ -1048,7 +1055,15 @@ class TimeSlotService
 
                     $achievedLength = 0;
 
-                    if ($moveStart && $continuousTimeSlot !== 86400 && ($bookingLength - (86400 - $continuousTimeSlot)) >= 0) {
+                    // Synthetic 24h admin schedules reset the slot grid at midnight so an off-grid buffer
+                    // on one day does not cascade across following empty days, while keeping $moveStart
+                    // so services with timeBefore can still use free tail time from the previous day
+                    if (
+                        !$allowAdminBookAtAnyTime &&
+                        $moveStart &&
+                        $continuousTimeSlot !== 86400 &&
+                        ($bookingLength - (86400 - $continuousTimeSlot)) >= 0
+                    ) {
                         $customerTimeStart += $bookingLength - (86400 - $continuousTimeSlot);
 
                         $providerTimeStart += $bookingLength - (86400 - $continuousTimeSlot);
@@ -1599,7 +1614,8 @@ class TimeSlotService
                     $provider->getTimeZone()->getValue() : DateTimeService::getTimeZone()->getName(),
                 !empty($props['structured']),
                 $customPricing,
-                $requiredDateTime
+                $requiredDateTime,
+                !empty($settings['allowAdminBookAtAnyTime'])
             );
         }
 
@@ -1811,7 +1827,7 @@ class TimeSlotService
                                         if ($inspectedSlot < $appointmentEnd) {
                                             foreach ($inspectedSlotData as $inspectedIndex => $inspectedSlot) {
                                                 if ($slot['e'] === $inspectedSlot['e']) {
-                                                    $freeSlots['available'][$nextDateString][$inspectedTimeString][$inspectedIndex] = true;
+                                                    $freeSlots['available'][$nextDateString][$inspectedTimeString][$inspectedIndex]['i'] = true;
                                                 }
                                             }
                                         }

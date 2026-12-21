@@ -53,6 +53,7 @@ return array(
     'Clue\\StreamFilter\\' => array($vendorDir . '/clue/stream-filter/src'),
     'Brick\\Math\\' => array($vendorDir . '/brick/math/src'),
     'BaconQrCode\\' => array($vendorDir . '/bacon/bacon-qr-code/src'),
+    'Automattic\\Jetpack\\Autoloader\\' => array($vendorDir . '/automattic/jetpack-autoloader/src'),
     'AmeliaVendor\\phpseclib3\\' => array($vendorDir . '/phpseclib/phpseclib/phpseclib'),
     'AmeliaVendor\\WpOrg\\Requests\\' => array($vendorDir . '/rmccue/requests/src'),
     'AmeliaVendor\\Symfony\\Polyfill\\Php80\\' => array($vendorDir . '/symfony/polyfill-php80'),

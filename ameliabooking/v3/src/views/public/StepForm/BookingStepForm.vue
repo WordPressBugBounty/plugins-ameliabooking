@@ -341,7 +341,7 @@ import {
 import { useStore } from 'vuex'
 // * import composable
 import useRestore, { resolveRestoreStepIndex } from '../../../assets/js/public/restore'
-import { useBuildPackage } from '../../../assets/js/public/package.js'
+import { useBuildPackage, useSelectPackageEmployee } from '../../../assets/js/public/package.js'
 import { defaultCustomizeSettings } from '../../../assets/js/common/defaultCustomize.js'
 import useAction from '../../../assets/js/public/actions'
 import { useRenderAction } from '../../../assets/js/public/renderActions.js'
@@ -361,6 +361,7 @@ import {
   useGoToCartStep,
 } from '../../../assets/js/public/cart'
 import { provideLiveAnnouncer } from '../../../assets/js/common/liveAnnouncer'
+import { useRatingsLoad } from '../../../assets/js/public/ratings'
 
 let formDialogVisibility = inject('formDialogVisibility', ref(true))
 
@@ -661,6 +662,9 @@ store.dispatch('entities/getEntities', {
   showHidden: false,
   isPanel: false,
 })
+
+// * Ratings & Reviews summaries
+useRatingsLoad(amSettings)
 
 // * Form Component Collection
 const initStep = markRaw(InitStep)
@@ -1048,6 +1052,7 @@ function goToPackageStep(pack, goToNextStep = true) {
   store.commit('booking/setBookableType', 'package')
   store.commit('booking/setMultipleAppointments', useBuildPackage(0, pack))
   store.commit('booking/setMultipleAppointmentsIndex', 0)
+  useSelectPackageEmployee(store, pack, store.getters['booking/getEmployeeId'])
 
   let bookingCount = pack.bookable.reduce(
     (partialSum, book) => partialSum + book.maximumScheduled,

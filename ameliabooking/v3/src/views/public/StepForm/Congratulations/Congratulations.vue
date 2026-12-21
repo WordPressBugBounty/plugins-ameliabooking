@@ -103,6 +103,13 @@
           <div class="am-fs__ci-value">{{ customer.phone }}</div>
         </template>
         <!-- /Phone -->
+
+        <!-- Booked For -->
+        <template v-if="booked.bookedFor">
+          <div class="am-fs__ci-label">{{ amLabels.booked_for_colon }}</div>
+          <div class="am-fs__ci-value">{{ booked.bookedFor }}</div>
+        </template>
+        <!-- /Booked For -->
       </div>
     </div>
   </div>

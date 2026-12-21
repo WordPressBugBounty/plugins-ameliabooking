@@ -29,7 +29,7 @@ class GetAppointmentBookingsController extends Controller
 
         $params = (array)$request->getQueryParams();
 
-        $this->setArrayParams($params, ['status']);
+        $this->setArrayParams($params, ['status', 'appointmentTags']);
 
         if (empty($params['dates'][0])) {
             $params['dates'][0] = null;
@@ -49,6 +49,10 @@ class GetAppointmentBookingsController extends Controller
 
         if (!empty($params['services'])) {
             $params['services'] = array_map('intval', $params['services']);
+        }
+
+        if (!empty($params['appointmentTags'])) {
+            $params['appointmentTags'] = array_map('intval', $params['appointmentTags']);
         }
 
         $command->setField('params', $params);

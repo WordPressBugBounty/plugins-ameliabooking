@@ -78,6 +78,15 @@
           </AmCheckbox>
         </el-form-item>
 
+        <BookingForAnotherPerson
+          v-if="bookingForAnotherPersonEnabled"
+          store-module="customerInfo"
+          :labels="amLabels"
+          :email-visible="customizedOptions.email.visibility"
+          :phone-visible="customizedOptions.phone.visibility"
+          :phone-error="attendeePhoneError"
+        />
+
         <!-- Custom Fields -->
         <template v-for="(item, index) in eventCustomFieldsArray" :key="index">
           <component
@@ -128,6 +137,7 @@
 import PaymentOnSite from '../../../Parts/Payment/Methods/PaymentOnSite.vue'
 import PaymentWc from '../../../Parts/Payment/Methods/PaymentWc.vue'
 import CustomerInfoSkeleton from '../../../Parts/Skeletons/CustomerInfoSkeleton.vue'
+import BookingForAnotherPerson from '../../../Parts/BookingForAnotherPerson.vue'
 
 // * Import from Vue
 import { ref, reactive, computed, inject, onMounted, nextTick, watchEffect, watch } from 'vue'
@@ -154,6 +164,13 @@ import AmCheckbox from '../../../../_components/checkbox/AmCheckbox.vue'
 import { mapAddressComponentsForXML } from '../../../../../assets/js/common/helper'
 import { useIvyMapping } from '../../../../../assets/js/public/ivy'
 import { getInternationalPhoneValue } from '../../../../../assets/js/common/phone'
+import {
+  useBookingForAnotherPersonEnabled,
+  useBookingForAnotherPersonActive,
+  useCustomerCustomFieldModel,
+  useAttendeeFormData,
+  useAttendeeFormRules,
+} from '../../../../../assets/js/public/bookingForAnotherPerson'
 import moment from 'moment'
 
 let props = defineProps({
@@ -506,9 +523,22 @@ let subscribeToMailchimp = computed({
   },
 })
 
+let bookingForAnotherPersonEnabled = useBookingForAnotherPersonEnabled()
+
+let { rules: attendeeRules, phoneError: attendeePhoneError } = useAttendeeFormRules(
+  store,
+  'customerInfo',
+  amLabels.value,
+)
+
+if (bookingForAnotherPersonEnabled) {
+  Object.assign(infoFormData.value, useAttendeeFormData(store, 'customerInfo'))
+  Object.assign(infoFormRules.value, attendeeRules)
+}
+
 Object.keys(customFields.value).forEach((fieldKey) => {
   // * Form Model
-  infoFormData.value[fieldKey] = computed({
+  let eventCustomFieldModel = {
     get: () => store.getters['customFields/getCustomFieldValue'](fieldKey),
     set: (val) => {
       let obj = {
@@ -517,7 +547,18 @@ Object.keys(customFields.value).forEach((fieldKey) => {
       }
       store.commit('customFields/setCustomFieldValue', obj)
     },
-  })
+  }
+
+  infoFormData.value[fieldKey] =
+    customFields.value[fieldKey].saveType === 'customer'
+      ? useCustomerCustomFieldModel(
+          store,
+          'customerInfo',
+          customFields.value[fieldKey].id,
+          customFields.value[fieldKey].type,
+          eventCustomFieldModel,
+        )
+      : computed(eventCustomFieldModel)
 
   // * Form Rules
   infoFormRules.value[fieldKey] = [
@@ -557,21 +598,21 @@ Object.keys(customFields.value).forEach((fieldKey) => {
   if (customFields.value[fieldKey].type === 'text-area') {
     infoFormConstruction.value[fieldKey].props = {
       ...infoFormConstruction.value[fieldKey].props,
-      ...{ itemType: 'textarea' },
+      itemType: 'textarea',
     }
   }
 
   if (customFields.value[fieldKey].type === 'file') {
     infoFormConstruction.value[fieldKey].props = {
       ...infoFormConstruction.value[fieldKey].props,
-      ...{ btnLabel: amLabels.value.upload_file_here },
+      btnLabel: amLabels.value.upload_file_here,
     }
   }
 
   if (customFields.value[fieldKey].type === 'datepicker') {
     infoFormConstruction.value[fieldKey].props = {
       ...infoFormConstruction.value[fieldKey].props,
-      ...{ weekStartsFromDay: amSettings.wordpress.startOfWeek },
+      weekStartsFromDay: amSettings.wordpress.startOfWeek,
       refreshValue: refreshDatePickerValue,
     }
   }
@@ -749,6 +790,10 @@ function callPaymentError(msg) {
 let visibilityFlags = ref({})
 
 function checkCustomerCustomFieldVisibility(cf) {
+  if (cf.saveType === 'customer' && useBookingForAnotherPersonActive(store, 'customerInfo')) {
+    return true
+  }
+
   if (cf.saveType === 'customer') {
     let customerCustomFields = store.getters['customerInfo/getCustomer'].customFields
 
@@ -763,8 +808,7 @@ function checkCustomerCustomFieldVisibility(cf) {
     switch (cf.type) {
       case 'checkbox':
       case 'file':
-        visibilityFlags.value[cf.id] =
-          !cf.saveFirstChoice && customFields.value['cf' + cf.id].value !== []
+        visibilityFlags.value[cf.id] = !cf.saveFirstChoice
         return visibilityFlags.value[cf.id]
       default:
         visibilityFlags.value[cf.id] =

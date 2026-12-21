@@ -635,10 +635,11 @@ This message does not have an option for responding. If you need additional info
     /**
      * Init Google Analytics Settings
      */
-    private static function initGoogleAnalyticsSettings()
+    private static function initGoogleAnalyticsSettings(): void
     {
         $settings = [
             'id'               => '',
+            'loadScript'       => true,
             'tracking' => [
                 'appointment' => [],
                 'event'       => [],
@@ -910,6 +911,13 @@ This message does not have an option for responding. If you need additional info
                     "label" => "customer",
                     "sortable" => true,
                     "required" => true
+                ],
+                [
+                    "prop" => "appointmentTag",
+                    "visible" => true,
+                    "width" => 200,
+                    "label" => "tag",
+                    "sortable" => false
                 ],
                 [
                     "prop" => "service",
@@ -2909,6 +2917,12 @@ This message does not have an option for responding. If you need additional info
                 'enabled' => $proAndUp && !$old,
             ],
             'ivy'                   => [
+                'enabled' => false,
+            ],
+            'appointmentTags'       => [
+                'enabled' => false,
+            ],
+            'bookingForAnotherPerson' => [
                 'enabled' => false,
             ],
         ];

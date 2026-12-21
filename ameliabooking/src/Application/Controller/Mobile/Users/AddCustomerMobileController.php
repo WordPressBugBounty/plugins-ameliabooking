@@ -15,6 +15,7 @@ class AddCustomerMobileController extends MobileV1Controller
         'email',
         'phone',
         'countryPhoneIso',
+        'note',
     ];
 
     /**

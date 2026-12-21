@@ -342,6 +342,12 @@
                         >
                           {{ employee.badge.content }}
                         </span>
+                        <AmRatingSummary
+                          v-if="employeeRating(employee.id)"
+                          class="am-fcip__info-employee__rating"
+                          :rating="employeeRating(employee.id)"
+                          :labels="amLabels"
+                        />
                       </div>
                     </div>
                   </div>
@@ -455,6 +461,7 @@ import AmDialog from '../../../_components/dialog/AmDialog.vue'
 import AmCollapse from '../../../_components/collapse/AmCollapse.vue'
 import AmCollapseItem from '../../../_components/collapse/AmCollapseItem.vue'
 import AmImagePlaceholder from '../../../_components/image-placeholder/AmImagePlaceholder.vue'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 import CategoryBooking from '../CategoryBooking/CategoryBooking.vue'
 
 // * Vue
@@ -481,6 +488,7 @@ import { usePackageAmount, useBuildPackage } from '../../../../assets/js/public/
 import { usePackageEmployees, usePackageLocations } from '../../../../assets/js/public/catalog.js'
 import { useDescriptionVisibility } from '../../../../assets/js/common/helper'
 import { useTaxVisibility } from '../../../../assets/js/common/pricing'
+import { useEntityRating, useRatingTargets } from '../../../../assets/js/public/ratings'
 
 // * Global functions
 let { previousPage } = inject('changingPageFunctions', {
@@ -522,6 +530,17 @@ let scrollVisibility = computed(() => {
 
   return customizedOptions.value.pageScroll.visibility
 })
+
+// * Ratings
+let ratingTargets = computed(() => useRatingTargets(amSettings))
+
+function employeeRating(employeeId) {
+  if (!(customizedOptions.value.rating?.visibility ?? true) || !ratingTargets.value.employee) {
+    return null
+  }
+
+  return useEntityRating('employee', employeeId)
+}
 
 // * Booking Type (appointment, booking)
 let itemType = inject('itemType')
@@ -1365,6 +1384,12 @@ export default {
             padding: 0 4px;
             font-size: 13px;
             line-height: 19px;
+          }
+
+          &__rating {
+            margin: 0 0 0 8px;
+            vertical-align: middle;
+            color: var(--am-c-fcip-text);
           }
 
           &__price {

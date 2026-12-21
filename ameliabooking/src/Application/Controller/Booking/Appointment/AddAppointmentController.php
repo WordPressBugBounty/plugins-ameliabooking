@@ -36,7 +36,8 @@ class AddAppointmentController extends Controller
         'utc',
         'timeZone',
         'packageCustomer',
-        'lessonSpace'
+        'lessonSpace',
+        'appointmentTagIds'
     ];
 
     /**

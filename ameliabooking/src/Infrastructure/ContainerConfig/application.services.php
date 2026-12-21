@@ -127,6 +127,17 @@ $entries['application.booking.appointment.service'] = function ($c) {
 };
 
 /**
+ * Tag service
+ *
+ * @param Container $c
+ *
+ * @return AmeliaBooking\Application\Services\Tag\TagApplicationService
+ */
+$entries['application.tag.service'] = function ($c) {
+    return new AmeliaBooking\Application\Services\Tag\TagApplicationService($c);
+};
+
+/**
  * Event service
  *
  * @param Container $c

@@ -10,6 +10,7 @@ use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
 use AmeliaBooking\Application\Services\Booking\EventApplicationService;
 use AmeliaBooking\Application\Services\Bookable\AbstractPackageApplicationService;
 use AmeliaBooking\Application\Services\Placeholder\PlaceholderService;
+use AmeliaBooking\Application\Services\User\CustomerApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Common\Exceptions\PaymentValidationException;
@@ -29,6 +30,7 @@ use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\Location\Location;
 use AmeliaBooking\Domain\Entity\Payment\Payment;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
+use AmeliaBooking\Domain\Entity\User\Customer;
 use AmeliaBooking\Domain\Entity\User\Provider;
 use AmeliaBooking\Domain\Factory\Bookable\Service\PackageCustomerFactory;
 use AmeliaBooking\Domain\Factory\Bookable\Service\PackageFactory;
@@ -66,6 +68,7 @@ use AmeliaBooking\Infrastructure\Repository\Bookable\Service\ServiceRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\AppointmentRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
 use AmeliaBooking\Infrastructure\Repository\Cache\CacheRepository;
+use AmeliaBooking\Infrastructure\Repository\Calendar\CalendarSyncLockRepository;
 use AmeliaBooking\Infrastructure\Repository\Coupon\CouponRepository;
 use AmeliaBooking\Infrastructure\Repository\Location\LocationRepository;
 use AmeliaBooking\Infrastructure\Repository\Payment\PaymentRepository;
@@ -74,6 +77,7 @@ use AmeliaBooking\Infrastructure\Repository\User\CustomerRepository;
 use AmeliaBooking\Infrastructure\Services\Mailchimp\AbstractMailchimpService;
 use AmeliaBooking\Infrastructure\Services\Payment\CurrencyService;
 use AmeliaBooking\Infrastructure\Services\PayPal\PayPalResponse;
+use AmeliaBooking\Infrastructure\Services\Payment\MollieService;
 use AmeliaBooking\Infrastructure\Services\Payment\RazorpayService;
 use AmeliaBooking\Infrastructure\Services\Payment\SquareService;
 use AmeliaBooking\Infrastructure\Services\Payment\StripeService;
@@ -81,7 +85,6 @@ use AmeliaBooking\Infrastructure\WP\HelperService\HelperService;
 use AmeliaBooking\Infrastructure\WP\Integrations\WooCommerce\AbstractWooCommerceService;
 use AmeliaBooking\Infrastructure\WP\Translations\FrontendStrings;
 use Exception;
-use Square\Models\Payment as SquarePayment;
 use Throwable;
 use Money\Currencies\ISOCurrencies;
 use Money\Currency;
@@ -99,6 +102,9 @@ class PaymentApplicationService
 
     /** Upper bound on stored payment-link PayPal orders per payment. */
     private const PAYPAL_ORDERS_MAX_STORED = 500;
+
+    /** Seconds a request waits for another request that is capturing the same PayPal order */
+    private const PAYPAL_ORDER_LOCK_WAIT = 10;
 
     /** @var Container */
     private $container;
@@ -721,13 +727,17 @@ class PaymentApplicationService
                     $reservation->getReservation()->toArray()
                 );
 
-                $response = $paymentService->complete(
-                    [
-                        'transactionReference' => $paymentData['data']['transactionReference'] ?? '',
-                        'PayerID'              => $paymentData['data']['PayerId'] ?? null,
-                        'amount'               => $expectedAmount,
-                    ]
-                );
+                $payPalOrderId = (string)($paymentData['data']['transactionReference'] ?? '');
+
+                $response = $this->claimPayPalOrder($payPalOrderId)
+                    ? $paymentService->complete(
+                        [
+                            'transactionReference' => $payPalOrderId,
+                            'PayerID'              => $paymentData['data']['PayerId'] ?? null,
+                            'amount'               => $expectedAmount,
+                        ]
+                    )
+                    : null;
 
                 // Lite/Starter licences get a StarterPaymentService, whose complete() returns null.
                 if ($response instanceof PayPalResponse && $response->isSuccessful()) {
@@ -778,9 +788,12 @@ class PaymentApplicationService
 
                 $stripeCustomerId = null;
 
-                if ($reservation->getCustomer() && $reservation->getCustomer()->getId()) {
+                /** @var AbstractUser|null $payer */
+                $payer = $reservation->getPayer();
+
+                if ($payer && $payer->getId()) {
                     /** @var \AmeliaBooking\Domain\Entity\User\Customer $customer */
-                    $customer = $customerRepository->getById($reservation->getCustomer()->getId()->getValue());
+                    $customer = $customerRepository->getById($payer->getId()->getValue());
 
                     $stripeCustomerId = $paymentService->getStripeCustomerId($customer, $transfers);
                 }
@@ -853,7 +866,7 @@ class PaymentApplicationService
                     $newStripeConnectArray = $paymentService->setNewStripeCustomerId($customer, $response['customerId'], $transfers);
 
                     $customerRepository->updateFieldById(
-                        $reservation->getCustomer()->getId()->getValue(),
+                        $payer->getId()->getValue(),
                         json_encode($newStripeConnectArray),
                         'stripeConnect'
                     );
@@ -893,9 +906,11 @@ class PaymentApplicationService
 
                         if ($squareService->isAcceptablePayment($squarePayment)) {
                             $paymentTransactionId = $squarePayment->getId();
-
-                            $this->setSquareReceipt($reservation, $squarePayment, $reservationService);
-                            $this->markSquarePaymentAsPaid($reservation, $reservationService);
+                            $this->markSquarePaymentAsPaid(
+                                $reservation,
+                                $reservationService,
+                                $squarePayment->getReceiptUrl()
+                            );
 
                             return true;
                         }
@@ -1274,6 +1289,59 @@ class PaymentApplicationService
     }
 
     /**
+     * Whether this request may capture the PayPal order: no other request is capturing it and no payment holds it.
+     *
+     * @throws QueryExecutionException
+     */
+    public function claimPayPalOrder(string $orderId): bool
+    {
+        if ($orderId === '') {
+            // PayPalService::complete() rejects and logs a missing order id.
+            return true;
+        }
+
+        $logger = $this->container->getLoggerService()->channel(LoggerInterface::CHANNEL_PAYMENT);
+
+        /** @var CalendarSyncLockRepository $lockRepository */
+        $lockRepository = $this->container->get('domain.calendar.sync.lock.repository');
+
+        // Not released on purpose: the lock ends with the request's database session, after the order ID
+        // is stored on the payment, so a parallel request with the same order waits and is then refused.
+        $lock = $lockRepository->acquire('paypal-order:' . $orderId, self::PAYPAL_ORDER_LOCK_WAIT);
+
+        if ($lock === CalendarSyncLockRepository::RESULT_CONTENDED) {
+            $logger->warning(
+                'PayPal payment rejected: order is being captured by another request',
+                ['gateway' => 'paypal', 'orderId' => $orderId]
+            );
+
+            return false;
+        }
+
+        if ($lock === CalendarSyncLockRepository::RESULT_UNAVAILABLE) {
+            // PayPalService::complete() still refuses an order that is already captured.
+            $logger->warning(
+                'PayPal order lock unavailable, capturing without it',
+                ['gateway' => 'paypal', 'orderId' => $orderId]
+            );
+        }
+
+        /** @var PaymentRepository $paymentRepository */
+        $paymentRepository = $this->container->get('domain.payment.repository');
+
+        if ($paymentRepository->existsByTransactionId($orderId, PaymentType::PAY_PAL)) {
+            $logger->warning(
+                'PayPal payment rejected: order was already used for a payment',
+                ['gateway' => 'paypal', 'orderId' => $orderId]
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Persist a PayPal order created for a payment link, with the amount it was created for,
      * so the callback can bind to it instead of trusting the order id and amount in the redirect URL.
      *
@@ -1444,6 +1512,7 @@ class PaymentApplicationService
 
             $reservation['bookings'][$index]['customer'] = $data['customer'];
             $customer = $data['customer'] ?: ($data['booking'] ? $data['booking']['customer'] : null);
+            $payer = !empty($data['payer']) ? $data['payer'] : $customer;
             $reservation['packageCustomerId'] = !empty($data['packageCustomerId']) ? $data['packageCustomerId'] : null;
 
             $entitySettings =
@@ -1749,11 +1818,11 @@ class PaymentApplicationService
                     'fromPanel'   => !empty($data['fromPanel']),
                     'paymentAmeliaId' => $oldPaymentId,
                     'chargedAmount'   => $amount,
-                    'customerId'  => !empty($customer['stripeConnect']['id']) ? $customer['stripeConnect']['id'] : null,
+                    'customerId'  => !empty($payer['stripeConnect']['id']) ? $payer['stripeConnect']['id'] : null,
                     'customerData' => [
-                        'name' => $customer['firstName'] . (!empty($customer['lastName']) ? (' ' . $customer['lastName']) : ''),
-                        'email' => !empty($customer['email']) ? $customer['email'] : '',
-                        'phone' => !empty($customer['phone']) ? $customer['phone'] : ''
+                        'name' => $payer['firstName'] . (!empty($payer['lastName']) ? (' ' . $payer['lastName']) : ''),
+                        'email' => !empty($payer['email']) ? $payer['email'] : '',
+                        'phone' => !empty($payer['phone']) ? $payer['phone'] : ''
                     ]
                 ];
 
@@ -1786,9 +1855,18 @@ class PaymentApplicationService
                             break;
 
                         case ('event'):
-                            foreach ($reservation['providers'] as $providerArray) {
+                            $eventProvidersIds = !empty($reservation['providers'])
+                                ? array_column($reservation['providers'], 'id')
+                                : [];
+
+                            // same rule as EventReservationService::getProvidersPaymentAmount()
+                            if (!$eventProvidersIds && !empty($reservation['organizerId'])) {
+                                $eventProvidersIds[] = $reservation['organizerId'];
+                            }
+
+                            foreach ($eventProvidersIds as $eventProviderId) {
                                 /** @var Provider $provider */
-                                $provider = $providerRepository->getById($providerArray['id']);
+                                $provider = $providerRepository->getById($eventProviderId);
 
                                 if ($provider->getStripeConnect() && $provider->getStripeConnect()->getId()) {
                                     $stripeConnectAmount = $provider->getStripeConnect()->getAmount()
@@ -1840,7 +1918,7 @@ class PaymentApplicationService
 
                 $paymentLink = $paymentService->getPaymentLink($paymentData);
                 if ($paymentLink['status'] === 200 && !empty($paymentLink['link'])) {
-                    $paymentLinks['payment_link_stripe'] = $paymentLink['link'] . (empty($data['fromPanel']) ? '?prefilled_email=' . $customer['email'] : '');
+                    $paymentLinks['payment_link_stripe'] = $paymentLink['link'] . (empty($data['fromPanel']) ? '?prefilled_email=' . $payer['email'] : '');
                 } else {
                     $paymentLinks['payment_link_error_code']    = $paymentLink['status'];
                     $paymentLinks['payment_link_error_message'] = $paymentLink['message'];
@@ -1851,8 +1929,8 @@ class PaymentApplicationService
                     $customerRepository = $this->container->get('domain.users.customers.repository');
 
                     $stripeConnect = StripeFactory::create(['id' => $paymentLink['customerId']]);
-                    if (!empty($data['customer']['id']) && empty($data['customer']['stripeConnect'])) {
-                        $customerRepository->updateFieldById($data['customer']['id'], json_encode($stripeConnect->toArray()), 'stripeConnect');
+                    if (!empty($payer['id']) && empty($payer['stripeConnect'])) {
+                        $customerRepository->updateFieldById($payer['id'], json_encode($stripeConnect->toArray()), 'stripeConnect');
                     }
                 }
             }
@@ -1914,7 +1992,7 @@ class PaymentApplicationService
                         'amount'      => $currencyService->getAmountInFractionalUnit(new Price($amount)),
                         'description' => $additionalInformation['description'] ?: $data['bookable']['name'],
                         'metaData'    => $additionalInformation['metaData'] ?: [],
-                        'customer'    => $customer,
+                        'customer'    => $payer,
                         'paymentId'   => $ameliaPaymentId
                     ];
 
@@ -1946,9 +2024,9 @@ class PaymentApplicationService
                         'notes'    => $additionalInformation['metaData'] ?: [],
                         'currency' => $settingsService->getCategorySettings('payments')['currency'],
                         'customer' => [
-                            'name'    => $customer['firstName'] . ' ' . $customer['lastName'],
-                            'email'   => $customer['email'],
-                            'contact' => $customer['phone']
+                            'name'    => $payer['firstName'] . ' ' . $payer['lastName'],
+                            'email'   => $payer['email'],
+                            'contact' => $payer['phone']
                         ],
                         //'notify' => ['sms' => false, 'email' => true],
                         'callback_url'    =>
@@ -2205,51 +2283,124 @@ class PaymentApplicationService
      * as a recurring appointment that is paid on site, keep their status even though parentId links
      * them to a charged payment.
      *
+     * The embedded Square card flow (Payments API) does not email a receipt to the buyer, it only
+     * returns a link to it. That link is stored with the status, in the same query, on every payment
+     * the charge covers - including a deposit that is already partiallyPaid - so the customer
+     * notification can carry it (%payment_receipt_url%).
+     *
      * @param Reservation                 $reservation
      * @param ReservationServiceInterface $reservationService
+     * @param string|null                 $receiptUrl
      *
      * @return void
      *
      * @throws QueryExecutionException
      */
-    private function markSquarePaymentAsPaid($reservation, $reservationService): void
+    private function markSquarePaymentAsPaid($reservation, $reservationService, ?string $receiptUrl = null): void
     {
-        /** @var Payment[] $chargedPayments */
-        $chargedPayments = [];
+        /** @var Payment[] $pendingPayments */
+        $pendingPayments = [];
+
+        /** @var Payment[] $receiptPayments */
+        $receiptPayments = [];
 
         /** @var Payment $payment */
         foreach ($reservationService->getChargedPayments($reservation) as $payment) {
             if (
-                $payment->getStatus()->getValue() === PaymentStatus::PENDING &&
-                $payment->getGateway() &&
-                $payment->getGateway()->getName()->getValue() === PaymentType::SQUARE
+                !$payment->getId() ||
+                !$payment->getGateway() ||
+                $payment->getGateway()->getName()->getValue() !== PaymentType::SQUARE
             ) {
-                $chargedPayments[] = $payment;
+                continue;
+            }
+
+            $status = $payment->getStatus()->getValue();
+
+            if ($status === PaymentStatus::PENDING) {
+                $pendingPayments[$payment->getId()->getValue()] = $payment;
+            }
+
+            if ($status === PaymentStatus::PENDING || $status === PaymentStatus::PARTIALLY_PAID) {
+                $receiptPayments[$payment->getId()->getValue()] = $payment;
             }
         }
 
-        if (empty($chargedPayments)) {
+        if (empty($pendingPayments) && empty($receiptPayments)) {
             return;
         }
 
         /** @var PaymentRepository $paymentRepository */
         $paymentRepository = $this->container->get('domain.payment.repository');
 
-        $paymentRepository->updateStatusByIds(
-            array_map(
-                function ($payment) {
-                    return $payment->getId()->getValue();
-                },
-                $chargedPayments
-            ),
-            PaymentStatus::PAID,
-            PaymentType::SQUARE,
-            PaymentStatus::PENDING
-        );
+        $dataById = $receiptUrl ? $this->getPaymentsDataWithReceipt($receiptPayments, $receiptUrl) : [];
 
-        foreach ($chargedPayments as $payment) {
+        if ($dataById) {
+            try {
+                $paymentRepository->updateStatusAndDataByIds(
+                    $dataById,
+                    PaymentStatus::PAID,
+                    PaymentType::SQUARE,
+                    PaymentStatus::PENDING
+                );
+
+                foreach ($dataById as $paymentId => $data) {
+                    $receiptPayments[$paymentId]->setData(new PaymentData($data));
+                }
+            } catch (Throwable $e) {
+                // Square has already captured the money: a receipt that cannot be stored must not
+                // turn into a failed payment, so fall back to the plain status update below.
+                $dataById = [];
+            }
+        }
+
+        // pending payments the combined query did not cover (no receipt, or data left out)
+        $remainingPendingIds = array_keys(array_diff_key($pendingPayments, $dataById));
+
+        if ($remainingPendingIds) {
+            $paymentRepository->updateStatusByIds(
+                $remainingPendingIds,
+                PaymentStatus::PAID,
+                PaymentType::SQUARE,
+                PaymentStatus::PENDING
+            );
+        }
+
+        foreach ($pendingPayments as $payment) {
             $payment->setStatus(new PaymentStatus(PaymentStatus::PAID));
         }
+    }
+
+    /**
+     * Adds the gateway-agnostic "receiptUrl" key to the data blob of each payment.
+     *
+     * Payments whose existing data cannot be decoded or would grow past the column limit are left out.
+     *
+     * @param Payment[] $payments   Keyed by payment id
+     * @param string    $receiptUrl
+     *
+     * @return array<int, string> Encoded data blob, keyed by payment id
+     */
+    private function getPaymentsDataWithReceipt(array $payments, string $receiptUrl): array
+    {
+        $dataById = [];
+
+        foreach ($payments as $paymentId => $payment) {
+            try {
+                $data = $payment->getData() && $payment->getData()->getValue()
+                    ? json_decode($payment->getData()->getValue(), true)
+                    : [];
+
+                $data = json_encode(array_merge(is_array($data) ? $data : [], ['receiptUrl' => $receiptUrl]));
+
+                if ($data && strlen($data) <= PaymentData::MAX_LENGTH) {
+                    $dataById[$paymentId] = $data;
+                }
+            } catch (Throwable $e) {
+                continue;
+            }
+        }
+
+        return $dataById;
     }
 
     /**
@@ -2339,8 +2490,15 @@ class PaymentApplicationService
      * @throws QueryExecutionException
      * @throws Exception
      */
-    public function updateCache($result, $appointmentData, $cache, $reservation, $squareData = null, $razorpayOrderId = null): CommandResult
-    {
+    public function updateCache(
+        $result,
+        $appointmentData,
+        $cache,
+        $reservation,
+        $squareData = null,
+        $razorpayOrderId = null,
+        ?string $molliePaymentId = null
+    ): CommandResult {
         /** @var CacheRepository $cacheRepository */
         $cacheRepository = $this->container->get('domain.cache.repository');
 
@@ -2381,6 +2539,7 @@ class PaymentApplicationService
                             'response' => $result->getData(),
                             'squareOrderId' => $squareData ? $squareData['orderId'] : null,
                             'razorpayOrderId' => $razorpayOrderId,
+                            'molliePaymentId' => $molliePaymentId,
                             'subscribeToMailchimp' => filter_var(
                                 isset($appointmentData['bookings'][0]['customer']['subscribeToMailchimp'])
                                     ? $appointmentData['bookings'][0]['customer']['subscribeToMailchimp']
@@ -2796,6 +2955,26 @@ class PaymentApplicationService
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    private function getBookedByResultData(?Customer $booker, ?Json $info): ?array
+    {
+        if (!$booker) {
+            return null;
+        }
+
+        $infoData = $info && $info->getValue() ? json_decode($info->getValue(), true) : null;
+
+        return array_merge(
+            $booker->toArray(),
+            [
+                'locale'   => !empty($infoData['locale']) ? $infoData['locale'] : '',
+                'timeZone' => !empty($infoData['timeZone']) ? $infoData['timeZone'] : '',
+            ]
+        );
+    }
+
+    /**
      * Subscribes a customer that opted in while booking through a gateway which only confirms the payment
      * after the reservation has already been stored.
      *
@@ -2816,6 +2995,66 @@ class PaymentApplicationService
         $mailchimpService = $this->container->get('infrastructure.mailchimp.service');
 
         $mailchimpService->addOrUpdateSubscriber($customerData['email'], $customerData);
+    }
+
+    /**
+     * Applies the status Mollie reports for a payment whose webhook has not settled the cache yet.
+     *
+     * @param string $type
+     * @param Cache  $cache
+     *
+     * @return bool true when the cache was settled and has to be read again
+     */
+    public function settleMollieReturn(string $type, Cache $cache): bool
+    {
+        $cacheData = json_decode($cache->getData()->getValue(), true);
+
+        if (
+            !is_array($cacheData) ||
+            isset($cacheData['status']) ||
+            empty($cacheData['molliePaymentId']) ||
+            !in_array($type, [Entities::APPOINTMENT, Entities::PACKAGE, Entities::EVENT], true) ||
+            ($cacheData['response']['type'] ?? null) !== $type
+        ) {
+            return false;
+        }
+
+        try {
+            /** @var MollieService $mollieService */
+            $mollieService = $this->container->get('infrastructure.payment.mollie.service');
+
+            $molliePayment = $mollieService->fetchPayment(['id' => $cacheData['molliePaymentId']]);
+
+            if (!$molliePayment->isSuccessful()) {
+                return false;
+            }
+
+            $status = $molliePayment->getStatus();
+
+            // An open payment has not been started. Only a bank transfer stays open while it waits for the money.
+            if ($status === 'open' && ($molliePayment->getData()['method'] ?? null) !== 'banktransfer') {
+                $status = 'canceled';
+            }
+
+            if (!in_array($status, ['paid', 'canceled', 'failed', 'expired'], true)) {
+                return false;
+            }
+
+            $result = $this->updateAppointmentAndCache($type, $status, $cache, $cacheData['molliePaymentId']);
+
+            return $result->getResult() !== CommandResult::RESULT_ERROR;
+        } catch (Exception $e) {
+            $this->container->getLoggerService()->channel(LoggerInterface::CHANNEL_PAYMENT)->error(
+                'Mollie payment status check on return failed',
+                [
+                    'paymentId' => $cacheData['molliePaymentId'],
+                    'cacheId'   => $cache->getId()->getValue(),
+                    'error'     => $e->getMessage(),
+                ]
+            );
+
+            return false;
+        }
     }
 
     /**
@@ -2854,6 +3093,8 @@ class PaymentApplicationService
         $bookableAS = $this->container->get('application.bookable.service');
         /** @var EventApplicationService $eventApplicationService */
         $eventApplicationService = $this->container->get('application.booking.event.service');
+        /** @var CustomerApplicationService $customerAS */
+        $customerAS = $this->container->get('application.user.customer.service');
 
         $result = new CommandResult();
 
@@ -3107,6 +3348,9 @@ class PaymentApplicationService
                         /** @var AbstractUser $customer */
                         $customer = $customerRepository->getById($booking->getCustomerId()->getValue());
 
+                        /** @var Customer|null $booker */
+                        $booker = $booking->getBookedById() ? $customerAS->getPayer($booking) : null;
+
                         /** @var Collection $nextPayments */
                         $nextPayments = $paymentRepository->getByEntityId($payment->getId()->getValue(), 'parentId');
 
@@ -3174,10 +3418,13 @@ class PaymentApplicationService
 
                         $customerCabinetUrl = '';
 
+                        /** @var AbstractUser|null $panelCustomer */
+                        $panelCustomer = $booker ?: $customer;
+
                         if (
-                            $customer &&
-                            $customer->getEmail() &&
-                            $customer->getEmail()->getValue() &&
+                            $panelCustomer &&
+                            $panelCustomer->getEmail() &&
+                            $panelCustomer->getEmail()->getValue() &&
                             $booking->getInfo() &&
                             $booking->getInfo()->getValue()
                         ) {
@@ -3190,10 +3437,10 @@ class PaymentApplicationService
                             $isNewUser = !empty($cacheData['response']['isNewUser']);
 
                             /** @var Id|null $customerEntityId */
-                            $customerEntityId = $customer->getId();
+                            $customerEntityId = $panelCustomer->getId();
 
                             $customerCabinetUrl = $helperService->getCustomerCabinetUrl(
-                                $customer->getEmail()->getValue(),
+                                $panelCustomer->getEmail()->getValue(),
                                 $isNewUser ? 'email' : null,
                                 $appointment->getBookingStart()->getValue()->format('Y-m-d'),
                                 $appointment->getBookingEnd()->getValue()->format('Y-m-d'),
@@ -3222,6 +3469,7 @@ class PaymentApplicationService
                             'packageCustomerId'        => 0,
                             'payment'                  => $payment ? $payment->toArray() : null,
                             'customerCabinetUrl'       => $customerCabinetUrl,
+                            'bookedBy'                 => $this->getBookedByResultData($booker, $booking->getInfo()),
                             ]
                         );
 
@@ -3296,6 +3544,10 @@ class PaymentApplicationService
                             'paymentId'                => $payment->getId()->getValue(),
                             'packageCustomerId'        => 0,
                             'payment'                  => $payment ? $payment->toArray() : null,
+                            'bookedBy'                 => $this->getBookedByResultData(
+                                $booking->getBookedById() ? $customerAS->getPayer($booking) : null,
+                                $booking->getInfo()
+                            ),
                             ]
                         );
 
@@ -3310,6 +3562,9 @@ class PaymentApplicationService
                         $packageId = null;
 
                         $customerId = null;
+
+                        /** @var Customer|null $booker */
+                        $booker = null;
 
                         /** @var PackageCustomerService $packageCustomerService */
                         foreach ($packageCustomerServices->getItems() as $packageCustomerService) {
@@ -3327,6 +3582,10 @@ class PaymentApplicationService
                             $packageId = $packageCustomerService->getPackageCustomer()->getPackageId()->getValue();
 
                             $customerId = $packageCustomerService->getPackageCustomer()->getCustomerId()->getValue();
+
+                            $booker = $packageCustomerService->getPackageCustomer()->getBookedById()
+                                ? $customerAS->getPayer($packageCustomerService->getPackageCustomer())
+                                : null;
 
                             break;
                         }
@@ -3412,9 +3671,12 @@ class PaymentApplicationService
                         /** @var AbstractUser $customer */
                         $customer = $customerRepository->getById($customerId);
 
+                        /** @var AbstractUser $panelCustomer */
+                        $panelCustomer = $booker ?: $customer;
+
                         $customerCabinetUrl = '';
 
-                        if ($customer->getEmail() && $customer->getEmail()->getValue()) {
+                        if ($panelCustomer->getEmail() && $panelCustomer->getEmail()->getValue()) {
                             /** @var \AmeliaBooking\Application\Services\Helper\HelperService $helperService */
                             $helperService = $this->container->get('application.helper.service');
 
@@ -3429,10 +3691,10 @@ class PaymentApplicationService
                             $isNewUser = !empty($cacheData['response']['isNewUser']);
 
                             /** @var Id|null $customerEntityId */
-                            $customerEntityId = $customer->getId();
+                            $customerEntityId = $panelCustomer->getId();
 
                             $customerCabinetUrl = $helperService->getCustomerCabinetUrl(
-                                $customer->getEmail()->getValue(),
+                                $panelCustomer->getEmail()->getValue(),
                                 $isNewUser ? 'email' : null,
                                 null,
                                 null,
@@ -3471,6 +3733,10 @@ class PaymentApplicationService
                             'packageCustomerToken'     => $packageCustomerToken,
                             'payment'                  => $payment ? $payment->toArray() : null,
                             'customerCabinetUrl'       => $customerCabinetUrl,
+                            'bookedBy'                 => $this->getBookedByResultData(
+                                $booker,
+                                $firstBooking ? $firstBooking->getInfo() : null
+                            ),
                             ]
                         );
 
@@ -3480,7 +3746,9 @@ class PaymentApplicationService
                 if (!empty($cacheData['subscribeToMailchimp'])) {
                     $resultData = $result->getData();
 
-                    $mailchimpCustomerData = !empty($resultData['customer']) ? $resultData['customer'] : [];
+                    $mailchimpCustomerData = !empty($resultData['bookedBy'])
+                        ? $resultData['bookedBy']
+                        : (!empty($resultData['customer']) ? $resultData['customer'] : []);
                 }
 
                 if (!empty($cacheData['ivy']) && is_array($cacheData['ivy'])) {
@@ -4676,115 +4944,6 @@ class PaymentApplicationService
         $amount = $this->prepareSquareAmount($paymentData, $paymentAmount);
 
         return $squareService->preparePaymentRequest($paymentData['data'], $amount, $reservation, $additionalInformation);
-    }
-
-    /**
-     * Square payments this charge covers, using the same set markSquarePaymentAsPaid() promotes.
-     *
-     * Deposit rows are already partiallyPaid when the charge completes, so the pending-only filter
-     * used for the status update would drop them. They still belong on the receipt.
-     *
-     * @param Reservation                 $reservation
-     * @param ReservationServiceInterface $reservationService
-     *
-     * @return Payment[]
-     */
-    private function getSquareReceiptPayments($reservation, $reservationService): array
-    {
-        $payments = [];
-
-        /** @var Payment $payment */
-        foreach ($reservationService->getChargedPayments($reservation) as $payment) {
-            if ($payment->getGateway()->getName()->getValue() !== PaymentType::SQUARE) {
-                continue;
-            }
-
-            $status = $payment->getStatus()->getValue();
-
-            if ($status !== PaymentStatus::PENDING && $status !== PaymentStatus::PARTIALLY_PAID) {
-                continue;
-            }
-
-            $payments[] = $payment;
-        }
-
-        return $payments;
-    }
-
-    /**
-     * Stores the Square receipt on the payments this charge paid for.
-     *
-     * Square's Payments API does not email a receipt of its own. `buyer_email_address` is
-     * metadata, and the receipts Square sends automatically are a buyer-side opt-in tied to a
-     * card the buyer already registered with Square - which is why they arrive for some buyers
-     * and not others. Until 8.4 the receipt came from Square because the hosted payment link
-     * owned the checkout page; the embedded Web Payments SDK only hands back a link to the
-     * receipt, so it has to be carried by Amelia's own customer notification.
-     *
-     * The payment rows already exist at this point - processBooking runs before processPayment -
-     * and the entities are updated alongside the rows because finalize() builds the notification
-     * payload from the in-memory reservation, not from a re-read. The payments are the ones
-     * getSquareReceiptPayments() selects: the charged Square rows, including a deposit that is
-     * already partiallyPaid.
-     *
-     * Square has captured the money by the time this runs, and the caller turns any exception
-     * into a failed payment that rolls the reservation back. A receipt that cannot be stored is
-     * therefore swallowed: a missing link in the notification is recoverable, charging a customer
-     * for a booking that was then discarded is not.
-     *
-     * @param Reservation                 $reservation
-     * @param SquarePayment               $squarePayment
-     * @param ReservationServiceInterface $reservationService
-     *
-     * @return void
-     */
-    private function setSquareReceipt($reservation, $squarePayment, $reservationService): void
-    {
-        $receiptUrl = $squarePayment->getReceiptUrl();
-
-        if (!$receiptUrl) {
-            return;
-        }
-
-        try {
-            /** @var PaymentRepository $paymentRepository */
-            $paymentRepository = $this->container->get('domain.payment.repository');
-
-            $payments = $this->getSquareReceiptPayments($reservation, $reservationService);
-
-            $updatedPaymentIds = [];
-
-            /** @var Payment $payment */
-            foreach ($payments as $payment) {
-                $paymentId = $payment->getId()->getValue();
-
-                // the whole package shares one payments collection, so the same payment is
-                // reached once per service it covers
-                if (isset($updatedPaymentIds[$paymentId])) {
-                    continue;
-                }
-
-                $existingPaymentData = $payment->getData()->getValue();
-
-                $paymentData = $existingPaymentData ? json_decode($existingPaymentData, true) : [];
-
-                $paymentData = json_encode(
-                    array_merge(is_array($paymentData) ? $paymentData : [], ['receiptUrl' => $receiptUrl])
-                );
-
-                if (!$paymentData || strlen($paymentData) > PaymentData::MAX_LENGTH) {
-                    continue;
-                }
-
-                $payment->setData(new PaymentData($paymentData));
-
-                $paymentRepository->updateFieldById($paymentId, $paymentData, 'data');
-
-                $updatedPaymentIds[$paymentId] = true;
-            }
-        } catch (Exception $e) {
-            // Deliberately swallowed - see the note above on the captured payment.
-        }
     }
 
     private function prepareSquareAmount($paymentData, $amount)

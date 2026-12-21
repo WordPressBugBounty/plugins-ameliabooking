@@ -8,6 +8,12 @@ import { useCartItem } from './cart'
 import { useServices } from '../common/appointments'
 import useAction from './actions'
 import { useUrlQueryParams } from '../common/helper'
+import {
+  useAttendeeRequestData,
+  useBookingForAnotherPersonActive,
+  useAttendeeCustomerCustomFields,
+  useBookedForName,
+} from './bookingForAnotherPerson'
 
 const globalLabels = reactive(window.wpAmeliaLabels)
 let errorMessage = ref()
@@ -36,7 +42,13 @@ function usePaymentError(store, callback) {
 }
 
 function buildFormData(formData, data, parentKey) {
-  if (data && typeof data === 'object' && !(data instanceof Date) && !(data instanceof File)) {
+  // Uploads go once, under files[], from useBookingData(). The File objects found here are
+  // the same uploads held in the form state (componentProps), and the server ignores them.
+  if (data instanceof Blob) {
+    return
+  }
+
+  if (data && typeof data === 'object' && !(data instanceof Date)) {
     Object.keys(data).forEach((key) => {
       buildFormData(formData, data[key], parentKey ? `${parentKey}[${key}]` : key)
     })
@@ -78,6 +90,17 @@ function useBookingData(
     bookableType !== 'event'
       ? store.getters['booking/getAvailableCustomFields']
       : store.getters['customFields/getCustomFields']
+
+  const attendeeModule = bookableType !== 'event' ? 'booking' : 'customerInfo'
+
+  if (useBookingForAnotherPersonActive(store, attendeeModule)) {
+    availableCustomFields = useAttendeeCustomerCustomFields(
+      store,
+      attendeeModule,
+      availableCustomFields,
+      allCustomFields,
+    )
+  }
 
   let attachments = bookableType !== 'event' ? store.getters['booking/getAttachments'] : {}
 
@@ -271,6 +294,12 @@ function useBookingData(
     componentProps: componentProps,
     returnUrl: location.href,
     ivy: store.getters['getIvy'],
+  }
+
+  let attendee = useAttendeeRequestData(store, attendeeModule)
+
+  if (attendee) {
+    jsonData.bookings[0].attendee = attendee
   }
 
   let coupon = null
@@ -629,6 +658,18 @@ function useBookingError(response, store) {
     } else if ('customerBlocked' in response.data && response.data.customerBlocked === true) {
       message = globalLabels['customer_blocked']
     } else if (
+      'bookingForAnotherPersonDisabled' in response.data &&
+      response.data.bookingForAnotherPersonDisabled === true
+    ) {
+      message = globalLabels['booking_for_another_person_disabled']
+    } else if (
+      'attendeeNameRequired' in response.data &&
+      response.data.attendeeNameRequired === true
+    ) {
+      message = globalLabels['attendee_name_required']
+    } else if ('attendeeError' in response.data && response.data.attendeeError === true) {
+      message = globalLabels['attendee_error']
+    } else if (
       'bookingsLimitReached' in response.data &&
       response.data.bookingsLimitReached === true
     ) {
@@ -914,6 +955,7 @@ function useAppointmentCalendarData(store, response) {
     paymentAmount: paymentAmount,
     price: totalAmount,
     customerCabinetUrl: response.customerCabinetUrl,
+    bookedFor: useBookedForName(response),
   }
 }
 
@@ -949,6 +991,7 @@ function usePackageCalendarData(store, response) {
     payment: response.payment,
     price: totalAmount,
     customerCabinetUrl: response.customerCabinetUrl,
+    bookedFor: useBookedForName(response),
   }
 }
 
@@ -1116,6 +1159,7 @@ function useEventCalendarData(store, response) {
     price: totalAmount,
     redirectAfterBookingUrl: afterBookingUrl.value,
     customerCabinetUrl: customerPanelUrl.value,
+    bookedFor: useBookedForName(response),
   }
 }
 

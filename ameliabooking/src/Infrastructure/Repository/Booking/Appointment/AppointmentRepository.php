@@ -17,6 +17,7 @@ use AmeliaBooking\Infrastructure\Connection;
 use AmeliaBooking\Infrastructure\DB\WPDB\Statement;
 use AmeliaBooking\Infrastructure\Repository\AbstractRepository;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Location\LocationsTable;
+use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Tag\TagsToEntitiesTable;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 
 /**
@@ -164,9 +165,15 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     cu.countryPhoneIso AS customer_countryPhoneIso,
                     cu.gender AS customer_gender,
                     cu.status AS customer_status,
-                    cu.birthday AS customer_birthday';
+                    cu.birthday AS customer_birthday,
+                    bu.id AS bookedBy_id,
+                    bu.firstName AS bookedBy_firstName,
+                    bu.lastName AS bookedBy_lastName,
+                    bu.email AS bookedBy_email,
+                    bu.phone AS bookedBy_phone';
 
-        $customersJoin = "LEFT JOIN {$this->usersTable} cu ON cu.id = cb.customerId";
+        $customersJoin = "LEFT JOIN {$this->usersTable} cu ON cu.id = cb.customerId
+                LEFT JOIN {$this->usersTable} bu ON bu.id = cb.bookedById";
 
         if (!empty($criteria['skipCustomers'])) {
             $customersFields = '';
@@ -210,6 +217,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.persons AS booking_persons,
@@ -307,7 +315,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
      * @throws QueryExecutionException
      * @throws \AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException
      */
-    public function getByIdWithoutBookings($id)
+    public function getByIdWithoutBookings($id): ?Appointment
     {
         $locationsTable = LocationsTable::getTableName();
 
@@ -335,6 +343,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.persons AS booking_persons,
@@ -415,6 +424,11 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     cu.gender AS customer_gender,
                     cu.status AS customer_status,
                     cu.birthday AS customer_birthday,
+                    bu.id AS bookedBy_id,
+                    bu.firstName AS bookedBy_firstName,
+                    bu.lastName AS bookedBy_lastName,
+                    bu.email AS bookedBy_email,
+                    bu.phone AS bookedBy_phone,
                     
                     l.id AS location_id,
                     l.name AS location_name
@@ -432,6 +446,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                 LEFT JOIN {$this->servicesTable} s ON s.id = a.serviceId
                 LEFT JOIN {$this->usersTable} pu ON pu.id = a.providerId
                 LEFT JOIN {$this->usersTable} cu ON cu.id = cb.customerId
+                LEFT JOIN {$this->usersTable} bu ON bu.id = cb.bookedById
                 LEFT JOIN {$locationsTable} l ON l.id = a.locationId
                 WHERE a.id = :appointmentId
                 ORDER BY cb.id, p.id"
@@ -464,7 +479,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
      * @throws QueryExecutionException
      * @throws \AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException
      */
-    public function getByBookingId($id)
+    public function getByBookingId($id): ?Appointment
     {
         try {
             $statement = $this->connection->prepare(
@@ -488,6 +503,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.persons AS booking_persons,
@@ -568,7 +584,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
      * @throws QueryExecutionException
      * @throws \AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException
      */
-    public function getByPaymentId($id)
+    public function getByPaymentId($id): ?Appointment
     {
         try {
             $statement = $this->connection->prepare(
@@ -592,6 +608,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.persons AS booking_persons,
@@ -792,6 +809,39 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
         } catch (\Exception $e) {
             throw new QueryExecutionException('Unable to save data in ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
         }
+    }
+
+    /**
+     * Also removes the appointment's custom tag links. Done here because appointments are deleted from
+     * several places (appointment service, booking reassign, user deletion). The links are removed only
+     * after the appointment row is deleted, so a failed delete can't leave the appointment without its tag.
+     *
+     * @param int $id
+     *
+     * @return bool
+     * @throws QueryExecutionException
+     */
+    public function delete($id): bool
+    {
+        $deleted = parent::delete($id);
+
+        if (!$deleted) {
+            return false;
+        }
+
+        $tagsToEntitiesTable = TagsToEntitiesTable::getTableName();
+
+        try {
+            $statement = $this->connection->prepare(
+                "DELETE FROM {$tagsToEntitiesTable} WHERE entityId = :entityId AND entityType = :entityType"
+            );
+
+            $statement->execute([':entityId' => (int)$id, ':entityType' => Entities::APPOINTMENT]);
+        } catch (\Exception $e) {
+            throw new QueryExecutionException('Unable to delete data from ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
+        }
+
+        return true;
     }
 
     /**
@@ -1178,7 +1228,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
      * @return Collection
      * @throws QueryExecutionException
      */
-    public function getFiltered($criteria)
+    public function getFiltered($criteria): Collection
     {
         try {
             $params = [];
@@ -1277,6 +1327,13 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                 $params[':customerId'] = $criteria['customerId'];
             }
 
+            if (!empty($criteria['customersOrBookers'])) {
+                $where[] = $this->getCustomersOrBookersWhere('cb', $criteria['customersOrBookers'], $params);
+            }
+
+            if (!empty($criteria['payers'])) {
+                $where[] = $this->getPayersWhere('cb', $criteria['payers'], $params);
+            }
 
             if (isset($criteria['providerId'])) {
                 $where[] = 'a.providerId = :providerId';
@@ -1345,6 +1402,10 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                 }
 
                 $where[] = 'a.locationId IN (' . implode(', ', $queryLocations) . ')';
+            }
+
+            if (!empty($criteria['appointmentTags'])) {
+                $where[] = $this->getTagsWhere((array)$criteria['appointmentTags'], $params);
             }
 
             if (isset($criteria['bookingId'])) {
@@ -1502,9 +1563,15 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                 cu.countryPhoneIso AS customer_countryPhoneIso,
                 cu.gender AS customer_gender,
                 cu.status AS customer_status,
+                bu.id AS bookedBy_id,
+                bu.firstName AS bookedBy_firstName,
+                bu.lastName AS bookedBy_lastName,
+                bu.email AS bookedBy_email,
+                bu.phone AS bookedBy_phone,
             ';
 
-            $customersJoin = "INNER JOIN {$this->usersTable} cu ON cu.id = cb.customerId";
+            $customersJoin = "INNER JOIN {$this->usersTable} cu ON cu.id = cb.customerId
+                LEFT JOIN {$this->usersTable} bu ON bu.id = cb.bookedById";
 
             if (!empty($criteria['skipCustomers'])) {
                 $customersFields = '';
@@ -1581,6 +1648,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
             $bookingsFields = '
                 cb.id AS booking_id,
                 cb.customerId AS booking_customerId,
+                cb.bookedById AS booking_bookedById,
                 cb.status AS booking_status,
                 cb.price AS booking_price,
                 cb.tax AS booking_tax,
@@ -1801,17 +1869,12 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                 $whereOr[] = 'a.providerId IN (' . implode(', ', $queryProviders) . ')';
             }
             if (empty($criteria['skipBookings']) && !empty($criteria['search']['customers'])) {
-                $queryCustomers = [];
-
-                foreach ((array)$criteria['search']['customers'] as $index => $value) {
-                    $param = ':customer' . $index;
-
-                    $queryCustomers[] = $param;
-
-                    $params[$param] = $value;
-                }
-
-                $whereOr[] = 'cb.customerId IN (' . implode(', ', $queryCustomers) . ')';
+                $whereOr[] = $this->getCustomersOrBookersWhere(
+                    'cb',
+                    (array)$criteria['search']['customers'],
+                    $params,
+                    ':customer'
+                );
             }
         }
 
@@ -1863,9 +1926,13 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
             $where[] = 'a.locationId IN (' . implode(', ', $queryLocations) . ')';
         }
 
+        if (!empty($criteria['appointmentTags'])) {
+            $where[] = $this->getTagsWhere((array)$criteria['appointmentTags'], $params);
+        }
+
         $bookingsJoin = "INNER JOIN {$this->bookingsTable} cb ON cb.appointmentId = a.id";
 
-        if (!empty($criteria['skipBookings'])) {
+        if (!empty($criteria['skipBookings']) && empty($criteria['customersOrBookers'])) {
             $bookingsJoin = '';
         }
 
@@ -1881,6 +1948,10 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
             }
 
             $where[] = 'cb.customerId IN (' . implode(', ', $queryCustomers) . ')';
+        }
+
+        if (!empty($criteria['customersOrBookers'])) {
+            $where[] = $this->getCustomersOrBookersWhere('cb', $criteria['customersOrBookers'], $params);
         }
 
         // TODO: Redesign - replace 'customerId' parameter with 'customers' on all /appointments calls and remove this part
@@ -2076,17 +2147,12 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                 $whereOr[] = 'a.providerId IN (' . implode(', ', $queryProviders) . ')';
             }
             if (empty($criteria['skipBookings']) && !empty($criteria['search']['customers'])) {
-                $queryCustomers = [];
-
-                foreach ((array)$criteria['search']['customers'] as $index => $value) {
-                    $param = ':customer' . $index;
-
-                    $queryCustomers[] = $param;
-
-                    $params[$param] = $value;
-                }
-
-                $whereOr[] = 'cb.customerId IN (' . implode(', ', $queryCustomers) . ')';
+                $whereOr[] = $this->getCustomersOrBookersWhere(
+                    'cb',
+                    (array)$criteria['search']['customers'],
+                    $params,
+                    ':customer'
+                );
             }
         }
 
@@ -2108,6 +2174,10 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
             }
 
             $where[] = 'cb.customerId IN (' . implode(', ', $queryCustomers) . ')';
+        }
+
+        if (!empty($criteria['customersOrBookers'])) {
+            $where[] = $this->getCustomersOrBookersWhere('cb', $criteria['customersOrBookers'], $params);
         }
 
         if (isset($criteria['customerId'])) {
@@ -2137,7 +2207,8 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
             $where[] = 'a.status IN (' . implode(', ', $queryStatuses) . ')';
         }
 
-        $customerBookingJoin = !empty($criteria['customers']) || isset($criteria['customerId']) ?
+        $customerBookingJoin =
+            !empty($criteria['customers']) || !empty($criteria['customersOrBookers']) || isset($criteria['customerId']) ?
             "INNER JOIN {$this->bookingsTable} cb ON cb.appointmentId = a.id" : '';
 
         if (!empty($whereOr)) {
@@ -2149,7 +2220,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
         try {
             $statement = $this->connection->prepare(
                 "SELECT
-                    COUNT(*) AS count
+                    COUNT(DISTINCT a.id) AS count
                 FROM {$this->table} a
                 {$customerBookingJoin}
                 {$where}
@@ -2339,7 +2410,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
      * @return Collection
      * @throws QueryExecutionException
      */
-    public function getByFieldValue($field, $value)
+    public function getByFieldValue($field, $value): Collection
     {
         if (
             !in_array(
@@ -2378,6 +2449,7 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.persons AS booking_persons,
@@ -2462,5 +2534,32 @@ class AppointmentRepository extends AbstractRepository implements AppointmentRep
         }
 
         return $this->getByIdWithoutBookings((int)$row['id']);
+    }
+
+    /**
+     * @param array<mixed>         $tagIds
+     * @param array<string, mixed> $params
+     *
+     * @return string
+     */
+    private function getTagsWhere(array $tagIds, array &$params): string
+    {
+        $queryTags = [];
+
+        foreach (array_values($tagIds) as $index => $value) {
+            $param = ':tag' . $index;
+
+            $queryTags[] = $param;
+
+            $params[$param] = $value;
+        }
+
+        $params[':tagEntityType'] = Entities::APPOINTMENT;
+
+        $tagsToEntitiesTable = TagsToEntitiesTable::getTableName();
+
+        return "EXISTS (SELECT 1 FROM {$tagsToEntitiesTable} tte
+            WHERE tte.entityId = a.id AND tte.entityType = :tagEntityType
+            AND tte.tagId IN (" . implode(', ', $queryTags) . '))';
     }
 }

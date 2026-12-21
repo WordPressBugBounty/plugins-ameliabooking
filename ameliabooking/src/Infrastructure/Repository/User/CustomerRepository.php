@@ -363,6 +363,43 @@ class CustomerRepository extends UserRepository implements CustomerRepositoryInt
     }
 
     /**
+     * @throws QueryExecutionException
+     * @throws InvalidArgumentException
+     */
+    public function getKnownAttendees(int $bookerId): Collection
+    {
+        $bookingsTable = CustomerBookingsTable::getTableName();
+
+        $packagesCustomersTable = PackagesCustomersTable::getTableName();
+
+        try {
+            $statement = $this->connection->prepare(
+                "SELECT u.*
+                FROM {$this->table} u
+                WHERE u.type = 'customer' AND u.id <> :bookerId AND (
+                    u.id IN (SELECT cb.customerId FROM {$bookingsTable} cb WHERE cb.bookedById = :bookerId) OR
+                    u.id IN (SELECT pc.customerId FROM {$packagesCustomersTable} pc WHERE pc.bookedById = :bookerId)
+                )
+                ORDER BY u.id"
+            );
+
+            $statement->execute([':bookerId' => $bookerId]);
+
+            $rows = $statement->fetchAll();
+        } catch (\Exception $e) {
+            throw new QueryExecutionException('Unable to get data from ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
+        }
+
+        $items = new Collection();
+
+        foreach ($rows as $row) {
+            $items->addItem(call_user_func([static::FACTORY, 'create'], $row), $row['id']);
+        }
+
+        return $items;
+    }
+
+    /**
      * @param string $phone
      *
      * @return array

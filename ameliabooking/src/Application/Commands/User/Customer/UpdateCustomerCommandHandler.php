@@ -189,7 +189,16 @@ class UpdateCustomerCommandHandler extends CommandHandler
 
         $wpLinkCaller = $command->getApiKeyCaller() ?: $currentUser;
 
+        // Customer self-deletion (email '' — gated by allowCustomerDeleteProfile above) may only
+        // unlink the WP user; any other externalId change still goes through the link check.
+        $isProfileDeletionUnlink =
+            $command->getField('email') === '' &&
+            !$isProvider &&
+            $newExternalId === null &&
+            !$userAS->isWpUserCreateRequested($command->getField('externalId'));
+
         if (
+            !$isProfileDeletionUnlink &&
             $userAS->isForbiddenWpUserLinkChange(
                 $command->getField('externalId'),
                 $oldExternalId,
@@ -243,8 +252,14 @@ class UpdateCustomerCommandHandler extends CommandHandler
             return $result;
         }
 
-        // If the phone is not set and the old phone is set, set the phone and country phone iso to null
-        if (empty($customerData['phone']) && $oldUser->getPhone() && $oldUser->getPhone()->getValue()) {
+        // Clear the stored phone and country phone iso only when the request sends an empty phone.
+        // Partial updates (panel password change) omit the key and keep them.
+        if (
+            array_key_exists('phone', $customerData) &&
+            empty($customerData['phone']) &&
+            $oldUser->getPhone() &&
+            $oldUser->getPhone()->getValue()
+        ) {
             $newUser->setPhone(new Phone(null));
             $newUser->setCountryPhoneIso(new Name(null));
         }

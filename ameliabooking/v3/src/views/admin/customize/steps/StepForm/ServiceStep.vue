@@ -50,6 +50,7 @@
       "
       :tax-excluded="false"
       :info-items="service.infoItems"
+      :rating="serviceRating(service.id)"
       :info-btn-visibility="amCustomize[pageRenderKey].serviceStep.options.moreBtn.visibility"
       :packages-btn-visibility="
         features.packages && amCustomize[pageRenderKey].serviceStep.options.packagesBtn.visibility
@@ -80,6 +81,8 @@
       licence.isBasic || licence.isPro || licence.isDeveloper ? labelsDisplay('locations') : ''
     "
     :locations-data="licence.isBasic || licence.isPro || licence.isDeveloper ? locationsData : []"
+    :rating="serviceRating(selectedService.id)"
+    :labels="amLabels"
   />
   <!-- /More Info -->
 </template>
@@ -101,6 +104,7 @@ import MoreInfoPopup from '../../../../public/StepForm/common/MoreInfoPopup.vue'
 
 // * Composables
 import { useElementSize } from '@vueuse/core'
+import { usePreviewRating, usePreviewRatingTargets } from '../../../../../assets/js/admin/previewRatings.js'
 
 // * Props
 const props = defineProps({
@@ -270,6 +274,20 @@ let serviceOptions = ref([
 let serviceCustomizeOptions = computed(() => {
   return amCustomize.value[pageRenderKey.value].serviceStep.options
 })
+
+// * Ratings & Reviews
+const amSettings = inject('settings')
+
+// Read through amCustomize: serviceCustomizeOptions keeps the same object when an option changes
+let ratingVisibility = computed(
+  () =>
+    (amCustomize.value[pageRenderKey.value].serviceStep.options.rating?.visibility ?? true) &&
+    usePreviewRatingTargets(features.value, amSettings).service,
+)
+
+function serviceRating(serviceId) {
+  return ratingVisibility.value ? usePreviewRating(serviceId - 1) : null
+}
 
 const durationMap = {
   1: '60min',

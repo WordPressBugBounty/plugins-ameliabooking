@@ -15,7 +15,15 @@
     <div class="am-fs-iipu__content">
       <div class="am-fs-iipu__heading">
         <img :src="usePictureLoad(baseUrls, props.item, props.isPerson)" :alt="props.itemName" />
-        <div class="am-fs-iipu__name">{{ props.itemName }}</div>
+        <div class="am-fs-iipu__heading-text">
+          <div class="am-fs-iipu__name">{{ props.itemName }}</div>
+          <AmRatingSummary
+            v-if="props.rating"
+            variant="full"
+            :rating="props.rating"
+            :labels="props.labels"
+          />
+        </div>
       </div>
 
       <!-- EMPLOYEES -->
@@ -107,6 +115,7 @@ import { useColorTransparency } from '../../../../assets/js/common/colorManipula
 
 // * Components
 import AmSlidePopup from '../../../_components/slide-popup/AmSlidePopup.vue'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 
 const props = defineProps({
   visibility: {
@@ -148,6 +157,14 @@ const props = defineProps({
   plainText: {
     type: Boolean,
     default: false,
+  },
+  rating: {
+    type: Object,
+    default: null,
+  },
+  labels: {
+    type: Object,
+    default: () => ({}),
   },
 })
 
@@ -245,6 +262,12 @@ let cssVars = computed(() => {
         width: 54px;
         height: 54px;
         border-radius: 50%;
+      }
+
+      &-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
       }
     }
 
@@ -386,6 +409,12 @@ let cssVars = computed(() => {
       &.am-tap-description {
         @include tiptap-styles;
       }
+    }
+
+    // Reviews section
+    &__reviews {
+      padding: 8px 0 0;
+      border-top: 1px solid var(--am-c-inp-border);
     }
   }
 }

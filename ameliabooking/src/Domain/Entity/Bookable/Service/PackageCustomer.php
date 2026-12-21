@@ -237,7 +237,7 @@ class PackageCustomer extends AbstractCustomerBooking
     /**
      * @return array
      */
-    public function toArray()
+    public function toArray(): array
     {
         $dateTimeFormat = 'Y-m-d H:i:s';
 

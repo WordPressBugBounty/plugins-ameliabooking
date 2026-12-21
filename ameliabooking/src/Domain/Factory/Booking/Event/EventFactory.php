@@ -514,6 +514,8 @@ class EventFactory
                     'tax'           => isset($row['booking_tax']) ? $row['booking_tax'] : null,
                     'ivyEntryId'    => isset($row['booking_ivyEntryId']) ? $row['booking_ivyEntryId'] : null,
                     'qrCodes'       => !empty($row['booking_qrCodes']) ? $row['booking_qrCodes'] : null,
+                    'bookedById'    => !empty($row['booking_bookedById']) ? (int)$row['booking_bookedById'] : null,
+                    'bookedBy'      => CustomerBookingFactory::getBookedByFromRow($row),
                 ];
             }
 
@@ -551,7 +553,8 @@ class EventFactory
                     'persons'       => $row['booking_persons'],
                     'customFields'  => !empty($row['booking_customFields']) ? $row['booking_customFields'] : null,
                     'info'          => !empty($row['booking_info']) ? $row['booking_info'] : null,
-                    'utcOffset'     => isset($row['booking_utcOffset']) ? $row['booking_utcOffset'] : null
+                    'utcOffset'     => isset($row['booking_utcOffset']) ? $row['booking_utcOffset'] : null,
+                    'bookedById'    => !empty($row['booking_bookedById']) ? (int)$row['booking_bookedById'] : null,
                 ];
             }
 

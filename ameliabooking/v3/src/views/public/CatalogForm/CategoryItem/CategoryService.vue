@@ -77,6 +77,11 @@
             </span>
           </div>
         </div>
+        <!-- Service Rating -->
+        <div v-if="serviceRating" class="am-fcis__header-rating">
+          <AmRatingSummary :rating="serviceRating" variant="full" :labels="amLabels" />
+        </div>
+        <!-- /Service Rating -->
         <div
           v-if="
             customizedOptions.serviceCategory.visibility ||
@@ -331,6 +336,12 @@
                             >
                               {{ employee.badge.content }}
                             </span>
+                            <AmRatingSummary
+                              v-if="employeeRating(employee.id)"
+                              class="am-fcis__info-employee__rating"
+                              :rating="employeeRating(employee.id)"
+                              :labels="amLabels"
+                            />
                           </div>
                           <div
                             v-if="
@@ -348,9 +359,13 @@
                   <template #default>
                     <div
                       v-if="useDescriptionVisibility(employee.description)"
-                      class="am-fcis__info-employee__description ql-description"
-                      v-html="employee.description"
-                    ></div>
+                      class="am-fcis__info-employee__details"
+                    >
+                      <div
+                        class="am-fcis__info-employee__description ql-description"
+                        v-html="employee.description"
+                      ></div>
+                    </div>
                   </template>
                 </AmCollapseItem>
               </AmCollapse>
@@ -578,6 +593,7 @@ import CategoryBooking from '../CategoryBooking/CategoryBooking.vue'
 import AmImagePlaceholder from '../../../_components/image-placeholder/AmImagePlaceholder.vue'
 import AmCollapse from '../../../_components/collapse/AmCollapse.vue'
 import AmCollapseItem from '../../../_components/collapse/AmCollapseItem.vue'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 
 // * Vue
 import {
@@ -616,6 +632,7 @@ import {
   useCartStep,
 } from '../../../../assets/js/public/cart'
 import { useTaxVisibility } from '../../../../assets/js/common/pricing'
+import { useEntityRating, useRatingTargets } from '../../../../assets/js/public/ratings'
 
 // * Plugin Licence
 let licence = inject('licence')
@@ -755,6 +772,27 @@ let hasDescriptionTab = computed(() => {
 let hasEmployeesTab = computed(() => {
   return customizedOptions.value.serviceEmployees.visibility && !licence.isLite
 })
+
+// * Ratings
+let ratingTargets = computed(() => useRatingTargets(amSettings))
+
+let ratingVisibility = computed(() => customizedOptions.value.rating?.visibility ?? true)
+
+let serviceRating = computed(() => {
+  if (!ratingVisibility.value || !ratingTargets.value.service) {
+    return null
+  }
+
+  return useEntityRating('service', service.value.id)
+})
+
+function employeeRating(employeeId) {
+  if (!ratingVisibility.value || !ratingTargets.value.employee) {
+    return null
+  }
+
+  return useEntityRating('employee', employeeId)
+}
 
 let availableInfoTabs = computed(() => {
   let tabs = []
@@ -1149,6 +1187,7 @@ let cssVars = computed(() => {
   return {
     '--am-c-fcis-success-op20': useColorTransparency(amColors.value.colorSuccess, 0.2),
     '--am-c-fcis-primary-op20': useColorTransparency(amColors.value.colorPrimary, 0.2),
+    '--am-c-primary-op05': useColorTransparency(amColors.value.colorPrimary, 0.05),
     '--am-c-fcis-text-op80': useColorTransparency(amColors.value.colorMainText, 0.8),
     '--am-c-fcis-text-op03': useColorTransparency(amColors.value.colorMainText, 0.03),
     '--am-c-fcis-text-op20': useColorTransparency(amColors.value.colorMainText, 0.2),
@@ -1295,6 +1334,16 @@ export default {
 
         &-bottom {
           padding: 0 0 16px;
+        }
+
+        &-rating {
+          display: flex;
+          margin: -8px 0 0;
+          padding: 0 0 16px;
+
+          .am-rating {
+            color: var(--am-c-fcis-header-text);
+          }
         }
       }
 
@@ -1631,6 +1680,12 @@ export default {
             line-height: 19px;
           }
 
+          &__rating {
+            margin: 0 0 0 8px;
+            vertical-align: middle;
+            color: var(--am-c-fcis-text);
+          }
+
           &__price {
             display: flex;
             align-items: center;
@@ -1644,6 +1699,12 @@ export default {
             padding: 0 8px;
             border-radius: 12px;
             margin: 0 0 0 12px;
+          }
+
+          &__details {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
           }
 
           &__description {

@@ -95,6 +95,12 @@ class GetCalendarEventsCommandHandler extends CommandHandler
             $queryParams['customers'] = [$currentUser->getId()->getValue()];
         }
 
+        if (!empty($queryParams['customers'])) {
+            $queryParams['customersOrBookers'] = (array)$queryParams['customers'];
+
+            unset($queryParams['customers']);
+        }
+
         if ($currentUserType === Entities::PROVIDER) {
             if (!$currentUser->getId()) {
                 throw new AccessDeniedException('You are not allowed to read calendar events.');
@@ -542,6 +548,8 @@ class GetCalendarEventsCommandHandler extends CommandHandler
                     'firstName' => $customer->getFirstName()->getValue(),
                     'lastName'  => $customer->getLastName()->getValue(),
                 ] : null,
+                'bookedById'               => $booking->getBookedById() ? $booking->getBookedById()->getValue() : null,
+                'bookedBy'                 => $booking->getBookedByData(),
             ];
         }
 

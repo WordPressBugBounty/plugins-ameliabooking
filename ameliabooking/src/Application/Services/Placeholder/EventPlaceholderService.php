@@ -442,6 +442,8 @@ class EventPlaceholderService extends PlaceholderService
 
         $timeZones = [];
 
+        $isTimeZonesEnabled = $settingsService->isFeatureEnabled('timezones');
+
         foreach ($providers as $provider) {
             $firstName = $helperService->getBookingTranslation(
                 $bookingKey !== null ? $locale : null,
@@ -477,7 +479,7 @@ class EventPlaceholderService extends PlaceholderService
                     (sizeof($event['providers']) > 1 ? $liEndTag : ''),
             ];
 
-            if (!empty($provider['timeZone'])) {
+            if ($isTimeZonesEnabled && !empty($provider['timeZone'])) {
                 $timeZones[] = $provider['timeZone'];
             }
         }

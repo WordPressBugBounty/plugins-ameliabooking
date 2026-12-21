@@ -8,8 +8,10 @@ use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Booking\AppointmentApplicationService;
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
+use AmeliaBooking\Application\Services\Tag\TagApplicationService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\SensitiveDataService;
+use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Service;
@@ -41,7 +43,7 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws AccessDeniedException
      */
-    public function handle(GetAppointmentBookingsCommand $command)
+    public function handle(GetAppointmentBookingsCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -79,6 +81,16 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
             unset($params['dates']);
         }
 
+        /** @var UserApplicationService $userAS */
+        $userAS = $this->container->get('application.user.service');
+
+        // tags are admin data, customers can't see or filter by them
+        $showAppointmentTags = $settingsDS->isFeatureEnabled('appointmentTags') && !$userAS->isCustomer($user);
+
+        if (!$showAppointmentTags) {
+            unset($params['appointmentTags']);
+        }
+
         $readOthers = $this->container->getPermissionsService()->currentUserCanReadOthers(Entities::APPOINTMENTS);
 
         $providerCountParams = [];
@@ -94,8 +106,14 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
         $customerCountParams = [];
 
         if ($user && $user->getType() === Entities::CUSTOMER) {
-            $customerCountParams['customers'] = [$user->getId()->getValue()];
+            $customerCountParams['customersOrBookers'] = [$user->getId()->getValue()];
             $params['customers'] = [$user->getId()->getValue()];
+        }
+
+        if (!empty($params['customers'])) {
+            $params['customersOrBookers'] = (array)$params['customers'];
+
+            unset($params['customers']);
         }
 
         $entitiesIds = !empty($params['search']) ? $appointmentAS->getAppointmentEntitiesIdsBySearchString($params['search']) : [];
@@ -109,7 +127,7 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
             array_merge(
                 $params,
                 ['search' => $entitiesIds, 'searchTerm' => !empty($params['search']) ? $params['search'] : ''],
-                ['skipBookings' => empty($params['customers']) && empty($entitiesIds['customers'])]
+                ['skipBookings' => empty($params['customersOrBookers']) && empty($entitiesIds['customers'])]
             ),
             $params['limit']
         );
@@ -135,11 +153,20 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
                     'ids'           => $appointmentsIds,
                     'withLocations' => true,
                     'sort'          => !empty($params['sort']) ? $params['sort'] : null,
-                    'customers'     => $user && $user->getType() === Entities::CUSTOMER
+                    'customersOrBookers' => $user && $user->getType() === Entities::CUSTOMER
                         ? [$user->getId()->getValue()]
                         : [],
                 ]
             );
+        }
+
+        $tagsByAppointment = [];
+
+        if ($appointmentsIds && $showAppointmentTags) {
+            /** @var TagApplicationService $tagAS */
+            $tagAS = $this->container->get('application.tag.service');
+
+            $tagsByAppointment = $tagAS->getForEntities($appointmentsIds, Entities::APPOINTMENT);
         }
 
         /** @var Collection $services */
@@ -213,6 +240,7 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
                     'id'       => $booking->getId()->getValue(),
                     'status'   => $booking->getStatus()->getValue(),
                     'customer' => $booking->getCustomer() ? $booking->getCustomer()->toArray() : null,
+                    'bookedBy' => $booking->getBookedByData(),
                     'payment'  => [
                         'paymentMethods' => array_map(
                             function ($payment) {
@@ -273,6 +301,7 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
                 'zoomHostLink' => $appointment->getZoomMeeting() ? $appointment->getZoomMeeting()->getStartUrl()->getValue() : null,
                 'zoomJoinLink' => $appointment->getZoomMeeting() ? $appointment->getZoomMeeting()->getJoinUrl()->getValue() : null,
                 'lessonSpace' => $appointment->getLessonSpace() ? $appointment->getLessonSpace() : null,
+                'appointmentTags' => $tagsByAppointment[$appointment->getId()->getValue()] ?? [],
                 'microsoftTeamsLink' => $appointment->getMicrosoftTeamsUrl() ? $appointment->getMicrosoftTeamsUrl() : null,
                 'location' => $appointment->getLocation() ? [
                     'id' => $appointment->getLocation()->getId()->getValue(),
@@ -310,7 +339,7 @@ class GetAppointmentBookingsCommandHandler extends CommandHandler
             array_merge_recursive(
                 $params,
                 ['search' => $entitiesIds, 'searchTerm' => !empty($params['search']) ? $params['search'] : ''],
-                ['skipBookings' => empty($params['customers']) && empty($entitiesIds['customers'])]
+                ['skipBookings' => empty($params['customersOrBookers']) && empty($entitiesIds['customers'])]
             )
         );
 

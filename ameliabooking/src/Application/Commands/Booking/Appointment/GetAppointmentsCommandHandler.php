@@ -13,6 +13,7 @@ use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\SensitiveDataService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Application\Services\Reservation\AppointmentReservationService;
+use AmeliaBooking\Application\Services\Tag\TagApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\Service;
@@ -110,9 +111,15 @@ class GetAppointmentsCommandHandler extends CommandHandler
 
         $customerCountParams = [];
         if ($user && $user->getType() === Entities::CUSTOMER) {
-            $customerCountParams['customers'] = [$user->getId()->getValue()];
+            $customerCountParams['customersOrBookers'] = [$user->getId()->getValue()];
             $params['customers'] = [$user->getId()->getValue()];
         }
+
+        if (!empty($params['customers'])) {
+            $params['customersOrBookers'] = (array)$params['customers'];
+        }
+
+        unset($params['customers'], $params['customerId']);
 
         $helperService->convertDates($params);
 
@@ -155,14 +162,12 @@ class GetAppointmentsCommandHandler extends CommandHandler
             $periodAppointments = $appointmentRepository->getPeriodAppointments(
                 array_merge(
                     [
-                        'customers' => $isCabinetPage && $user->getType() === Entities::CUSTOMER ?
-                            [$user->getId()->getValue()] : [],
                         'providers' => $user && $user->getType() === Entities::PROVIDER ?
                             [$user->getId()->getValue()] : [],
                     ],
                     array_merge($params, ['endsInDateRange' => $isCalendarPage]),
                     $entitiesIds,
-                    ['skipBookings' => !$isCabinetPage && empty($params['customers']) && empty($entitiesIds['customers'])]
+                    ['skipBookings' => !$isCabinetPage && empty($params['customersOrBookers']) && empty($entitiesIds['customers'])]
                 ),
                 !empty($params['limit'])
                     ? max(1, min((int) $params['limit'], 500))
@@ -196,7 +201,9 @@ class GetAppointmentsCommandHandler extends CommandHandler
                 $appointments,
                 [
                     'purchased'  => !empty($params['dates']) ? $params['dates'] : [],
-                    'customers'  => $isCabinetPackageRequest ? [$user->getId()->getValue()] : (!empty($params['customers']) ? $params['customers'] : null),
+                    'customersOrBookers' => $isCabinetPackageRequest
+                        ? [$user->getId()->getValue()]
+                        : (!empty($params['customersOrBookers']) ? $params['customersOrBookers'] : null),
                     'packageId'  => !$isCabinetPackageRequest && !empty($params['packageId']) ?
                         (int)$params['packageId'] : null,
                 ]
@@ -219,6 +226,17 @@ class GetAppointmentsCommandHandler extends CommandHandler
         $currentDateTime = DateTimeService::getNowDateTimeObject();
 
         $groupedAppointments = [];
+
+        $showAppointmentTags = $settingsDS->isFeatureEnabled('appointmentTags') && !$userAS->isCustomer($user);
+
+        $tagsByAppointment = [];
+
+        if ($appointmentsIds && $showAppointmentTags) {
+            /** @var TagApplicationService $tagAS */
+            $tagAS = $this->container->get('application.tag.service');
+
+            $tagsByAppointment = $tagAS->getForEntities($appointmentsIds, Entities::APPOINTMENT);
+        }
 
         /** @var Appointment $appointment */
         foreach ($appointments->getItems() as $appointment) {
@@ -254,7 +272,7 @@ class GetAppointmentsCommandHandler extends CommandHandler
             if ($userAS->isCustomer($user)) {
                 /** @var CustomerBooking $booking */
                 foreach ($appointment->getBookings()->getItems() as $bookingKey => $booking) {
-                    if (!$user->getId() || $booking->getCustomerId()->getValue() !== $user->getId()->getValue()) {
+                    if (!$user->getId() || !$booking->isCustomerOrBooker($user->getId()->getValue())) {
                         /** @var CustomerBooking $otherBooking */
                         $otherBooking = $appointment->getBookings()->getItem($bookingKey);
 
@@ -375,6 +393,7 @@ class GetAppointmentsCommandHandler extends CommandHandler
                     'reschedulable' => $reschedulable,
                     'past'          => $currentDateTime >= $appointment->getBookingStart()->getValue(),
                     'isGroup'       => $isGroup,
+                    'appointmentTags' => $tagsByAppointment[$appointment->getId()->getValue()] ?? [],
                 ]
             );
         }
@@ -395,7 +414,7 @@ class GetAppointmentsCommandHandler extends CommandHandler
                 [
                     'packages'   => [$params['packageId']],
                     'purchased'  => !empty($params['dates']) ? $params['dates'] : [],
-                    'customers'  => !empty($params['customers']) ? $params['customers'] : null,
+                    'customersOrBookers' => !empty($params['customersOrBookers']) ? $params['customersOrBookers'] : null,
                 ]
             );
         }

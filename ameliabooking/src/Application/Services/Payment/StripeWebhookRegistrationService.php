@@ -100,6 +100,12 @@ class StripeWebhookRegistrationService
                 return;
             }
 
+            // A logged-in site keeps its API keys only as a fallback. They may belong to
+            // another account, so nothing is registered with them while the login is in use.
+            if (StripeEmployeeConnectGate::isMerchantOAuthConnected($stripeSettings)) {
+                return;
+            }
+
             $testMode = !empty($stripeSettings['testMode']);
 
             if (!self::needsRegistration($stripeSettings, $testMode)) {

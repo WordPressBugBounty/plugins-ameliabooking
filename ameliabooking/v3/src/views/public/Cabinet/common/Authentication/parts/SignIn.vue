@@ -676,6 +676,9 @@ function useAuthenticate(tokenValue, isUrlToken, checkIfWpUser, changePass) {
       ) {
         if (!amSettings.roles[cabinetType.value + 'Cabinet']['loginEnabled']) {
           pageKey.value = 'sendAccessLink'
+        } else if (params.email) {
+          authError.value = true
+          authErrorMessage.value = amLabels.value.invalid_credentials
         }
 
         return

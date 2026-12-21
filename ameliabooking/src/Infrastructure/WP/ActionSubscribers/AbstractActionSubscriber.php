@@ -12,10 +12,12 @@ use AmeliaBooking\Application\Services\Mobile\PushNotificationService;
 use AmeliaBooking\Domain\Services\Logger\LoggerInterface;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
+use AmeliaBooking\Infrastructure\WP\Http\RequestFinisher;
 use Throwable;
 
 /**
- * Queues side effects with Action Scheduler and runs them after the response is sent.
+ * Runs side effects in the saving request after the response is sent. A scheduled Action
+ * Scheduler row is the fallback when that run does not finish.
  *
  * Class AbstractActionSubscriber
  *
@@ -23,15 +25,17 @@ use Throwable;
  */
 abstract class AbstractActionSubscriber
 {
-    /**
-     * @return string
-     */
-    abstract protected static function hook(): string;
+    private const FALLBACK_DELAY = 600;
+
+    private const STAGE_LOG_PREFIX = 'Amelia stage done: ';
+
+    /** @var int */
+    private static $runningActionId = 0;
 
     /**
      * @return string
      */
-    abstract protected static function runner(): string;
+    abstract protected static function hook(): string;
 
     /**
      * @param array $data
@@ -58,10 +62,17 @@ abstract class AbstractActionSubscriber
     /**
      * @param CommandResult $result
      * @param Container     $container
+     * @param string[]      $completedStages
+     * @param callable      $stageDone
      *
      * @return void
      */
-    abstract protected static function execute(CommandResult $result, Container $container): void;
+    abstract protected static function execute(
+        CommandResult $result,
+        Container $container,
+        array $completedStages,
+        callable $stageDone
+    ): void;
 
     /**
      * @return void
@@ -69,8 +80,7 @@ abstract class AbstractActionSubscriber
     public static function register(): void
     {
         add_action(static::hook(), [static::class, 'handle'], 10, 1);
-        add_action('wp_ajax_' . static::runner(), [static::class, 'runQueued']);
-        add_action('wp_ajax_nopriv_' . static::runner(), [static::class, 'runQueued']);
+        add_action('action_scheduler_before_execute', [self::class, 'rememberRunningAction'], 10, 1);
     }
 
     /**
@@ -97,87 +107,66 @@ abstract class AbstractActionSubscriber
 
         $payload['actingProviderId'] = $pushService->getActingProviderId();
 
-        if (!function_exists('as_enqueue_async_action')) {
-            self::process($payload, 0);
+        if (!function_exists('as_schedule_single_action')) {
+            self::runInline($payload);
 
             return;
         }
 
         try {
-            // Unique actions match hook and group only, so they would block the next job.
-            $actionId = as_enqueue_async_action(static::hook(), [$payload], static::group());
+            $actionId = (int)as_schedule_single_action(
+                time() + self::FALLBACK_DELAY,
+                static::hook(),
+                [$payload],
+                static::group()
+            );
         } catch (Throwable $exception) {
             self::log($payload, $exception);
-            self::process($payload, 0);
+            self::runInline($payload);
 
             return;
         }
 
-        // as_enqueue_async_action() returns 0 when Action Scheduler is not initialized yet.
+        // as_schedule_single_action() returns 0 when Action Scheduler is not initialized yet.
         if ($actionId === 0) {
-            self::process($payload, 0);
+            self::runInline($payload);
 
             return;
         }
 
-        self::dispatch($payload, (int)$actionId);
-    }
-
-    /**
-     * Action Scheduler's own async runner is throttled to once a minute, so start this
-     * action immediately. process() moves the row off pending, so the later run leaves it.
-     *
-     * @param array $payload
-     * @param int   $actionId
-     *
-     * @return void
-     */
-    private static function dispatch(array $payload, int $actionId): void
-    {
-        $encoded = (string)wp_json_encode($payload);
-
-        wp_remote_post(
-            admin_url('admin-ajax.php'),
-            [
-                'timeout'   => 0.01,
-                'blocking'  => false,
-                'sslverify' => false,
-                'body'      => [
-                    'action'    => static::runner(),
-                    'action_id' => $actionId,
-                    'payload'   => $encoded,
-                    'token'     => wp_hash(static::hook() . '|' . $actionId . '|' . $encoded),
-                ],
-            ]
+        RequestFinisher::deferUntilAfterResponse(
+            function () use ($payload, $actionId): void {
+                self::process($payload, $actionId, true);
+            }
         );
     }
 
     /**
+     * @param array<string, mixed> $payload
+     *
      * @return void
      */
-    public static function runQueued(): void
+    private static function runInline(array $payload): void
     {
-        $encoded = isset($_POST['payload']) ? (string)wp_unslash($_POST['payload']) : '';
-        $actionId = isset($_POST['action_id']) ? (int)wp_unslash($_POST['action_id']) : 0;
-        $token = isset($_POST['token']) ? (string)wp_unslash($_POST['token']) : '';
-        $expected = wp_hash(static::hook() . '|' . $actionId . '|' . $encoded);
-
-        if ($actionId <= 0 || $encoded === '' || !hash_equals($expected, $token)) {
-            wp_die('', '', ['response' => 403]);
+        try {
+            self::process($payload, 0, false);
+        } catch (Throwable $exception) {
+            // process() has logged it. The appointment is saved, so the save must not report an error.
         }
-
-        $payload = json_decode($encoded, true);
-
-        if (is_array($payload)) {
-            self::process($payload, $actionId);
-        }
-
-        wp_die();
     }
 
     /**
-     * Queue-runner entry. The runner has already claimed the row, so this must not claim again:
-     * claim() only matches a pending row with no claim, and would skip the work.
+     * @param mixed $actionId
+     *
+     * @return void
+     */
+    public static function rememberRunningAction($actionId): void
+    {
+        self::$runningActionId = (int)$actionId;
+    }
+
+    /**
+     * Queue-runner entry. It runs only when the run in the saving request did not complete the row.
      *
      * @param mixed $payload
      *
@@ -190,7 +179,7 @@ abstract class AbstractActionSubscriber
             return;
         }
 
-        self::process($payload, 0);
+        self::process($payload, self::$runningActionId, false);
     }
 
     /**
@@ -242,16 +231,14 @@ abstract class AbstractActionSubscriber
     }
 
     /**
-     * An action id of 0 runs the work directly. The immediate request passes the id and claims
-     * the row. The queue runner passes 0 because it already owns the row.
-     *
      * @param array $payload
-     * @param int   $actionId
+     * @param int   $actionId 0 when the work has no Action Scheduler row.
+     * @param bool  $deferred True for the run in the saving request, which completes the row itself.
      *
      * @return void
      * @throws Throwable
      */
-    private static function process(array $payload, int $actionId): void
+    private static function process(array $payload, int $actionId, bool $deferred): void
     {
         $container = self::container();
 
@@ -266,86 +253,83 @@ abstract class AbstractActionSubscriber
             self::log($payload, $exception);
 
             return;
-        }
-
-        $claimed = $actionId > 0 && self::claim($actionId);
-
-        if ($actionId > 0 && !$claimed) {
-            return;
-        }
-
-        try {
-            static::execute($result, $container);
         } catch (Throwable $exception) {
-            if ($claimed) {
-                self::release($actionId);
-            }
-
             self::log($payload, $exception);
 
             throw $exception;
         }
 
-        if ($claimed) {
+        $completedStages = self::completedStages($actionId);
+
+        if (!$deferred && $actionId > 0) {
+            self::logResumed($payload, $completedStages);
+        }
+
+        try {
+            static::execute(
+                $result,
+                $container,
+                $completedStages,
+                function (string $stage) use ($actionId): void {
+                    self::markStage($actionId, $stage);
+                }
+            );
+        } catch (Throwable $exception) {
+            self::log($payload, $exception);
+
+            throw $exception;
+        }
+
+        if ($deferred) {
             self::complete($actionId);
         }
     }
 
     /**
-     * Moves a pending, unclaimed action to in-progress. The queue runner only takes rows that
-     * are still pending and have claim_id 0, so the later run does not execute this hook.
-     *
      * @param int $actionId
      *
-     * @return bool
+     * @return string[]
      */
-    private static function claim(int $actionId): bool
+    private static function completedStages(int $actionId): array
     {
-        global $wpdb;
+        if ($actionId <= 0 || !class_exists('ActionScheduler_Logger')) {
+            return [];
+        }
 
-        $updated = $wpdb->update(
-            self::actionsTable(),
-            [
-                'status'             => 'in-progress',
-                'last_attempt_gmt'   => current_time('mysql', true),
-                'last_attempt_local' => current_time('mysql'),
-            ],
-            [
-                'action_id' => $actionId,
-                'status'    => 'pending',
-                'claim_id'  => 0,
-            ],
-            ['%s', '%s', '%s'],
-            ['%d', '%s', '%d']
-        );
+        $stages = [];
 
-        return $updated === 1;
+        try {
+            foreach (\ActionScheduler_Logger::instance()->get_logs($actionId) as $entry) {
+                $message = (string)$entry->get_message();
+
+                if (strpos($message, self::STAGE_LOG_PREFIX) === 0) {
+                    $stages[] = substr($message, strlen(self::STAGE_LOG_PREFIX));
+                }
+            }
+        } catch (Throwable $exception) {
+            return [];
+        }
+
+        return $stages;
     }
 
     /**
-     * Puts a failed immediate run back where the queue runner can retry it.
-     *
-     * @param int $actionId
+     * @param int    $actionId
+     * @param string $stage
      *
      * @return void
      */
-    private static function release(int $actionId): void
+    private static function markStage(int $actionId, string $stage): void
     {
-        global $wpdb;
+        if ($actionId <= 0 || !class_exists('ActionScheduler_Logger')) {
+            return;
+        }
 
-        $wpdb->update(
-            self::actionsTable(),
-            [
-                'status'   => 'pending',
-                'claim_id' => 0,
-            ],
-            [
-                'action_id' => $actionId,
-                'status'    => 'in-progress',
-            ],
-            ['%s', '%d'],
-            ['%d', '%s']
-        );
+        try {
+            \ActionScheduler_Logger::instance()->log($actionId, self::STAGE_LOG_PREFIX . $stage);
+        } catch (Throwable $exception) {
+            // A missing checkpoint only makes a fallback run repeat the stage.
+        }
     }
 
     /**
@@ -366,7 +350,7 @@ abstract class AbstractActionSubscriber
             ],
             [
                 'action_id' => $actionId,
-                'status'    => 'in-progress',
+                'status'    => 'pending',
                 'claim_id'  => 0,
             ],
             ['%s', '%s', '%s'],
@@ -382,6 +366,25 @@ abstract class AbstractActionSubscriber
         global $wpdb;
 
         return $wpdb->prefix . 'actionscheduler_actions';
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param string[]             $completedStages
+     *
+     * @return void
+     */
+    private static function logResumed(array $payload, array $completedStages): void
+    {
+        try {
+            self::container()->getLoggerService()->channel(static::loggerChannel())->warning(
+                'Amelia queued actions did not finish in the saving request, the fallback run resumes them',
+                ['hook' => static::hook(), 'completedStages' => $completedStages]
+                + array_diff_key($payload, ['actingProviderId' => true])
+            );
+        } catch (Throwable $loggingError) {
+            // A logging failure must not stop the fallback run.
+        }
     }
 
     /**

@@ -36,7 +36,7 @@ class UpdateAppointmentController extends Controller
         'utc',
         'timeZone',
         'lessonSpace',
-        'createPaymentLinks'
+        'appointmentTagIds'
     ];
 
     /**

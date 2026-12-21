@@ -240,6 +240,12 @@
                       </div>
                       <div class="am-fcip__info-employee__name">
                         {{ employee.firstName }} {{ employee.lastName }}
+                        <AmRatingSummary
+                          v-if="employeeRating(employee.id)"
+                          class="am-fcip__info-employee__rating"
+                          :rating="employeeRating(employee.id)"
+                          :labels="amLabels"
+                        />
                       </div>
                     </div>
                   </div>
@@ -312,6 +318,7 @@ import AmButton from '../../../_components/button/AmButton.vue'
 import AmDialog from '../../../_components/dialog/AmDialog.vue'
 import AmCollapse from '../../../_components/collapse/AmCollapse.vue'
 import AmCollapseItem from '../../../_components/collapse/AmCollapseItem.vue'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 
 // * Vue
 import { ref, inject, computed, onMounted, watchEffect, onBeforeUnmount } from 'vue'
@@ -324,6 +331,7 @@ import {
 } from '../../../../assets/js/common/colorManipulation.js'
 import { usePackageAmount } from '../../../../assets/js/public/package.js'
 import { useReactiveCustomize } from '../../../../assets/js/admin/useReactiveCustomize.js'
+import { useRatingTargets } from '../../../../assets/js/public/ratings.js'
 
 // * Customize
 const { amCustomize } = useReactiveCustomize()
@@ -336,6 +344,29 @@ let pageWidth = inject('containerWidth')
 let customizeOptions = computed(() => {
   return amCustomize.value.cbf.categoryPackage.options
 })
+
+// * Ratings
+let features = inject('features')
+
+const amSettings = inject('settings')
+
+const sampleEmployeeRatings = [
+  { averageRating: 4.8, reviewCount: 24 },
+  { averageRating: 4.5, reviewCount: 9 },
+  { averageRating: 5, reviewCount: 3 },
+]
+
+function employeeRating(employeeId) {
+  if (
+    !(customizeOptions.value.rating?.visibility ?? true) ||
+    !features.value.ratingsReviews ||
+    !useRatingTargets(amSettings).employee
+  ) {
+    return null
+  }
+
+  return sampleEmployeeRatings[(employeeId - 1) % sampleEmployeeRatings.length]
+}
 
 // * Base URLs
 const baseUrls = inject('baseUrls')
@@ -1044,6 +1075,12 @@ export default {
             padding: 0 4px;
             font-size: 13px;
             line-height: 19px;
+          }
+
+          &__rating {
+            margin: 0 0 0 8px;
+            vertical-align: middle;
+            color: var(--am-c-fcip-text);
           }
 
           &__price {

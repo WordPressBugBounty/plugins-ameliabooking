@@ -86,11 +86,19 @@ class GetEventsCommandHandler extends CommandHandler
             $user = $command->authorize();
 
             if ($userAS->isAmeliaUser($user) && $userAS->isCustomer($user)) {
-                $params['customerId'] = $user->getId()->getValue();
+                $params['customers'] = [$user->getId()->getValue()];
+
+                unset($params['customerId']);
             }
 
             if ($user && $user->getType() === AbstractUser::USER_ROLE_PROVIDER) {
                 $params['providers'] = [$user->getId()->getValue()];
+            }
+
+            if (!empty($params['customers'])) {
+                $params['customersOrBookers'] = (array)$params['customers'];
+
+                unset($params['customers']);
             }
         }
 
@@ -344,7 +352,7 @@ class GetEventsCommandHandler extends CommandHandler
             if ($userAS->isCustomer($user)) {
                 /** @var CustomerBooking $booking */
                 foreach ($event->getBookings()->getItems() as $bookingKey => $booking) {
-                    if ($booking->getCustomerId()->getValue() !== $ameliaUserId) {
+                    if ($ameliaUserId === null || !$booking->isCustomerOrBooker($ameliaUserId)) {
                         $event->getBookings()->deleteItem($bookingKey);
                     }
                 }

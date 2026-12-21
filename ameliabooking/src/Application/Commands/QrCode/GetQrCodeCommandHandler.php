@@ -37,7 +37,7 @@ class GetQrCodeCommandHandler extends CommandHandler
      * @throws NotFoundException|AccessDeniedException
      */
 
-    public function handle(GetQrCodeCommand $command)
+    public function handle(GetQrCodeCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize(Entities::CUSTOMER);
@@ -56,7 +56,6 @@ class GetQrCodeCommandHandler extends CommandHandler
         $ticketManualCode = (string)($params['ticketManualCode'] ?? '');
 
         $eventsBookings = $eventRepository->getBookingsByCriteria([
-            'customerId'            => $user->getId()->getValue(),
             'customerBookingId'     => $bookingId,
             'fetchBookingsTickets'  => true,
             'fetchBookingsPayments' => true,
@@ -65,7 +64,7 @@ class GetQrCodeCommandHandler extends CommandHandler
         /** @var CustomerBooking  $booking */
         $booking = $eventsBookings->getItem($eventId)->getItem($bookingId);
 
-        if (!$booking || $booking->getCustomerId()->getValue() !== $user->getId()->getValue()) {
+        if (!$booking || !$booking->isCustomerOrBooker($user->getId()->getValue())) {
             $result->setResult(CommandResult::RESULT_ERROR);
             $result->setMessage('Access denied');
             return $result;

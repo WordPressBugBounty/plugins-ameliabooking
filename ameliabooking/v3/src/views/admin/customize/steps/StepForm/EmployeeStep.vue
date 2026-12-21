@@ -44,8 +44,10 @@
       :price-visibility="amCustomize[pageRenderKey].employeeStep.options.price.visibility"
       :labels="amLabels"
       :parent-width="componentWidth"
+      :rating="employeeRating(employee.id)"
       :info-btn-visibility="
-        !!employee.description && amCustomize[pageRenderKey].employeeStep.options.moreBtn.visibility
+        (!!employee.description || !!employeeRating(employee.id)) &&
+        amCustomize[pageRenderKey].employeeStep.options.moreBtn.visibility
       "
       @select-item="
         () => {
@@ -70,6 +72,8 @@
     :item="selectedEmployee"
     :item-name="`${selectedEmployee.firstName} ${selectedEmployee.lastName}`"
     :is-person="true"
+    :rating="employeeRating(selectedEmployee.id)"
+    :labels="amLabels"
   />
   <!-- /More Info -->
 </template>
@@ -86,6 +90,7 @@ import MoreInfoPopup from '../../../../public/StepForm/common/MoreInfoPopup.vue'
 // * Composables
 import { useElementSize } from '@vueuse/core'
 import { useResponsiveClass } from '../../../../../assets/js/common/responsive'
+import { usePreviewRating, usePreviewRatingTargets } from '../../../../../assets/js/admin/previewRatings.js'
 
 // * Props
 const props = defineProps({
@@ -104,6 +109,23 @@ let amLabels = inject('labels')
 let stepName = inject('stepName')
 let pageRenderKey = inject('pageRenderKey')
 let amCustomize = inject('customize')
+
+// * Settings
+const amSettings = inject('settings')
+
+// * Features integrations
+let features = inject('features', ref({}))
+
+// * Ratings & Reviews
+let ratingVisibility = computed(
+  () =>
+    (amCustomize.value[pageRenderKey.value].employeeStep.options.rating?.visibility ?? true) &&
+    usePreviewRatingTargets(features.value, amSettings).employee,
+)
+
+function employeeRating(employeeId) {
+  return ratingVisibility.value ? usePreviewRating(employeeId - 1) : null
+}
 
 // * Component reference
 const stepCardLayoutReference = ref(null)

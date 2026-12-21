@@ -54,6 +54,14 @@
         >
         </AmCheckbox>
       </el-form-item>
+
+      <BookingForAnotherPerson
+        v-if="bookingForAnotherPersonEnabled"
+        store-module="booking"
+        :labels="bookingForAnotherPersonLabels"
+        :email-visible="amCustomize[pageRenderKey].infoStep.options.email.visibility"
+        :phone-visible="amCustomize[pageRenderKey].infoStep.options.phone.visibility"
+      />
     </el-form>
   </div>
 </template>
@@ -65,9 +73,18 @@ import BirthdayFormField from '../../fields/BirthdayFormField.vue'
 import EmailFormField from '../../fields/EmailFormField.vue'
 import PhoneFormField from '../../fields/PhoneFormField.vue'
 import AmCheckbox from '../../../../_components/checkbox/AmCheckbox.vue'
+import BookingForAnotherPerson from '../../../../public/Parts/BookingForAnotherPerson.vue'
 import { useReactiveCustomize } from '../../../../../assets/js/admin/useReactiveCustomize.js'
+import {
+  useBookingForAnotherPersonEnabled,
+  useBookingForAnotherPersonLabels,
+  useAttendeeFormRules,
+} from '../../../../../assets/js/public/bookingForAnotherPerson'
 
 import { ref, inject, provide, computed, markRaw } from 'vue'
+import { useStore } from 'vuex'
+
+let store = useStore()
 
 let langKey = inject('langKey')
 let amLabels = inject('labels')
@@ -102,6 +119,10 @@ let checkScreen = computed(() => cWidth.value < 560 || cWidth.value - 240 < 520)
 
 // * Amelia Settings
 const amSettings = inject('settings')
+
+let bookingForAnotherPersonEnabled = useBookingForAnotherPersonEnabled()
+let bookingForAnotherPersonLabels = useBookingForAnotherPersonLabels(labelsDisplay)
+let { rules: attendeeRules } = useAttendeeFormRules(store, 'booking', amLabels)
 
 /**
  * Form Block start
@@ -157,6 +178,7 @@ let rules = computed(() => {
         trigger: ['blur', 'submit'],
       },
     ],
+    ...(bookingForAnotherPersonEnabled ? attendeeRules : {}),
   }
 })
 

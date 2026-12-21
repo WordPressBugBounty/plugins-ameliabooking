@@ -375,6 +375,7 @@ function getAppointment(appointment, { onSuccess, onFinally } = {}) {
         bookings.push({
           id: booking.id,
           customer: appointment.bookings.find((b) => b.id === booking.id).customer,
+          bookedBy: booking.bookedBy,
           persons: booking.persons,
           status: booking.status,
           duration: booking.duration ? booking.duration.toString() : null,

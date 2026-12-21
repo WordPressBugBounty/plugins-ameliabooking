@@ -71,11 +71,21 @@ function getTicketTranslated(entity) {
 }
 
 function getBadgeTranslated(entity) {
-  if (entity.translations && checkTranslations(entity, '')) {
-    return checkTranslations(entity, '')
+  if (!entity.translations) {
+    return entity.content
   }
 
-  return entity.content
+  let nameTranslations = JSON.parse(entity.translations).name
+
+  if (
+    nameTranslations &&
+    typeof nameTranslations === 'object' &&
+    checkTranslations(entity, 'name')
+  ) {
+    return checkTranslations(entity, 'name')
+  }
+
+  return checkTranslations(entity, '') || entity.content
 }
 
 function getCfLabelTranslated(entity) {

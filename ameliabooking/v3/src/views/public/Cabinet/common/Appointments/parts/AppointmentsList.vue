@@ -300,6 +300,7 @@ function appointmentCustomers(appointment) {
 
     // Add booking status to customer data
     customer.bookingStatus = b.status
+    customer.bookedBy = b.bookedBy || null
     return customer
   })
 }
@@ -319,7 +320,11 @@ function appointmentCustomFields(appointment) {
 
   // Appointment bookings
   appointment.bookings.forEach((booking) => {
-    if (currentCustomerId && (booking.customerId ?? booking.customer?.id) !== currentCustomerId) {
+    if (
+      currentCustomerId &&
+      (booking.customerId ?? booking.customer?.id) !== currentCustomerId &&
+      booking.bookedById !== currentCustomerId
+    ) {
       return
     }
 

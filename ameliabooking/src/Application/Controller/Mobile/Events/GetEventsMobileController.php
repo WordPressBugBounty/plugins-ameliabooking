@@ -8,14 +8,14 @@ use AmeliaVendor\Psr\Http\Message\ServerRequestInterface as Request;
 
 class GetEventsMobileController extends MobileV1Controller
 {
-    protected function instantiateCommand(Request $request, $args)
+    protected function instantiateCommand(Request $request, $args): GetEventsCommand
     {
         $command = new GetEventsCommand($args);
 
         $params = (array)$request->getQueryParams();
 
         // Provider scoping comes from the token, not the client — strip any filter.
-        unset($params['source'], $params['providers']);
+        unset($params['source'], $params['providers'], $params['providerId'], $params['providerIds']);
 
         $this->setArrayParams($params);
 

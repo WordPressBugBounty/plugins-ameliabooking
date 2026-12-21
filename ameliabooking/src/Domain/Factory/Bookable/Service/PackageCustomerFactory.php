@@ -11,6 +11,7 @@ use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomer;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\AppointmentFactory;
+use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Factory\Coupon\CouponFactory;
 use AmeliaBooking\Domain\Factory\Payment\PaymentFactory;
 use AmeliaBooking\Domain\Factory\User\UserFactory;
@@ -38,7 +39,7 @@ class PackageCustomerFactory
      * @return PackageCustomer
      * @throws InvalidArgumentException
      */
-    public static function create($data)
+    public static function create($data): PackageCustomer
     {
         /** @var PackageCustomer $packageCustomer */
         $packageCustomer = new PackageCustomer();
@@ -61,6 +62,14 @@ class PackageCustomerFactory
 
         if (isset($data['customer'])) {
             $packageCustomer->setCustomer(UserFactory::create($data['customer']));
+        }
+
+        if (!empty($data['bookedById'])) {
+            $packageCustomer->setBookedById(new Id($data['bookedById']));
+        }
+
+        if (!empty($data['bookedBy']['id'])) {
+            $packageCustomer->setBookedBy(CustomerBookingFactory::createBookedBy($data['bookedBy']));
         }
 
         if (isset($data['price'])) {
@@ -190,6 +199,8 @@ class PackageCustomerFactory
                     'couponId'      => $row['package_customer_couponId'],
                     'token'         => !empty($row['package_customer_token']) ? $row['package_customer_token'] : null,
                     'ivyEntryId'    => !empty($row['package_customer_ivyEntryId']) ? $row['package_customer_ivyEntryId'] : null,
+                    'bookedById'    => !empty($row['package_customer_bookedById']) ? (int)$row['package_customer_bookedById'] : null,
+                    'bookedBy'      => CustomerBookingFactory::getBookedByFromRow($row),
                 ];
             }
 

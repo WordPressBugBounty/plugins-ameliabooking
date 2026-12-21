@@ -60,7 +60,7 @@ class GetTimeSlotsCommandHandler extends CommandHandler
             }
         }
 
-        if (!$this->hasValidDatesAndTimeZones($command)) {
+        if (!$this->hasValidDatesAndTimeZones($command) || !is_array($command->getField('extras'))) {
             return $this->getInvalidParametersResult('Invalid time slots request');
         }
 
@@ -106,6 +106,7 @@ class GetTimeSlotsCommandHandler extends CommandHandler
             [
                 'isFrontEndBooking' => $isFrontEndBooking,
                 'providerIds'       => $props['providerIds'],
+                'startDateTime'     => $props['startDateTime'],
             ]
         );
 

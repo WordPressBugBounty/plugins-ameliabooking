@@ -25,7 +25,7 @@ function useBuildPackage(index, entity) {
       locationId: null,
       serviceId: item.service.id,
       quantity: item.quantity,
-      list: [...new Array(item.minimumScheduled)].map((el, index) => ({
+      list: Array.from({ length: item.minimumScheduled }, (el, index) => ({
         id: index + ' ' + item.service.id,
         providerId: null,
         locationId: null,
@@ -41,12 +41,12 @@ function useBuildPackage(index, entity) {
   return items
 }
 
-function useFilteredProviders(store) {
+function useFilteredProviders(store, packageServiceId = null) {
   let relations = store.getters['entities/getEntitiesRelations']
 
   let cartItem = useCartItem(store)
 
-  let serviceId = cartItem.serviceId
+  let serviceId = packageServiceId !== null ? packageServiceId : cartItem.serviceId
 
   let activeService = cartItem.services[serviceId]
 
@@ -107,6 +107,26 @@ function useFilteredProviders(store) {
       employeesIds.indexOf(item.id) !== -1 &&
       item.status === 'visible',
   )
+}
+
+function useSelectPackageEmployee(store, pack, employeeId) {
+  if (!employeeId) {
+    return
+  }
+
+  let cartItem = useCartItem(store)
+
+  pack.bookable
+    .filter((bookable) => bookable.maximumScheduled > 0)
+    .forEach((bookable) => {
+      if (
+        useFilteredProviders(store, bookable.service.id).some(
+          (employee) => employee.id === parseInt(employeeId),
+        )
+      ) {
+        cartItem.services[bookable.service.id].providerId = parseInt(employeeId)
+      }
+    })
 }
 
 function useFilteredLocations(store) {
@@ -183,6 +203,7 @@ function useCalculateDiscount(pack) {
 export {
   useBuildPackage,
   useFilteredProviders,
+  useSelectPackageEmployee,
   useFilteredLocations,
   usePackageAmount,
   useCalculateDiscount,

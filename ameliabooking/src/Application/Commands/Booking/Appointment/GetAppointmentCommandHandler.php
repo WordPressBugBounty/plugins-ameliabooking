@@ -9,6 +9,7 @@ use AmeliaBooking\Application\Services\Booking\AppointmentApplicationService;
 use AmeliaBooking\Application\Services\CustomField\AbstractCustomFieldApplicationService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\Reservation\AppointmentReservationService;
+use AmeliaBooking\Application\Services\Tag\TagApplicationService;
 use AmeliaBooking\Application\Services\User\CustomerApplicationService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\SensitiveDataService;
@@ -186,16 +187,16 @@ class GetAppointmentCommandHandler extends CommandHandler
         $params = $command->getField('params');
 
         // Customers only get their own recurring bookings, whatever customerId they send.
-        $recurringCustomerId = $userAS->isCustomer($user)
-            ? $user->getId()->getValue()
-            : (!empty($params['customerId']) ? $params['customerId'] : null);
+        $recurringCustomerCriteria = $userAS->isCustomer($user)
+            ? ['customersOrBookers' => [$user->getId()->getValue()]]
+            : ['customerId' => !empty($params['customerId']) ? $params['customerId'] : null];
 
         /** @var Collection $recurringAppointments */
         $recurringAppointments = $bookingIds ? $appointmentRepo->getFiltered(
-            [
-                'bookingIds' => array_unique($bookingIds),
-                'customerId' => $recurringCustomerId
-            ]
+            array_merge(
+                ['bookingIds' => array_unique($bookingIds)],
+                $recurringCustomerCriteria
+            )
         ) : $appointmentRepo->getFiltered(
             [
                 'parentId' => $appointment->getParentId() ?
@@ -216,7 +217,35 @@ class GetAppointmentCommandHandler extends CommandHandler
             }
         }
 
+        // tags and the internal note are admin data, customers don't get them
+        $isCustomer = $userAS->isCustomer($user);
+
+        $appointmentTags = [];
+
+        $appointmentTagIds = [];
+
+        if (!$isCustomer) {
+            /** @var TagApplicationService $tagAS */
+            $tagAS = $this->container->get('application.tag.service');
+
+            $appointmentId = $appointment->getId()->getValue();
+
+            $appointmentTags = $tagAS->getForEntities([$appointmentId], Entities::APPOINTMENT)[$appointmentId] ?? [];
+
+            // the ids are returned even with the feature off, so a save after it is turned back on keeps the tag
+            $appointmentTagIds = array_column($appointmentTags, 'id');
+
+            if (!$settingsDS->isFeatureEnabled('appointmentTags')) {
+                $appointmentTags = [];
+            }
+        }
+
         $appointmentArray = $appointment->toArray();
+
+        if (!$isCustomer) {
+            $appointmentArray['appointmentTagIds'] = $appointmentTagIds;
+        }
+
         if (!empty($appointmentArray['lessonSpace'])) {
             /** @var SettingsService $settingsDS */
             $settingsDS = $this->container->get('domain.settings.service');
@@ -351,9 +380,10 @@ class GetAppointmentCommandHandler extends CommandHandler
                     - $bookingPaymentAmount['deduction']
                     - $wcDiscount;
 
-                $bookings[] = [
+                $drawerBooking = [
                     'id' => $booking->getId()->getValue(),
                     'customer' => $booking->getCustomer() ? array_merge($booking->getCustomer()->toArray(), ['birthday' => $customerBirthday]) : null,
+                    'bookedBy' => $booking->getBookedByData(),
                     'status' => $booking->getStatus()->getValue(),
                     'isPackageBooking' => !!$booking->getPackageCustomerService(),
                     'payment' => [
@@ -402,6 +432,12 @@ class GetAppointmentCommandHandler extends CommandHandler
                     'ivyEntryId' => $ivyEntryId,
                     'ivyEntryFields' => $ivyEntryId ? IvyFormsService::getEntryFields($ivyEntryId) : [],
                 ];
+
+                if ($command->isMobilePage()) {
+                    $drawerBooking['bookedById'] = $booking->getBookedById() ? $booking->getBookedById()->getValue() : null;
+                }
+
+                $bookings[] = $drawerBooking;
             }
 
             $serviceSettingsRaw = $service->getSettings() ? $service->getSettings()->getValue() : null;
@@ -442,8 +478,9 @@ class GetAppointmentCommandHandler extends CommandHandler
                 'zoomHostLink' => $appointment->getZoomMeeting() ? $appointment->getZoomMeeting()->getStartUrl()->getValue() : null,
                 'zoomJoinLink' => $appointment->getZoomMeeting() ? $appointment->getZoomMeeting()->getJoinUrl()->getValue() : null,
                 'lessonSpace' => $appointment->getLessonSpace() ? $appointment->getLessonSpace() : null,
+                'appointmentTags' => $appointmentTags,
                 'microsoftTeamsLink' => $appointment->getMicrosoftTeamsUrl() ? $appointment->getMicrosoftTeamsUrl() : null,
-                'note' => $appointment->getInternalNotes() ? $appointment->getInternalNotes()->getValue() : null,
+                'note' => !$isCustomer && $appointment->getInternalNotes() ? $appointment->getInternalNotes()->getValue() : null,
                 'status' => $appointment->getStatus()->getValue(),
                 'bookings' => $bookings,
                 'price' => [

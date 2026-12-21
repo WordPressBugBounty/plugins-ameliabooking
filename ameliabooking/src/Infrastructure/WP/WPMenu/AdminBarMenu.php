@@ -262,13 +262,27 @@ class AdminBarMenu
     /**
      * Add admin bar icon styling
      */
-    public static function addAdminBarStyles()
+    public static function addAdminBarStyles(): void
     {
         $isRtl = is_rtl();
 
         $css = '
+        #wpadminbar #wp-admin-bar-amelia-menu > .ab-item {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        #wpadminbar #wp-admin-bar-amelia-menu > .ab-item .ab-icon {
+            display: inline-flex;
+            align-items: center;
+            float: none;
+            top: 0;
+            padding: 0;
+        }
+
         #wpadminbar #wp-admin-bar-amelia-menu > .ab-item svg {
             color: #a7aaad;
+            display: block;
         }
 
         #wpadminbar #wp-admin-bar-amelia-menu:hover > .ab-item svg {
@@ -280,6 +294,7 @@ class AdminBarMenu
             height: 20px;
             padding: 0;
             object-fit: contain;
+            display: block;
         }
         ';
 

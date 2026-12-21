@@ -472,6 +472,20 @@ $entries['domain.booking.event.tag.repository'] = function (Container $c) {
     );
 };
 
+$entries['domain.tag.repository'] = function (Container $c) {
+    return new Repository\Tag\TagRepository(
+        $c->getDatabaseConnection(),
+        DB\Tag\TagsTable::getTableName()
+    );
+};
+
+$entries['domain.tagsToEntities.repository'] = function (Container $c) {
+    return new Repository\Tag\TagsToEntitiesRepository(
+        $c->getDatabaseConnection(),
+        DB\Tag\TagsToEntitiesTable::getTableName()
+    );
+};
+
 $entries['domain.booking.event.ticket.repository'] = function (Container $c) {
     return new Repository\Booking\Event\EventTicketRepository(
         $c->getDatabaseConnection(),

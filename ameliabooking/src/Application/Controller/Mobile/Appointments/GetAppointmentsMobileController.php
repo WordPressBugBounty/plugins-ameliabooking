@@ -8,7 +8,7 @@ use AmeliaVendor\Psr\Http\Message\ServerRequestInterface as Request;
 
 class GetAppointmentsMobileController extends MobileV1Controller
 {
-    protected function instantiateCommand(Request $request, $args)
+    protected function instantiateCommand(Request $request, $args): GetAppointmentsCommand
     {
         $command = new GetAppointmentsCommand($args);
 
@@ -17,7 +17,7 @@ class GetAppointmentsMobileController extends MobileV1Controller
         // Never trust a client-supplied provider filter — the backend scopes to
         // the token owner. Stripping it here is defence-in-depth on top of the
         // handler's own provider-scope injection.
-        unset($params['source'], $params['providers']);
+        unset($params['source'], $params['providers'], $params['providerId'], $params['providerIds']);
 
         $this->setArrayParams($params);
 

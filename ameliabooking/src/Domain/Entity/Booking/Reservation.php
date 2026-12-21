@@ -47,6 +47,10 @@ class Reservation
     /** @var BooleanValueObject */
     private $isNewUser;
 
+    private ?Customer $bookedBy = null;
+
+    private ?BooleanValueObject $isNewAttendee = null;
+
     /** @var BooleanValueObject */
     private $isStatusChanged;
 
@@ -368,6 +372,31 @@ class Reservation
     public function setIsNewUser(BooleanValueObject $isNewUser)
     {
         $this->isNewUser = $isNewUser;
+    }
+
+    public function getBookedBy(): ?Customer
+    {
+        return $this->bookedBy;
+    }
+
+    public function setBookedBy(?Customer $bookedBy): void
+    {
+        $this->bookedBy = $bookedBy;
+    }
+
+    public function getPayer(): ?Customer
+    {
+        return $this->bookedBy ?: $this->customer;
+    }
+
+    public function isNewAttendee(): ?BooleanValueObject
+    {
+        return $this->isNewAttendee;
+    }
+
+    public function setIsNewAttendee(BooleanValueObject $isNewAttendee): void
+    {
+        $this->isNewAttendee = $isNewAttendee;
     }
 
     /**

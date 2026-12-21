@@ -6,6 +6,7 @@ use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Bookable\AbstractPackageApplicationService;
 use AmeliaBooking\Application\Services\Helper\HelperService;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\AuthorizationException;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
@@ -682,7 +683,7 @@ class UserApplicationService
      *
      * @throws Exception
      */
-    public function getAuthenticatedUserResponse($user, $sendToken, $checkIfSavedPassword, $loginType, $cabinetType, $changePass = false)
+    public function getAuthenticatedUserResponse($user, $sendToken, $checkIfSavedPassword, $loginType, $cabinetType, $changePass = false): CommandResult
     {
         $result = new CommandResult();
 
@@ -926,7 +927,7 @@ class UserApplicationService
         }
 
         $responseData = [
-            Entities::USER => $userArray,
+            Entities::USER => SecretSettings::forProviderResponse($userArray),
             'is_wp_user'   => $loginType === LoginType::WP_USER
         ];
 
@@ -1273,16 +1274,14 @@ class UserApplicationService
      *
      * @return boolean
      */
-    public function isCustomerBooking($booking, $user, $bookingToken)
+    public function isCustomerBooking($booking, $user, $bookingToken): bool
     {
         $isValidToken = $booking && $bookingToken !== null && $bookingToken === $booking->getToken()->getValue();
 
         $isValidUser = $user &&
             $booking &&
             $user->getId() &&
-            $booking->getCustomerId() &&
-            $booking->getCustomerId()->getValue() &&
-            $user->getId()->getValue() === $booking->getCustomerId()->getValue();
+            $booking->isCustomerOrBooker($user->getId()->getValue());
 
         if (!($isValidToken || $isValidUser)) {
             return false;

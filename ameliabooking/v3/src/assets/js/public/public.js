@@ -433,15 +433,19 @@ function createAmelia(shortcodeData) {
     render: () => h(rootForm),
   })
 
+  const disableGoogleTagScriptLoad = settings.googleAnalytics.loadScript === false
+
   if (settings.featuresIntegrations.googleAnalytics.enabled && settings.googleTag.id) {
     app.use(VueGtag, {
       config: { id: wpAmeliaSettings.googleTag.id },
+      disableScriptLoad: disableGoogleTagScriptLoad,
     })
   }
 
   if (settings.featuresIntegrations.googleAnalytics.enabled && settings.googleAnalytics.id) {
     app.use(VueGtag, {
       config: { id: wpAmeliaSettings.googleAnalytics.id },
+      disableScriptLoad: disableGoogleTagScriptLoad,
     })
   }
 

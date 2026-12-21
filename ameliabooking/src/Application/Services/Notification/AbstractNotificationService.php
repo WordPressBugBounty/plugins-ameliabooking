@@ -11,6 +11,7 @@ use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
 use AmeliaBooking\Application\Services\Booking\EventApplicationService;
 use AmeliaBooking\Application\Services\Invoice\AbstractInvoiceApplicationService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
+use AmeliaBooking\Application\Services\Placeholder\PlaceholderService;
 use AmeliaBooking\Application\Services\Review\ReviewApplicationService;
 use AmeliaBooking\Application\Services\Review\ReviewNotificationSettingsService;
 use AmeliaBooking\Domain\Collection\Collection;
@@ -18,20 +19,27 @@ use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
 use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Domain\Entity\Notification\Notification;
+use AmeliaBooking\Domain\Entity\User\Customer;
 use AmeliaBooking\Domain\Factory\Booking\Appointment\CustomerBookingFactory;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
+use AmeliaBooking\Domain\ValueObjects\String\Email;
+use AmeliaBooking\Domain\ValueObjects\String\Name;
+use AmeliaBooking\Domain\ValueObjects\String\Phone;
 use AmeliaBooking\Domain\ValueObjects\String\NotificationSendTo;
 use AmeliaBooking\Domain\ValueObjects\String\NotificationStatus;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\Bookable\Service\ServiceRepository;
+use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
 use AmeliaBooking\Infrastructure\Repository\Notification\NotificationLogRepository;
 use AmeliaBooking\Infrastructure\Repository\Notification\NotificationRepository;
 use AmeliaBooking\Infrastructure\Repository\Notification\NotificationsToEntitiesRepository;
 use AmeliaBooking\Infrastructure\Repository\User\ProviderRepository;
+use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
 use Exception;
 use Interop\Container\Exception\ContainerException;
 use Slim\Exception\ContainerValueNotFoundException;
@@ -813,7 +821,7 @@ abstract class AbstractNotificationService
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function invalidateSentScheduledNotifications($entityId, $entityType, $userId, $userType)
+    public function invalidateSentScheduledNotifications($entityId, $entityType, $userId, $userType): void
     {
         /** @var NotificationLogRepository $notificationLogRepo */
         $notificationLogRepo = $this->container->get('domain.notificationLog.repository');
@@ -834,6 +842,132 @@ abstract class AbstractNotificationService
         }
 
         $notificationLogRepo->invalidateSentEmails($entityId, $entityType, $userId, array_unique($notificationsIds));
+
+        if ($userId && $userType === Entities::CUSTOMER && $entityType === Entities::APPOINTMENT) {
+            foreach ($this->getAppointmentBookerIds((int)$entityId, (int)$userId) as $bookerId) {
+                $notificationLogRepo->invalidateSentEmails($entityId, $entityType, $bookerId, array_unique($notificationsIds));
+            }
+        }
+    }
+
+    /**
+     * @return int[]
+     *
+     * @throws QueryExecutionException
+     * @throws InvalidArgumentException
+     */
+    private function getAppointmentBookerIds(int $appointmentId, int $customerId): array
+    {
+        /** @var CustomerBookingRepository $bookingRepository */
+        $bookingRepository = $this->container->get('domain.booking.customerBooking.repository');
+
+        /** @var Collection $bookings */
+        $bookings = $bookingRepository->getByCriteria(['appointmentIds' => [$appointmentId]]);
+
+        $bookerIds = [];
+
+        /** @var CustomerBooking $booking */
+        foreach ($bookings->getItems() as $booking) {
+            /** @var Id|null $bookedById */
+            $bookedById = $booking->getBookedById();
+
+            if ($bookedById && $booking->getCustomerId()->getValue() === $customerId) {
+                $bookerIds[] = $bookedById->getValue();
+            }
+        }
+
+        return array_values(array_unique($bookerIds));
+    }
+
+    /**
+     * @param array<string, mixed> $entityData
+     * @param int|null             $bookingKey
+     *
+     * @throws QueryExecutionException
+     */
+    protected function getBooker(Notification $notification, array $entityData, $bookingKey): ?Customer
+    {
+        if ($notification->getSendTo()->getValue() !== NotificationSendTo::CUSTOMER) {
+            return null;
+        }
+
+        /** @var PlaceholderService $placeholderService */
+        $placeholderService = $this->container->get("application.placeholder.{$entityData['type']}.service");
+
+        $bookedById = $placeholderService->getEntityBookedById($entityData, $bookingKey);
+
+        if ($bookedById === null || $bookedById === $this->getEntityCustomerId($entityData, $bookingKey)) {
+            return null;
+        }
+
+        /** @var UserRepository $userRepository */
+        $userRepository = $this->container->get('domain.users.repository');
+
+        try {
+            $booker = $userRepository->getById($bookedById);
+        } catch (NotFoundException $e) {
+            return null;
+        }
+
+        return $booker instanceof Customer ? $booker : null;
+    }
+
+    /**
+     * @param array<string, mixed> $entityData
+     * @param int|null             $bookingKey
+     * @param array<int, array<string, mixed>> $users
+     *
+     * @throws QueryExecutionException
+     */
+    protected function getPhoneFallbackBooker(Notification $notification, array $entityData, $bookingKey, array $users): ?Customer
+    {
+        foreach ($users as $user) {
+            if (!empty($user['phone'])) {
+                return null;
+            }
+        }
+
+        return $this->getBooker($notification, $entityData, $bookingKey);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function getReaderUsersInfo(Customer $reader): array
+    {
+        $readerId = $reader->getId()->getValue();
+
+        /** @var Email|null $email */
+        $email = $reader->getEmail();
+
+        /** @var Phone|null $phone */
+        $phone = $reader->getPhone();
+
+        /** @var Name|null $countryPhoneIso */
+        $countryPhoneIso = $reader->getCountryPhoneIso();
+
+        return [
+            $readerId => [
+                'id'            => $readerId,
+                'email'         => $email && $email->getValue() ? $email->getValue() : null,
+                'phone'         => $phone && $phone->getValue() ? $phone->getValue() : null,
+                'phone_country' => $countryPhoneIso ? $countryPhoneIso->getValue() : null,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $entityData
+     * @param int|null             $bookingKey
+     */
+    private function getEntityCustomerId(array $entityData, $bookingKey): ?int
+    {
+        if ($entityData['type'] === Entities::APPOINTMENT || $entityData['type'] === Entities::EVENT) {
+            return $bookingKey !== null && !empty($entityData['bookings'][$bookingKey]['customerId']) ?
+                (int)$entityData['bookings'][$bookingKey]['customerId'] : null;
+        }
+
+        return !empty($entityData['customer']['id']) ? (int)$entityData['customer']['id'] : null;
     }
 
     /**

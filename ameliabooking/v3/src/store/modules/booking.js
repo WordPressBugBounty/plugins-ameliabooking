@@ -1,9 +1,15 @@
 import { settings } from '../../plugins/settings'
+import {
+  useBookingForAnotherPersonState,
+  bookingForAnotherPersonGetters,
+  bookingForAnotherPersonMutations,
+} from '../../assets/js/public/bookingForAnotherPerson'
 
 export default {
   namespaced: true,
 
   state: () => ({
+    ...useBookingForAnotherPersonState(),
     appointment: {
       bookingStartDate: '',
       bookingStartTime: '',
@@ -283,6 +289,8 @@ export default {
       return state.appointment.bookings[0].customer.countryPhoneIso
     },
 
+    ...bookingForAnotherPersonGetters,
+
     getCustomerSubscribe(state) {
       return state.appointment.bookings[0].customer.subscribeToMailchimp
     },
@@ -465,7 +473,8 @@ export default {
             state.appointments[i].services[state.appointments[i].serviceId].list[payload].persons,
           extras:
             state.appointments[i].services[state.appointments[i].serviceId].list[payload].extras,
-          duration: null,
+          duration:
+            state.appointments[i].services[state.appointments[i].serviceId].list[payload].duration,
           slots: [],
           price: null,
         }
@@ -630,6 +639,8 @@ export default {
     setCustomerExternalId(state, payload) {
       state.appointment.bookings[0].customer.externalId = payload
     },
+
+    ...bookingForAnotherPersonMutations,
 
     setRecurringRepeatType(state, payload) {
       state.recurringRules.repeat.type = payload

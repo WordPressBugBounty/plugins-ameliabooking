@@ -42,6 +42,7 @@ import useRestore from '../../../assets/js/public/restore'
 import useAction from '../../../assets/js/public/actions'
 import { useAvailableCategories } from '../../../assets/js/public/catalog'
 import { useRenderAction } from '../../../assets/js/public/renderActions'
+import { useRatingsLoad } from '../../../assets/js/public/ratings'
 import { getStickyOrFixedHeaderHeight } from '@/assets/js/common/utilHeaderHeight'
 
 // * Plugin Licence
@@ -118,6 +119,9 @@ store.dispatch('entities/getEntities', {
   showHidden: false,
   isPanel: false,
 })
+
+// * Ratings
+useRatingsLoad(amSettings)
 
 // * Components
 const categoriesList = markRaw(CategoriesList)

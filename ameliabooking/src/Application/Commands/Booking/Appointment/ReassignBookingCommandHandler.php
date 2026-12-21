@@ -10,6 +10,7 @@ use AmeliaBooking\Application\Services\Booking\AppointmentApplicationService;
 use AmeliaBooking\Application\Services\Booking\BookingApplicationService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\Reservation\AppointmentReservationService;
+use AmeliaBooking\Application\Services\Tag\TagApplicationService;
 use AmeliaBooking\Application\Services\TimeSlot\TimeSlotService as ApplicationTimeSlotService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\BookingCancellationException;
@@ -65,7 +66,7 @@ class ReassignBookingCommandHandler extends CommandHandler
      * @throws NotFoundException
      * @throws Exception
      */
-    public function handle(ReassignBookingCommand $command)
+    public function handle(ReassignBookingCommand $command): CommandResult
     {
         /** @var AbstractUser $user */
         $user = $command->authorize();
@@ -137,7 +138,7 @@ class ReassignBookingCommandHandler extends CommandHandler
                 $userAS->isAmeliaUser($user) &&
                 $userAS->isCustomer($user) &&
                 ($booking->getId()->getValue() === $oldAppointmentBooking->getId()->getValue()) &&
-                ($user->getId() && $oldAppointmentBooking->getCustomerId()->getValue() !== $user->getId()->getValue())
+                ($user->getId() && !$oldAppointmentBooking->isCustomerOrBooker($user->getId()->getValue()))
             ) {
                 throw new AccessDeniedException('You are not allowed to update booking');
             }
@@ -622,6 +623,11 @@ class ReassignBookingCommandHandler extends CommandHandler
                 $newAppointmentId = $appointmentRepository->add($newAppointment);
 
                 $newAppointment->setId(new Id($newAppointmentId));
+
+                /** @var TagApplicationService $tagAS */
+                $tagAS = $this->container->get('application.tag.service');
+
+                $tagAS->copyToEntity($oldAppointment->getId()->getValue(), $newAppointmentId, Entities::APPOINTMENT);
 
                 $booking->setAppointmentId(new Id($newAppointmentId));
 

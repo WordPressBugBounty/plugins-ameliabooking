@@ -186,6 +186,138 @@ class SensitiveDataService
     }
 
     /**
+     * @param array<mixed> $payload
+     *
+     * @return array<mixed>
+     */
+    public static function filterBookedByDataFromPayload(array $payload, int $viewerId): array
+    {
+        if (self::isBookedByViewerForAnotherCustomer($payload, $viewerId)) {
+            $payload['customer'] = self::keepPublicCustomerFields($payload['customer']);
+
+            $payload = self::withoutInfoPhone($payload);
+        }
+
+        foreach ($payload as $key => $value) {
+            if (!is_array($value)) {
+                continue;
+            }
+
+            if ($key === 'bookedBy' && isset($value['id']) && (int)$value['id'] !== $viewerId) {
+                $payload[$key] = array_intersect_key($value, array_flip(['id', 'firstName', 'lastName']));
+
+                continue;
+            }
+
+            $payload[$key] = self::filterBookedByDataFromPayload($value, $viewerId);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param array<mixed> $result
+     *
+     * @return array<mixed>
+     */
+    public static function filterBookingResultForPublic(array $result, ?int $viewerId): array
+    {
+        if (
+            !isset($result['bookedBy']['id'], $result['customer']['id']) ||
+            !array_key_exists('bookable', $result)
+        ) {
+            return $result;
+        }
+
+        if ($viewerId === null || (int)$result['bookedBy']['id'] !== $viewerId) {
+            $result['bookedBy'] = self::keepPublicCustomerFields($result['bookedBy']);
+        }
+
+        return self::limitCustomerDataInPayload($result, (int)$result['customer']['id']);
+    }
+
+    /**
+     * @param array<mixed> $payload
+     *
+     * @return array<mixed>
+     */
+    private static function limitCustomerDataInPayload(array $payload, int $customerId): array
+    {
+        foreach ($payload as $key => $value) {
+            if (!is_array($value)) {
+                continue;
+            }
+
+            if ($key === 'customer' && isset($value['id']) && (int)$value['id'] === $customerId) {
+                $payload[$key] = self::keepPublicCustomerFields($value);
+
+                continue;
+            }
+
+            $payload[$key] = self::limitCustomerDataInPayload($value, $customerId);
+        }
+
+        if (isset($payload['customerId']) && (int)$payload['customerId'] === $customerId) {
+            $payload = self::withoutInfoPhone($payload);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param array<mixed> $node
+     */
+    private static function isBookedByViewerForAnotherCustomer(array $node, int $viewerId): bool
+    {
+        $bookerId = $node['bookedById'] ?? ($node['bookedBy']['id'] ?? null);
+
+        return $bookerId !== null &&
+            (int)$bookerId === $viewerId &&
+            isset($node['customer']) &&
+            is_array($node['customer']) &&
+            isset($node['customer']['id']) &&
+            (int)$node['customer']['id'] !== $viewerId;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private static function withoutInfoPhone(array $node): array
+    {
+        if (!isset($node['info']) || !is_string($node['info'])) {
+            return $node;
+        }
+
+        $info = json_decode($node['info'], true);
+
+        if (is_array($info) && array_key_exists('phone', $info)) {
+            $info['phone'] = null;
+
+            $node['info'] = json_encode($info);
+        }
+
+        return $node;
+    }
+
+    /**
+     * @param array<string, mixed> $customer
+     *
+     * @return array<string, mixed>
+     */
+    private static function keepPublicCustomerFields(array $customer): array
+    {
+        return array_merge(
+            array_fill_keys(array_keys($customer), null),
+            array_intersect_key(
+                $customer,
+                array_flip(['id', 'firstName', 'lastName', 'type', 'locale', 'timeZone'])
+            )
+        );
+    }
+
+    /**
      * Strips staff-only fields (internal notes and Zoom host start URL) from a serialized appointment array.
      *
      * @param array<string, mixed> $appointment

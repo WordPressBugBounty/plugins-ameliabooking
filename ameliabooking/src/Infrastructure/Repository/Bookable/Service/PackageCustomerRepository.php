@@ -50,7 +50,7 @@ class PackageCustomerRepository extends AbstractRepository
      * @return int
      * @throws QueryExecutionException
      */
-    public function add($entity)
+    public function add($entity): int
     {
         $data = $entity->toArray();
 
@@ -65,14 +65,15 @@ class PackageCustomerRepository extends AbstractRepository
             ':bookingsCount'    => $data['bookingsCount'],
             ':couponId'         => $data['couponId'],
             ':token'            => $data['token'] ?: null,
+            ':bookedById'       => !empty($data['bookedById']) ? $data['bookedById'] : null,
         ];
 
         try {
             $statement = $this->connection->prepare(
                 "INSERT INTO {$this->table}
-                (`packageId`, `customerId`, `price`, `tax`, `start`, `end`, `purchased`, `status`, `bookingsCount`, `couponId`, `token`)
+                (`packageId`, `customerId`, `price`, `tax`, `start`, `end`, `purchased`, `status`, `bookingsCount`, `couponId`, `token`, `bookedById`)
                 VALUES
-                (:packageId, :customerId, :price, :tax, :start, :end, :purchased, 'approved', :bookingsCount, :couponId, :token)"
+                (:packageId, :customerId, :price, :tax, :start, :end, :purchased, 'approved', :bookingsCount, :couponId, :token, :bookedById)"
             );
 
             $statement->execute($params);
@@ -248,6 +249,13 @@ class PackageCustomerRepository extends AbstractRepository
             $where[] = 'pc.customerId IN (' . implode(', ', $queryCustomers) . ')';
         }
 
+        if (!empty($criteria['customersOrBookers'])) {
+            $where[] = $this->getCustomersOrBookersWhere('pc', $criteria['customersOrBookers'], $params);
+        }
+
+        if (!empty($criteria['payers'])) {
+            $where[] = $this->getPayersWhere('pc', (array)$criteria['payers'], $params);
+        }
 
         if (!empty($criteria['search'])) {
             $terms = preg_split('/\s+/', trim($criteria['search']));
@@ -262,6 +270,9 @@ class PackageCustomerRepository extends AbstractRepository
                         OR u.firstName LIKE {$param}
                         OR u.lastName LIKE {$param}
                         OR pc.id LIKE {$param}
+                        OR bu.firstName LIKE {$param}
+                        OR bu.lastName LIKE {$param}
+                        OR bu.email LIKE {$param}
                     )";
 
                 $termIndex++;
@@ -269,6 +280,7 @@ class PackageCustomerRepository extends AbstractRepository
 
             $joins .= "
                 INNER JOIN {$usersTable} u ON u.id = pc.customerId
+                LEFT JOIN {$usersTable} bu ON bu.id = pc.bookedById
                 INNER JOIN {$packagesTable} p ON p.id = pc.packageId
             ";
         }
@@ -511,6 +523,7 @@ class PackageCustomerRepository extends AbstractRepository
                 LEFT JOIN {$bookingsTable} cb ON pcs.id = cb.packageCustomerServiceId
                 LEFT JOIN {$appointmentsTable} a ON a.id = cb.appointmentId
                 LEFT JOIN {$usersTable} cu ON cu.id = pc.customerId
+                LEFT JOIN {$usersTable} bu ON bu.id = pc.bookedById
                 LEFT JOIN {$packagesTable} pa ON pa.id = pc.packageId
                 LEFT JOIN {$paymentsTable} p ON p.packageCustomerId = pc.id
                 LEFT JOIN {$couponsTable} c ON c.id = pc.couponId
@@ -593,6 +606,7 @@ class PackageCustomerRepository extends AbstractRepository
             pc.couponId AS package_customer_couponId,
             pc.token AS package_customer_token,
             pc.ivyEntryId AS package_customer_ivyEntryId,
+            pc.bookedById AS package_customer_bookedById,
 
             pcs.id AS package_customer_service_id,
             pcs.bookingsCount AS package_customer_service_bookingsCount,
@@ -612,6 +626,12 @@ class PackageCustomerRepository extends AbstractRepository
             cu.lastname AS customer_lastName,
             cu.email AS customer_email,
             cu.note AS customer_note,
+
+            bu.id AS bookedBy_id,
+            bu.firstName AS bookedBy_firstName,
+            bu.lastName AS bookedBy_lastName,
+            bu.email AS bookedBy_email,
+            bu.phone AS bookedBy_phone,
             
             pa.id AS package_id,
             pa.name AS package_name,

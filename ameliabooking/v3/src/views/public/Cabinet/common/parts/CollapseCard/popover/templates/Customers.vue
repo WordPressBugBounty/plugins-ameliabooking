@@ -26,6 +26,9 @@
           >
             {{ item.phone }}
           </span>
+          <span v-if="item.bookedBy" class="am-cc__customers-info">
+            {{ useBookedByText(amLabels, item.bookedBy) }}
+          </span>
         </div>
       </div>
     </template>
@@ -38,6 +41,7 @@ import { computed, inject } from 'vue'
 
 // * Composables
 import { useResponsiveClass } from '../../../../../../../../assets/js/common/responsive.js'
+import { useBookedByText } from '../../../../../../../../assets/js/public/bookingForAnotherPerson'
 
 let props = defineProps({
   data: {
@@ -48,6 +52,8 @@ let props = defineProps({
     required: true,
   },
 })
+
+let amLabels = inject('amLabels', {})
 
 let cWidth = inject('containerWidth')
 

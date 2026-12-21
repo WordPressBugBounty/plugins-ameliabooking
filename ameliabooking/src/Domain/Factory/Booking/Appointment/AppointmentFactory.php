@@ -264,6 +264,8 @@ class AppointmentFactory
                     'created'        => !empty($row['booking_created']) ? $row['booking_created'] : null,
                     'tax'            => isset($row['booking_tax']) ? $row['booking_tax'] : null,
                     'ivyEntryId'     => isset($row['booking_ivyEntryId']) ? $row['booking_ivyEntryId'] : null,
+                    'bookedById'     => !empty($row['booking_bookedById']) ? (int)$row['booking_bookedById'] : null,
+                    'bookedBy'       => CustomerBookingFactory::getBookedByFromRow($row),
                 ];
             }
 

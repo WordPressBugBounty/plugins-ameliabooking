@@ -20,32 +20,66 @@ final class IvyFormsFeatureTelemetry
         'public-api' => 'public_api',
         'public_api' => 'public_api',
         'salesforce' => 'salesforce',
+        'slack' => 'slack',
     ];
 
     /** Integrations that report feature_metrics.usage_count (distinct forms). */
     private const COUNT_METRIC_KEYS = [
         'webhooks',
         'google_sheets',
+        'slack',
+    ];
+
+    /**
+     * Per-form feed tables for the form-count integrations: telemetry key => [table suffix,
+     * form id column]. Google Sheets and Webhooks are Pro-only; Slack is Lite (1.5.3+).
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    private const FORM_FEED_TABLES = [
+        'google_sheets' => ['google_sheets', 'form_id'],
+        'webhooks' => ['webhooks', 'form_id'],
+        'slack' => ['slack_feeds', 'formId'],
     ];
 
     /**
      * Real DB `type` values this plugin can store, from FieldType.php::BASE_ALLOWED_TYPES
-     * (27 Lite types) + Essentials fieldConfig() (4) + Growth fieldConfig() (2). Acts as an
-     * allowlist — unrecognized/removed types are silently skipped.
+     * (29 Lite types) + Essentials fieldConfig() (8, `section` is also a Lite type) + Growth
+     * fieldConfig() (3). Acts as an allowlist — unrecognized/removed types are silently skipped.
      *
      * @var list<string>
      */
     private const FIELD_TYPES = [
         // Lite (base)
-        'email', 'text', 'textarea', 'number', 'slider', 'phone', 'website', 'recaptcha',
-        'turnstile', 'hcaptcha', 'html', 'name', 'radio', 'checkbox', 'gdpr', 'address',
-        'select', 'multi-select', 'time', 'date', 'rating', 'file-upload', 'product',
-        'quantity', 'total', 'section', 'page',
+        'email', 'text', 'hidden', 'textarea', 'number', 'slider', 'phone', 'website',
+        'recaptcha', 'turnstile', 'hcaptcha', 'html', 'name', 'radio', 'checkbox', 'gdpr',
+        'address', 'select', 'multi-select', 'time', 'date', 'rating', 'file-upload',
+        'product', 'quantity', 'total', 'section', 'page', 'payment-method',
         // Pro — Essentials
-        'date_time', 'password', 'signature', 'rich_text',
+        'date_time', 'password', 'signature', 'rich_text', 'calculated', 'coupon', 'repeater',
         // Pro — Growth
-        'likert', 'nps',
+        'likert', 'nps', 'ranking',
     ];
+
+    /**
+     * WP option written by IvyForms Lite after each successful AI request (AiUsageService),
+     * keyed by the AI_ACTION_KEYS below.
+     */
+    public const AI_ACTIONS_OPTION = 'ivyforms_usage_ai_actions';
+
+    /**
+     * Successful AI requests per feature, counted by the host in AI_ACTIONS_OPTION and
+     * reported as a flag plus feature_metrics.usage_count.
+     *
+     * @var list<string>
+     */
+    private const AI_ACTION_KEYS = [
+        'ai_form_generation',
+        'ai_choice_generation',
+    ];
+
+    /** BI rejects a payload whose usage_count is above this. */
+    private const MAX_USAGE_COUNT = 1000000;
 
     /**
      * Table-existence probe results for the current collection, table name => exists.
@@ -73,13 +107,15 @@ final class IvyFormsFeatureTelemetry
         $multiRow = self::collectMultiRowMetrics();
         $configuredFeatures = self::collectConfiguredFeatures($settings);
         $zeroRow = self::collectZeroRowMetrics();
+        $aiActions = self::collectAiActionMetrics();
 
         $features = array_merge(
             $integrationResult['features'],
             $configuredFeatures,
             $styling['features'],
             $multiRow['features'],
-            $zeroRow['features']
+            $zeroRow['features'],
+            $aiActions['features']
         );
 
         return [
@@ -87,7 +123,8 @@ final class IvyFormsFeatureTelemetry
             'feature_metrics' => array_merge(
                 $integrationResult['feature_metrics'],
                 $multiRow['feature_metrics'],
-                $zeroRow['feature_metrics']
+                $zeroRow['feature_metrics'],
+                $aiActions['feature_metrics']
             ),
             'templates' => self::collectTemplates(),
             'themes' => $styling['themes'],
@@ -187,6 +224,7 @@ final class IvyFormsFeatureTelemetry
                 return !empty($formUsage['mailchimp']);
             case 'webhooks':
             case 'google_sheets':
+            case 'slack':
                 return ((int) ($formCounts[$telemetryKey] ?? 0)) > 0;
             case 'public_api':
                 return self::publicApiKeysExist($settings);
@@ -308,7 +346,7 @@ final class IvyFormsFeatureTelemetry
     }
 
     /**
-     * Distinct forms with at least one enabled webhook / Google Sheet row.
+     * Distinct forms with at least one enabled webhook / Google Sheet / Slack feed row.
      *
      * @return array<string, int>
      */
@@ -323,18 +361,18 @@ final class IvyFormsFeatureTelemetry
         $counts = [];
         $prefix = $wpdb->prefix . 'ivyforms_';
 
-        // Both tables are Pro-only and absent on lite installs.
-        foreach (['google_sheets', 'webhooks'] as $key) {
+        // Pro tables are absent on lite installs, the Slack table before Lite 1.5.3.
+        foreach (self::FORM_FEED_TABLES as $key => [$suffix, $formColumn]) {
             $counts[$key] = 0;
 
-            $table = $prefix . $key;
+            $table = $prefix . $suffix;
             if (!self::tableExists($table)) {
                 continue;
             }
 
             // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
             $counts[$key] = (int) $wpdb->get_var(
-                "SELECT COUNT(DISTINCT form_id) FROM `{$table}` WHERE enabled = 1"
+                "SELECT COUNT(DISTINCT `{$formColumn}`) FROM `{$table}` WHERE enabled = 1"
             );
             self::logQueryError("{$key} form count");
         }
@@ -580,10 +618,10 @@ final class IvyFormsFeatureTelemetry
     /**
      * Smart logic (conditional triggering) is stored identically — via the shared
      * Sanitizer::sanitizeNotificationSmartLogic() normalizer — on notifications and
-     * confirmations (Lite) and on Google Sheets and Webhooks (Pro), always as
-     * `{"enabled":<bool>,"match":...,"rules":[...]}` with "enabled" first. The disabled/
-     * default state is never an empty string, so we match on the "enabled":true marker
-     * rather than excluding blank values.
+     * confirmations (Lite), on Slack feeds (Lite table, Pro-gated rules) and on Google Sheets
+     * and Webhooks (Pro), always as `{"enabled":<bool>,"match":...,"rules":[...]}` with
+     * "enabled" first. The disabled/default state is never an empty string, so we match on
+     * the "enabled":true marker rather than excluding blank values.
      *
      * @var array<string, string> table suffix => column name
      */
@@ -592,6 +630,7 @@ final class IvyFormsFeatureTelemetry
         'confirmations' => 'smartLogic',
         'google_sheets' => 'smart_logic',
         'webhooks' => 'smart_logic',
+        'slack_feeds' => 'smartLogic',
     ];
 
     private static function hasSmartLogic(): bool
@@ -607,6 +646,10 @@ final class IvyFormsFeatureTelemetry
             $table = $prefix . $suffix;
             // Google Sheets / Webhooks are Pro-only, so a missing table must not abort the loop.
             if (!self::tableExists($table)) {
+                continue;
+            }
+            // Slack feeds get smartLogic with their schema 2; older tables don't have it yet.
+            if ($suffix === 'slack_feeds' && !self::columnExists($table, $column)) {
                 continue;
             }
 
@@ -707,6 +750,38 @@ final class IvyFormsFeatureTelemetry
     }
 
     /**
+     * AI form / choice generation leave nothing in the forms tables, so Lite counts each
+     * successful request in AI_ACTIONS_OPTION (array or JSON string). A used feature is
+     * reported as a flag plus its running total; unused ones are omitted.
+     *
+     * @return array{features: array<string, bool>, feature_metrics: array<string, array{usage_count: int}>}
+     */
+    private static function collectAiActionMetrics(): array
+    {
+        $features = [];
+        $metrics = [];
+
+        $raw = get_option(self::AI_ACTIONS_OPTION, []);
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+        if (!is_array($raw)) {
+            return ['features' => $features, 'feature_metrics' => $metrics];
+        }
+
+        foreach (self::AI_ACTION_KEYS as $key) {
+            $count = min(self::MAX_USAGE_COUNT, max(0, (int) ($raw[$key] ?? 0)));
+            if ($count > 0) {
+                $features[$key] = true;
+                $metrics[$key] = ['usage_count' => $count];
+            }
+        }
+
+        return ['features' => $features, 'feature_metrics' => $metrics];
+    }
+
+    /**
      * @param mixed $config
      */
     private static function isCaptchaConfigured($config): bool
@@ -751,6 +826,25 @@ final class IvyFormsFeatureTelemetry
         $found = $wpdb->get_var($query);
 
         return self::$tableExists[$table] = is_string($found) && $found !== '';
+    }
+
+    /**
+     * Whether the existing $table has $column. A query on a missing column fails the same
+     * silent way as one on a missing table (see tableExists()).
+     */
+    private static function columnExists(string $table, string $column): bool
+    {
+        global $wpdb;
+
+        if (method_exists($wpdb, 'prepare')) {
+            $query = $wpdb->prepare("SHOW COLUMNS FROM `{$table}` LIKE %s", $column);
+        } else {
+            $query = "SHOW COLUMNS FROM `{$table}` LIKE '" . str_replace(['\\', "'"], '', $column) . "'";
+        }
+
+        $found = $wpdb->get_var($query);
+
+        return is_string($found) && $found !== '';
     }
 
     /**

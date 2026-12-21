@@ -503,6 +503,12 @@
                 </div>
                 <!-- /Card Heading -->
 
+                <!-- Card Rating -->
+                <div v-if="serviceRating(item.id)" class="am-fcil__item-rating">
+                  <AmRatingSummary :rating="serviceRating(item.id)" :labels="amLabels" />
+                </div>
+                <!-- /Card Rating -->
+
                 <!-- Card Info -->
                 <div class="am-fcil__item-info">
                   <div
@@ -719,6 +725,7 @@ import AmDialog from '../../../_components/dialog/AmDialog.vue'
 import AmCollapse from '../../../_components/collapse/AmCollapse.vue'
 import AmCollapseItem from '../../../_components/collapse/AmCollapseItem.vue'
 import AmImagePlaceholder from '../../../_components/image-placeholder/AmImagePlaceholder.vue'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 import CategoryBooking from '../CategoryBooking/CategoryBooking.vue'
 
 import {
@@ -757,6 +764,7 @@ import { useBuildPackage, usePackageAmount } from '../../../../assets/js/public/
 import useAction from '../../../../assets/js/public/actions'
 import { useDescriptionVisibility } from '../../../../assets/js/common/helper'
 import { useTaxVisibility } from '../../../../assets/js/common/pricing'
+import { useEntityRating, useRatingTargets } from '../../../../assets/js/public/ratings'
 
 // * Plugin Licence
 let licence = inject('licence')
@@ -801,6 +809,17 @@ let scrollVisibility = computed(() => {
 
 // * Root Settings
 const amSettings = inject('settings')
+
+// * Ratings
+let ratingTargets = computed(() => useRatingTargets(amSettings))
+
+function serviceRating(serviceId) {
+  if (!(customizedOptions.value.rating?.visibility ?? true) || !ratingTargets.value.service) {
+    return null
+  }
+
+  return useEntityRating('service', serviceId)
+}
 
 // * Store
 let store = useStore()
@@ -1892,6 +1911,15 @@ export default {
       &-discount {
         color: var(--am-c-fcil-success);
         background-color: var(--am-c-fcil-success-op20);
+      }
+
+      &-rating {
+        display: flex;
+        margin: -4px 0 12px;
+
+        .am-rating {
+          color: var(--am-c-fcil-card-text);
+        }
       }
 
       &-info {

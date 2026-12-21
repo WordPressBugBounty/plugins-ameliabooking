@@ -1,0 +1,1 @@
+import{b2 as a}from"./stepForm-58848d2a.js";const n="support@wpamelia.com";function i(e=a){const o=!!e?.featuresIntegrations?.whiteLabel?.enabled,t=e?.whiteLabel?.pluginName?.trim();return o&&t?`support@${t}.com`:n}export{i as g};

@@ -34,6 +34,8 @@ function useAppointmentDuration(store, appointment) {
 
 function useParsedAppointments(appointments, timeZone, allBookings) {
   for (let dateString in appointments) {
+    let dateAppointments = []
+
     appointments[dateString].appointments.forEach((appointment) => {
       let appointmentCustomerBookings = {}
 
@@ -59,6 +61,8 @@ function useParsedAppointments(appointments, timeZone, allBookings) {
         }
       }
 
+      let customerAppointments = []
+
       appointment.bookings.forEach((booking) => {
         if (
           booking.customerId in customerBookings &&
@@ -67,16 +71,20 @@ function useParsedAppointments(appointments, timeZone, allBookings) {
           return
         }
 
-        if (timeZone === '') {
+        if (timeZone === '' && (allBookings || !customerAppointments.length)) {
           appointment.bookingStart = useConvertedUtcToLocalDateTime(appointment.bookingStart)
           appointment.bookingEnd = useConvertedUtcToLocalDateTime(appointment.bookingEnd)
         }
 
         if (!allBookings) {
-          appointment.bookings = [booking]
+          customerAppointments.push(Object.assign({}, appointment, { bookings: [booking] }))
         }
       })
+
+      dateAppointments.push(...(customerAppointments.length ? customerAppointments : [appointment]))
     })
+
+    appointments[dateString].appointments = dateAppointments
   }
 
   if (timeZone === '') {

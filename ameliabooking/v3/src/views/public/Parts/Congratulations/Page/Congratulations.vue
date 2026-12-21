@@ -61,6 +61,7 @@
         <CustomerCongratsInfo
           :labels="props.labels"
           :customer="props.customer"
+          :booked-for="props.booked.bookedFor"
           :in-dialog="props.inDialog"
         ></CustomerCongratsInfo>
       </template>

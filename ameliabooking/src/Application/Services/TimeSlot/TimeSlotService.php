@@ -120,6 +120,7 @@ class TimeSlotService
             [
                 'isFrontEndBooking' => $isFrontEndBooking,
                 'providerIds'       => [$providerId],
+                'startDateTime'     => $searchStartDateTime->format('Y-m-d H:i:s'),
             ]
         );
 
@@ -433,7 +434,7 @@ class TimeSlotService
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function getSlotsEntities($props)
+    public function getSlotsEntities($props): SlotsEntities
     {
         /** @var SettingsService $settingsDS */
         $settingsDS = $this->container->get('domain.settings.service');
@@ -455,12 +456,20 @@ class TimeSlotService
             !empty($props['serviceCriteria']) ? $props['serviceCriteria'] : []
         );
 
+        $specialDaysFrom = DateTimeService::getNowDateTimeObject()->modify('-1 days');
+
+        if (!$props['isFrontEndBooking'] && !empty($props['startDateTime'])) {
+            $searchFrom = DateTimeService::getCustomDateTimeObject($props['startDateTime'])->modify('-1 days');
+
+            $specialDaysFrom = $searchFrom < $specialDaysFrom ? $searchFrom : $specialDaysFrom;
+        }
+
         /** @var Collection $providers */
         $providers = $providerRepository->getWithSchedule(
             array_merge(
                 [
                     'dates'          => [
-                        DateTimeService::getNowDateTimeObject()->modify('-1 days')->format('Y-m-d H:i:s')
+                        $specialDaysFrom->format('Y-m-d H:i:s')
                     ],
                     'providers'      => $props['providerIds'],
                     'fetchCalendars' => true,

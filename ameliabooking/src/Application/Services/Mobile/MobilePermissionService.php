@@ -59,6 +59,11 @@ class MobilePermissionService
         return (bool)$settingsDS->getSetting('roles', 'allowWriteCustomers');
     }
 
+    public function canEditCustomerNote(AbstractUser $user): bool
+    {
+        return $this->canCreateCustomer($user);
+    }
+
     private function isAdminOrManager(AbstractUser $user): bool
     {
         return $user->getType() === AbstractUser::USER_ROLE_ADMIN ||

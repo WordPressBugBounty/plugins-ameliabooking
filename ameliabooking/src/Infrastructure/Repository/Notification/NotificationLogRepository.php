@@ -180,7 +180,7 @@ class NotificationLogRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws \Exception
      */
-    public function getCustomersNextDayAppointments($notificationId, $nextDay = true, $statuses = [])
+    public function getCustomersNextDayAppointments($notificationId, $nextDay = true, $statuses = []): Collection
     {
         $couponsTable = CouponsTable::getTableName();
 
@@ -233,6 +233,7 @@ class NotificationLogRepository extends AbstractRepository
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,
@@ -368,6 +369,7 @@ class NotificationLogRepository extends AbstractRepository
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,
@@ -461,7 +463,7 @@ class NotificationLogRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws \Exception
      */
-    public function getProvidersNextDayAppointments($notificationId, $nextDay, $statuses)
+    public function getProvidersNextDayAppointments($notificationId, $nextDay, $statuses): Collection
     {
         $couponsTable = CouponsTable::getTableName();
 
@@ -513,6 +515,7 @@ class NotificationLogRepository extends AbstractRepository
        
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,
@@ -654,6 +657,7 @@ class NotificationLogRepository extends AbstractRepository
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,
@@ -797,6 +801,7 @@ class NotificationLogRepository extends AbstractRepository
                     
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,
@@ -944,6 +949,7 @@ class NotificationLogRepository extends AbstractRepository
        
                     cb.id AS booking_id,
                     cb.customerId AS booking_customerId,
+                    cb.bookedById AS booking_bookedById,
                     cb.status AS booking_status,
                     cb.price AS booking_price,
                     cb.customFields AS booking_customFields,

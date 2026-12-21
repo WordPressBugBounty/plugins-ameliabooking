@@ -100,7 +100,12 @@ abstract class AbstractPackagePlaceholderService extends AppointmentPlaceholderS
             }
         }
 
-        $package['bookings'] = [['customer' => $package['customer']]];
+        $package['bookings'] = [
+            [
+                'customer'   => $package['customer'],
+                'bookedById' => $this->getEntityBookedById(array_merge($package, ['type' => Entities::PACKAGE]), null),
+            ]
+        ];
 
         return array_merge(
             $paymentLinks,

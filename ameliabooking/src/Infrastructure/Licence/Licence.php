@@ -31,6 +31,7 @@ class Licence extends Lite\Licence
         'apis' => LicenceConstants::DEVELOPER,
         'whiteLabel' => LicenceConstants::DEVELOPER,
         'appleCalendar' => LicenceConstants::BASIC,
+        'appointmentTags' => LicenceConstants::BASIC,
         'barion' => LicenceConstants::BASIC,
         'buddyboss' => LicenceConstants::BASIC,
         'cart' => LicenceConstants::PRO,
@@ -75,6 +76,7 @@ class Licence extends Lite\Licence
         'whatsapp' => LicenceConstants::PRO,
         'zoom' => LicenceConstants::BASIC,
         'ratingsReviews' => LicenceConstants::PRO,
+        'bookingForAnotherPerson' => LicenceConstants::BASIC,
     ];
 
     /**

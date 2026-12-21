@@ -24,6 +24,12 @@
             >
               {{ badge.content }}
             </span>
+            <AmRatingSummary
+              v-if="prop.rating"
+              class="am-oit__data-label-rating"
+              :rating="prop.rating"
+              :labels="prop.labels"
+            />
           </span>
           <span
             v-if="!badge && useDescriptionVisibility(description)"
@@ -36,17 +42,22 @@
             {{ prop.price }}
           </span>
           <span
-            v-if="useDescriptionVisibility(description)"
+            v-if="infoVisibility"
             class="am-oit__info-trigger"
+            role="button"
+            tabindex="0"
+            :aria-label="infoTriggerLabel"
             @click="dialogInfoVisible"
+            @keydown.enter.prevent="dialogInfoVisible"
+            @keydown.space.prevent="dialogInfoVisible"
           >
-            <span class="am-icon-circle-info"></span>
+            <span class="am-icon-circle-info" aria-hidden="true"></span>
           </span>
         </span>
       </span>
     </span>
     <AmDialog
-      v-if="useDescriptionVisibility(description)"
+      v-if="infoVisibility"
       v-model="infoVisible"
       :custom-class="'am-option-template-dialog am-dialog'"
       :append-to-body="true"
@@ -83,9 +94,20 @@
             >
               {{ badge.content }}
             </span>
+            <AmRatingSummary
+              v-if="prop.rating"
+              class="am-dialog__body-heading__text-rating"
+              variant="full"
+              :rating="prop.rating"
+              :labels="prop.labels"
+            />
           </div>
         </div>
-        <div class="am-dialog__body-content am-tap-description" v-html="description"></div>
+        <div
+          v-if="useDescriptionVisibility(description)"
+          class="am-dialog__body-content am-tap-description"
+          v-html="description"
+        ></div>
       </div>
       <template #footer>
         <AmButton :type="primFooterBtnType" category="primary" @click="handleClick">
@@ -100,6 +122,7 @@
 // * Import components
 import AmDialog from '../../dialog/AmDialog.vue'
 import AmButton from '../../button/AmButton.vue'
+import AmRatingSummary from '../../rating/AmRatingSummary.vue'
 
 // * Import from Vue
 import { computed, inject, ref } from 'vue'
@@ -143,6 +166,14 @@ const prop = defineProps({
   badge: {
     type: [String, Number, Object],
   },
+  rating: {
+    type: Object,
+    default: null,
+  },
+  labels: {
+    type: Object,
+    default: () => ({}),
+  },
 })
 
 /**
@@ -152,6 +183,14 @@ const emits = defineEmits(['click'])
 
 // * Dialog Visibility
 let infoVisible = ref(false)
+
+let infoVisibility = computed(
+  () => useDescriptionVisibility(prop.description) || !!prop.rating,
+)
+
+let infoTriggerLabel = computed(() =>
+  [prop.dialogTitle, prop.label].filter((item) => item !== '').join(': '),
+)
 
 /**
  * Component Methods
@@ -329,6 +368,11 @@ export default {
           line-height: 19px;
         }
 
+        &-rating {
+          margin-left: 4px;
+          color: var(--am-c-option-text);
+        }
+
         &-wrap {
           display: flex;
           flex-wrap: wrap;
@@ -381,6 +425,10 @@ export default {
           &:hover {
             color: var(--am-c-option-selected);
           }
+        }
+
+        &:focus-visible .am-icon-circle-info {
+          color: var(--am-c-option-selected);
         }
       }
     }
@@ -520,7 +568,17 @@ export default {
             border-radius: 4px;
             padding: 0 4px;
           }
+
+          &-rating {
+            display: flex;
+            width: fit-content;
+            color: var(--am-oit-c-main-text);
+          }
         }
+      }
+
+      &-reviews {
+        margin-top: 16px;
       }
 
       &-content {

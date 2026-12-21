@@ -8,6 +8,7 @@ use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
 use AmeliaBooking\Application\Services\Bookable\BookableApplicationService;
 use AmeliaBooking\Application\Services\Booking\AppointmentApplicationService;
 use AmeliaBooking\Application\Services\Entity\EntityApplicationService;
+use AmeliaBooking\Application\Services\Tag\TagApplicationService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\BookingUnavailableException;
 use AmeliaBooking\Domain\Common\Exceptions\CustomerBookedException;
@@ -221,6 +222,8 @@ class AddAppointmentCommandHandler extends CommandHandler
 
         $reservationService->manageTaxes($appointmentData);
 
+        $tagId = $this->resolveTagId($appointmentData['appointmentTagIds'] ?? null);
+
         $appointmentRepository->beginTransaction();
 
         $ignoredData = [];
@@ -243,7 +246,8 @@ class AddAppointmentCommandHandler extends CommandHandler
             $service,
             $appointmentData,
             $paymentData,
-            $ignoredData
+            $ignoredData,
+            $tagId
         );
 
         if ($result->getResult() === CommandResult::RESULT_ERROR) {
@@ -357,13 +361,16 @@ class AddAppointmentCommandHandler extends CommandHandler
                 $recurringService
             );
 
+            // cart appointments carry their own tag, generated recurring occurrences keep the appointment's
             $result = $this->bookAppointment(
                 $recurringAppointment,
                 $existingRecurringAppointment,
                 $recurringService,
                 $recurringAppointmentData,
                 $paymentData,
-                $ignoredData
+                $ignoredData,
+                array_key_exists('appointmentTagIds', $recurringData) ?
+                    $this->resolveTagId($recurringData['appointmentTagIds']) : $tagId
             );
 
             if ($result->getResult() === CommandResult::RESULT_ERROR) {
@@ -417,7 +424,7 @@ class AddAppointmentCommandHandler extends CommandHandler
     {
         foreach ($bookings as $index => $booking) {
             if (is_array($booking)) {
-                unset($bookings[$index]['id']);
+                unset($bookings[$index]['id'], $bookings[$index]['bookedById'], $bookings[$index]['bookedBy']);
             }
         }
 
@@ -505,6 +512,7 @@ class AddAppointmentCommandHandler extends CommandHandler
      * @param array       $appointmentData
      * @param array       $paymentData
      * @param array       $ignoredData
+     * @param int|null    $tagId
      *
      * @return CommandResult
      */
@@ -514,7 +522,8 @@ class AddAppointmentCommandHandler extends CommandHandler
         $service,
         $appointmentData,
         $paymentData,
-        &$ignoredData
+        &$ignoredData,
+        ?int $tagId
     ): CommandResult {
         $result = new CommandResult();
 
@@ -594,6 +603,14 @@ class AddAppointmentCommandHandler extends CommandHandler
                 $appointmentData,
                 $paymentData
             );
+
+            // without a tag, a booking merged into an existing appointment keeps that appointment's tag
+            if ($tagId) {
+                /** @var TagApplicationService $tagAS */
+                $tagAS = $this->container->get('application.tag.service');
+
+                $tagAS->setForEntity($appointment->getId()->getValue(), Entities::APPOINTMENT, $tagId);
+            }
         } catch (CustomerBookedException $e) {
             $result->setResult(CommandResult::RESULT_ERROR);
             $result->setMessage($e->getMessage());
@@ -627,5 +644,27 @@ class AddAppointmentCommandHandler extends CommandHandler
         }
 
         return $result;
+    }
+
+    /**
+     * @param mixed $tagIds
+     *
+     * @return int|null the tag to assign, null when there is none or the feature is off
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    private function resolveTagId($tagIds): ?int
+    {
+        /** @var SettingsService $settingsDS */
+        $settingsDS = $this->container->get('domain.settings.service');
+
+        if (!is_array($tagIds) || !$settingsDS->isFeatureEnabled('appointmentTags')) {
+            return null;
+        }
+
+        /** @var TagApplicationService $tagAS */
+        $tagAS = $this->container->get('application.tag.service');
+
+        return $tagAS->resolveTagId($tagIds, Entities::APPOINTMENT);
     }
 }

@@ -34,7 +34,16 @@ class MiddlewareConnectService
     /** Matches the middleware's state lifetime. */
     private const HANDOFF_TTL = 600;
 
+    /** Seconds a forwarded Square webhook's timestamp may differ from this site's clock. */
+    public const SQUARE_WEBHOOK_TOLERANCE = 300;
+
+    private const SQUARE_WEBHOOK_EVENT_TTL = 604800;
+
     private const HANDOFF_TRANSIENT = 'amelia_oauth_handoff_';
+
+    private const SQUARE_WEBHOOK_TRANSIENT = 'amelia_sq_wh_';
+
+    private const SQUARE_WEBHOOK_EVENTS_OPTION = 'amelia_square_webhook_events';
 
     private const SITE_TRANSIENT = 'amelia_middleware_site_';
 
@@ -207,6 +216,137 @@ class MiddlewareConnectService
     }
 
     /**
+     * Verifies a Square webhook forwarded by the middleware. The signature binds the callback to this
+     * site's admin-ajax URL, the target route, the merchant ID, the event ID and a fresh timestamp, and
+     * the merchant ID must match the Square account currently connected on this site.
+     *
+     * @param mixed $data
+     * @param mixed $merchantId
+     * @param mixed $eventId
+     * @param mixed $timestamp
+     * @param mixed $webhookSignature
+     *
+     * @return array{data: array<mixed>, eventId: string, merchantId: string, duplicate: bool}
+     *
+     * @throws AccessDeniedException
+     */
+    public function verifySquareWebhook(
+        string $call,
+        $data,
+        $merchantId,
+        $eventId,
+        $timestamp,
+        $webhookSignature,
+        bool $allowDisconnected = false,
+        ?int $now = null
+    ): array {
+        if (!is_array($data)) {
+            throw new AccessDeniedException('Signature mismatch.');
+        }
+
+        $merchantId       = is_string($merchantId) ? $merchantId : '';
+        $eventId          = is_string($eventId) ? $eventId : '';
+        $webhookSignature = is_string($webhookSignature) ? $webhookSignature : '';
+        $parsedTimestamp  = $this->parseWebhookTimestamp($timestamp);
+        $dataJson         = json_encode($data);
+
+        if (
+            !self::isWebhookToken($merchantId)
+            || !self::isWebhookToken($eventId)
+            || $webhookSignature === ''
+            || $parsedTimestamp === null
+            || !is_string($dataJson)
+            || !$this->isSquareWebhookSignedByMiddleware(
+                $call,
+                $merchantId,
+                $eventId,
+                $parsedTimestamp,
+                $dataJson,
+                $webhookSignature
+            )
+        ) {
+            throw new AccessDeniedException('Signature mismatch.');
+        }
+
+        $currentTime = $now !== null ? $now : time();
+
+        if (abs($currentTime - $parsedTimestamp) > self::SQUARE_WEBHOOK_TOLERANCE) {
+            throw new AccessDeniedException('Webhook signature has expired.');
+        }
+
+        $paymentsSettings = $this->settingsService->getCategorySettings('payments');
+        $squareSettings   = is_array($paymentsSettings)
+            && isset($paymentsSettings['square'])
+            && is_array($paymentsSettings['square'])
+            ? $paymentsSettings['square']
+            : [];
+        $accessToken      = !empty($squareSettings['accessToken']) && is_array($squareSettings['accessToken'])
+            ? $squareSettings['accessToken']
+            : null;
+
+        if ($accessToken === null) {
+            if (!$allowDisconnected) {
+                throw new AccessDeniedException('Square account is not connected.');
+            }
+        } else {
+            $storedMerchantId = isset($accessToken['merchant_id']) && is_string($accessToken['merchant_id'])
+                ? $accessToken['merchant_id']
+                : '';
+
+            if ($storedMerchantId === '' || !hash_equals($storedMerchantId, $merchantId)) {
+                throw new AccessDeniedException('Square merchant mismatch.');
+            }
+        }
+
+        return [
+            'data'       => $data,
+            'eventId'    => $eventId,
+            'merchantId' => $merchantId,
+            'duplicate'  => $this->isSquareWebhookProcessed($call, $eventId, $currentTime),
+        ];
+    }
+
+    public function isSquareWebhookProcessed(string $call, string $eventId, ?int $now = null): bool
+    {
+        $key = $this->squareWebhookEventKey($call, $eventId);
+
+        if (get_transient(self::SQUARE_WEBHOOK_TRANSIENT . $key)) {
+            return true;
+        }
+
+        $events      = get_option(self::SQUARE_WEBHOOK_EVENTS_OPTION, []);
+        $currentTime = $now !== null ? $now : time();
+
+        return is_array($events)
+            && isset($events[$key])
+            && (is_int($events[$key]) || is_numeric($events[$key]))
+            && (int)$events[$key] >= $currentTime - self::SQUARE_WEBHOOK_EVENT_TTL;
+    }
+
+    public function markSquareWebhookProcessed(string $call, string $eventId, ?int $now = null): void
+    {
+        $key         = $this->squareWebhookEventKey($call, $eventId);
+        $currentTime = $now !== null ? $now : time();
+        $events      = get_option(self::SQUARE_WEBHOOK_EVENTS_OPTION, []);
+
+        if (!is_array($events)) {
+            $events = [];
+        }
+
+        $cutoff = $currentTime - self::SQUARE_WEBHOOK_EVENT_TTL;
+        foreach ($events as $storedKey => $timestamp) {
+            if ((!is_int($timestamp) && !is_numeric($timestamp)) || (int)$timestamp < $cutoff) {
+                unset($events[$storedKey]);
+            }
+        }
+
+        $events[$key] = $currentTime;
+
+        update_option(self::SQUARE_WEBHOOK_EVENTS_OPTION, $events, false);
+        set_transient(self::SQUARE_WEBHOOK_TRANSIENT . $key, 1, self::SQUARE_WEBHOOK_EVENT_TTL);
+    }
+
+    /**
      * Kept apart so tests can stand in for the middleware's private key.
      */
     protected function isSignedByMiddleware(string $provider, string $handoff, string $accessToken, string $signature): bool
@@ -218,6 +358,56 @@ class MiddlewareConnectService
             $accessToken,
             $signature
         );
+    }
+
+    /**
+     * Kept apart so tests can stand in for the middleware's private key.
+     */
+    protected function isSquareWebhookSignedByMiddleware(
+        string $call,
+        string $merchantId,
+        string $eventId,
+        int $timestamp,
+        string $dataJson,
+        string $signature
+    ): bool {
+        return ValidationService::verifyMiddlewareSquareWebhook(
+            $call,
+            $this->getAdminAjaxUrl(),
+            $merchantId,
+            $eventId,
+            $timestamp,
+            $dataJson,
+            $signature
+        );
+    }
+
+    /**
+     * @param mixed $timestamp
+     */
+    private function parseWebhookTimestamp($timestamp): ?int
+    {
+        if (is_int($timestamp)) {
+            return $timestamp > 0 ? $timestamp : null;
+        }
+
+        if (is_string($timestamp) && preg_match('/^\d{1,12}$/', $timestamp) === 1) {
+            $parsed = (int)$timestamp;
+
+            return $parsed > 0 ? $parsed : null;
+        }
+
+        return null;
+    }
+
+    private static function isWebhookToken(string $value): bool
+    {
+        return $value !== '' && strlen($value) <= 128 && preg_match('/[\x00-\x20\x7f]/', $value) === 0;
+    }
+
+    private function squareWebhookEventKey(string $call, string $eventId): string
+    {
+        return substr(hash('sha256', $call . "\n" . $eventId), 0, 32);
     }
 
     /**

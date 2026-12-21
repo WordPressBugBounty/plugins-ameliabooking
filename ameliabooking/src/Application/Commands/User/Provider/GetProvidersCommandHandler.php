@@ -54,15 +54,15 @@ class GetProvidersCommandHandler extends CommandHandler
         /** @var AbstractUser $currentUser */
         $currentUser = $this->container->get('logged.in.user');
 
-        if (
-            !$command->getPermissionService()->currentUserCanReadOthers(Entities::EMPLOYEES) &&
-            $currentUser->getType() === Entities::PROVIDER
-        ) {
+        $isRestrictedToSelf = !$command->getPermissionService()->currentUserCanReadOthers(Entities::EMPLOYEES)
+            && $currentUser->getType() === Entities::PROVIDER;
+
+        if ($isRestrictedToSelf) {
             if (!$currentUser->getId()) {
                 throw new AccessDeniedException('You are not allowed to read employees.');
             }
 
-            $params['providers'][] = $currentUser->getId()->getValue();
+            $params['providers'] = [$currentUser->getId()->getValue()];
         }
 
         $itemsPerPage = !empty($params['limit']) ? $params['limit'] : 10;
@@ -84,8 +84,10 @@ class GetProvidersCommandHandler extends CommandHandler
         $result->setData(
             [
                 Entities::USERS => $providers,
-                'countFiltered' => (int)$providerRepository->getCount($command->getField('params')),
-                'countTotal'    => (int)$providerRepository->getCount([]),
+                'countFiltered' => (int)$providerRepository->getCount($params),
+                'countTotal'    => $isRestrictedToSelf
+                    ? (int)$providerRepository->getCount(['providers' => [$currentUser->getId()->getValue()]])
+                    : (int)$providerRepository->getCount([]),
             ]
         );
 

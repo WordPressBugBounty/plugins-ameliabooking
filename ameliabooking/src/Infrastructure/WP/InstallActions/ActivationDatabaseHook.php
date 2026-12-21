@@ -52,6 +52,8 @@ use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Notification\Notifications
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Notification\NotificationsToEntitiesTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Payment\PaymentsTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Review\ReviewsTable;
+use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Tag\TagsTable;
+use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Tag\TagsToEntitiesTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Tax\TaxesTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\Tax\TaxesToEntitiesTable;
 use AmeliaBooking\Infrastructure\WP\InstallActions\DB\User\Provider\ProvidersGoogleCalendarTable;
@@ -160,6 +162,10 @@ class ActivationDatabaseHook
         EventsTable::init();
 
         EventsTagsTable::init();
+
+        TagsTable::init();
+
+        TagsToEntitiesTable::init();
 
         EventsTicketsTable::init();
 

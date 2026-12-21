@@ -5,11 +5,11 @@ namespace AmeliaBooking\Application\Commands\Square;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
-use AmeliaBooking\Application\Services\Validation\ValidationService;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
+use AmeliaBooking\Infrastructure\Services\Middleware\MiddlewareConnectService;
 use AmeliaBooking\Infrastructure\Services\Payment\SquareService;
 use Slim\Exception\ContainerException;
 
@@ -31,12 +31,29 @@ class DisconnectFromSquareAccountCommandHandler extends CommandHandler
      * @throws InvalidArgumentException
      * @throws \Exception
      */
-    public function handle(DisconnectFromSquareAccountCommand $command)
+    public function handle(DisconnectFromSquareAccountCommand $command): CommandResult
     {
-        $data = $command->getField('data');
+        /** @var MiddlewareConnectService $connectService */
+        $connectService = $this->container->get('infrastructure.middleware.connect.service');
 
-        if (!ValidationService::verifySignature(json_encode($data), 'middleware', $command->getField('signature'))) {
-            throw new AccessDeniedException('Signature mismatch.');
+        $verified = $connectService->verifySquareWebhook(
+            '/square/disconnect',
+            $command->getField('data'),
+            $command->getField('merchant_id'),
+            $command->getField('event_id'),
+            $command->getField('timestamp'),
+            $command->getField('webhook_signature'),
+            true
+        );
+
+        $result = new CommandResult();
+
+        if ($verified['duplicate']) {
+            $result->setResult(CommandResult::RESULT_SUCCESS);
+            $result->setMessage('Duplicate webhook event ignored.');
+            $result->setData(['success' => true, 'duplicate' => true]);
+
+            return $result;
         }
 
         /** @var SquareService $squareService */
@@ -44,8 +61,6 @@ class DisconnectFromSquareAccountCommandHandler extends CommandHandler
 
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
-
-        $result = new CommandResult();
 
         if (
             !empty($settingsService->getCategorySettings('payments')['square']['accessToken']) &&
@@ -57,6 +72,8 @@ class DisconnectFromSquareAccountCommandHandler extends CommandHandler
 
             return $result;
         }
+
+        $connectService->markSquareWebhookProcessed('/square/disconnect', $verified['eventId']);
 
         $result->setResult(CommandResult::RESULT_SUCCESS);
         $result->setMessage('Successfully logged out of Square account');

@@ -238,6 +238,56 @@ class ReviewApplicationService
     }
 
     /**
+     * @return array{employee: bool, service: bool}
+     */
+    public function getPublicRatingTargets(): array
+    {
+        $targets = ['employee' => false, 'service' => false];
+
+        if (!$this->isFeatureAvailable()) {
+            return $targets;
+        }
+
+        /** @var SettingsService $settingsService */
+        $settingsService = $this->container->get('domain.settings.service');
+
+        $reviewsSettings = $settingsService->getCategorySettings('reviews');
+
+        switch ($reviewsSettings['rateWhat'] ?? 'none') {
+            case 'employees':
+                $targets['employee'] = true;
+                break;
+            case 'appointments':
+                $targets['service'] = true;
+                break;
+            case 'all':
+                $targets['employee'] = !empty($reviewsSettings['scope']['employees']);
+                $targets['service']  = !empty($reviewsSettings['scope']['appointments']);
+                break;
+        }
+
+        return $targets;
+    }
+
+    /**
+     * @return array{employeeRatings: array<int, array<string, mixed>>, serviceRatings: array<int, array<string, mixed>>}
+     *
+     * @throws QueryExecutionException
+     */
+    public function getPublicRatings(): array
+    {
+        $targets = $this->getPublicRatingTargets();
+
+        /** @var ReviewRepository $reviewRepository */
+        $reviewRepository = $this->container->get('domain.review.repository');
+
+        return [
+            'employeeRatings' => $targets['employee'] ? $reviewRepository->getApprovedRatingSummaries('employee') : [],
+            'serviceRatings'  => $targets['service'] ? $reviewRepository->getApprovedRatingSummaries('service') : [],
+        ];
+    }
+
+    /**
      * @param CustomerBooking $booking
      *
      * @return bool

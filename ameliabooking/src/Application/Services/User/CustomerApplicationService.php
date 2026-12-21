@@ -10,6 +10,7 @@ use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomer;
 use AmeliaBooking\Domain\Entity\Booking\AbstractBooking;
+use AmeliaBooking\Domain\Entity\Booking\AbstractCustomerBooking;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\Appointment;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
 use AmeliaBooking\Domain\Entity\Booking\Event\Event;
@@ -24,6 +25,7 @@ use AmeliaBooking\Domain\ValueObjects\String\Email;
 use AmeliaBooking\Domain\ValueObjects\String\Name;
 use AmeliaBooking\Domain\ValueObjects\String\Phone;
 use AmeliaBooking\Infrastructure\Common\Container;
+use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\Bookable\Service\PackageCustomerRepository;
 use AmeliaBooking\Infrastructure\Repository\Bookable\Service\PackageCustomerServiceRepository;
@@ -32,6 +34,7 @@ use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingR
 use AmeliaBooking\Infrastructure\Repository\Booking\Event\CustomerBookingEventPeriodRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Event\EventRepository;
 use AmeliaBooking\Infrastructure\Repository\Payment\PaymentRepository;
+use AmeliaBooking\Infrastructure\Repository\User\CustomerRepository;
 use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
 use AmeliaBooking\Infrastructure\Services\Mailchimp\AbstractMailchimpService;
 use AmeliaBooking\Infrastructure\WP\UserRoles\SuperAdminRoleService;
@@ -180,13 +183,13 @@ class CustomerApplicationService extends UserApplicationService
      *
      * @return boolean
      */
-    public function hasCustomerBooking($bookings, $user)
+    public function hasCustomerBooking($bookings, $user): bool
     {
         $isCustomerBooking = false;
 
         /** @var CustomerBooking $booking */
         foreach ($bookings->getItems() as $booking) {
-            if ($user && $user->getId()->getValue() === $booking->getCustomerId()->getValue()) {
+            if ($user && $booking->isCustomerOrBooker($user->getId()->getValue())) {
                 $isCustomerBooking = true;
 
                 break;
@@ -357,6 +360,172 @@ class CustomerApplicationService extends UserApplicationService
     }
 
     /**
+     * @param array<string, mixed> $attendeeData
+     *
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    public function getNewOrExistingAttendee(
+        array $attendeeData,
+        ?int $bookerId,
+        bool $save,
+        string $requestType = Entities::APPOINTMENT
+    ): Customer {
+        /** @var UserRepository $userRepository */
+        $userRepository = $this->container->get('domain.users.repository');
+
+        $firstName = trim((string)($attendeeData['firstName'] ?? ''));
+        $lastName  = trim((string)($attendeeData['lastName'] ?? ''));
+        $email     = trim((string)($attendeeData['email'] ?? ''));
+        $phone     = trim((string)($attendeeData['phone'] ?? ''));
+
+        $countryPhoneIso = !empty($attendeeData['countryPhoneIso']) ? (string)$attendeeData['countryPhoneIso'] : null;
+
+        if ($bookerId) {
+            /** @var CustomerRepository $customerRepository */
+            $customerRepository = $this->container->get('domain.users.customers.repository');
+
+            /** @var Customer $knownAttendee */
+            foreach ($customerRepository->getKnownAttendees($bookerId)->getItems() as $knownAttendee) {
+                if (
+                    $this->isSameText($knownAttendee->getFirstName()->getValue(), $firstName) &&
+                    $this->isSameText($knownAttendee->getLastName()->getValue(), $lastName) &&
+                    $this->isSameOrEmpty(
+                        strtolower(trim((string)$knownAttendee->getEmail()->getValue())),
+                        strtolower($email)
+                    ) &&
+                    $this->isSameOrEmpty(
+                        trim((string)$knownAttendee->getPhone()->getValue()),
+                        $phone
+                    )
+                ) {
+                    if ($save) {
+                        $this->fillAttendeeContacts(
+                            $knownAttendee,
+                            $email,
+                            $phone,
+                            $countryPhoneIso,
+                            $bookerId,
+                            $requestType
+                        );
+                    }
+
+                    return $knownAttendee;
+                }
+            }
+        }
+
+        if ($email !== '' && $userRepository->getByEmail($email)) {
+            $email = '';
+        }
+
+        if ($phone !== '' && $userRepository->getByPhone($phone)) {
+            $phone = '';
+        }
+
+        /** @var Customer $attendee */
+        $attendee = UserFactory::create(
+            [
+                'type'            => AbstractUser::USER_ROLE_CUSTOMER,
+                'firstName'       => $firstName,
+                'lastName'        => $lastName,
+                'email'           => $email !== '' ? $email : null,
+                'phone'           => $phone !== '' ? $phone : null,
+                'countryPhoneIso' => $phone !== '' ? $countryPhoneIso : null,
+                'translations'    => !empty($attendeeData['translations']) ? $attendeeData['translations'] : null,
+                'externalId'      => null,
+            ]
+        );
+
+        return $attendee;
+    }
+
+    private function isSameText(string $stored, string $entered): bool
+    {
+        return strtolower(trim($stored)) === strtolower(trim($entered));
+    }
+
+    private function isSameOrEmpty(string $stored, string $entered): bool
+    {
+        return $stored === '' || $entered === '' || $stored === $entered;
+    }
+
+    /**
+     * @throws QueryExecutionException
+     * @throws InvalidArgumentException
+     */
+    private function fillAttendeeContacts(
+        Customer $attendee,
+        string $email,
+        string $phone,
+        ?string $countryPhoneIso,
+        int $bookerId,
+        string $requestType
+    ): void {
+        /** @var UserRepository $userRepository */
+        $userRepository = $this->container->get('domain.users.repository');
+
+        /** @var BookingApplicationService $bookingAS */
+        $bookingAS = $this->container->get('application.booking.booking.service');
+
+        if (
+            $email !== '' &&
+            !$attendee->getEmail()->getValue() &&
+            $bookingAS->canBackfillExistingCustomerEmail($bookerId, $requestType) &&
+            !$userRepository->getByEmail($email)
+        ) {
+            $userRepository->updateFieldById($attendee->getId()->getValue(), $email, 'email');
+
+            $attendee->setEmail(new Email($email));
+        }
+
+        if (
+            $phone !== '' &&
+            !$attendee->getPhone()->getValue() &&
+            $bookingAS->canUseExistingCustomerData($bookerId, $requestType) &&
+            !$userRepository->getByPhone($phone)
+        ) {
+            $userRepository->updateFieldById($attendee->getId()->getValue(), $phone, 'phone');
+
+            $attendee->setPhone(new Phone($phone));
+
+            /** @var Name|null $storedCountryPhoneIso */
+            $storedCountryPhoneIso = $attendee->getCountryPhoneIso();
+
+            if ($countryPhoneIso && (!$storedCountryPhoneIso || !$storedCountryPhoneIso->getValue())) {
+                $userRepository->updateFieldById($attendee->getId()->getValue(), $countryPhoneIso, 'countryPhoneIso');
+
+                $attendee->setCountryPhoneIso(new Name($countryPhoneIso));
+            }
+        }
+    }
+
+    /**
+     * @throws QueryExecutionException
+     * @throws InvalidArgumentException
+     */
+    public function getPayer(AbstractCustomerBooking $booking): ?Customer
+    {
+        /** @var Id|null $payerId */
+        $payerId = $booking->getPayerId();
+
+        if (!$payerId) {
+            return null;
+        }
+
+        /** @var UserRepository $userRepository */
+        $userRepository = $this->container->get('domain.users.repository');
+
+        try {
+            $payer = $userRepository->getById($payerId->getValue());
+        } catch (NotFoundException $e) {
+            return null;
+        }
+
+        return $payer instanceof Customer ? $payer : null;
+    }
+
+    /**
      * @param AbstractUser $user
      * @param Collection   $reservations
      *
@@ -364,7 +533,7 @@ class CustomerApplicationService extends UserApplicationService
      *
      * @throws InvalidArgumentException
      */
-    public function removeBookingsForOtherCustomers($user, $reservations)
+    public function removeBookingsForOtherCustomers($user, $reservations): void
     {
         $isCustomer = $user === null || ($user && $user->getType() === AbstractUser::USER_ROLE_CUSTOMER);
 
@@ -374,7 +543,7 @@ class CustomerApplicationService extends UserApplicationService
             foreach ($reservation->getBookings()->getItems() as $key => $booking) {
                 if (
                     $isCustomer &&
-                    (!$user || ($user && $user->getId()->getValue() !== $booking->getCustomerId()->getValue()))
+                    (!$user || !$booking->isCustomerOrBooker($user->getId()->getValue()))
                 ) {
                     $reservation->getBookings()->deleteItem($key);
                 }
@@ -570,6 +739,10 @@ class CustomerApplicationService extends UserApplicationService
                 }
             }
         }
+
+        $bookingRepository->updateFieldByColumn('bookedById', null, 'bookedById', $customer->getId()->getValue());
+
+        $packageCustomerRepository->updateFieldByColumn('bookedById', null, 'bookedById', $customer->getId()->getValue());
 
         if (
             $settingsService->isFeatureEnabled('mailchimp') &&

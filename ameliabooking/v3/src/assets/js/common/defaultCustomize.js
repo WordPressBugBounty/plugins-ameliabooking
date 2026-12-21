@@ -84,6 +84,10 @@ let defaultCustomizeSettings = {
           visibility: true,
           filterable: true,
         },
+        rating: {
+          name: globalLabels.customize_rating,
+          visibility: true,
+        },
         primaryFooterButton: {
           name: globalLabels.continue_button_type,
           buttonType: 'filled',
@@ -141,6 +145,10 @@ let defaultCustomizeSettings = {
           name: globalLabels.service_location,
           visibility: true,
         },
+        rating: {
+          name: globalLabels.customize_rating,
+          visibility: true,
+        },
         moreBtn: {
           name: globalLabels.learn_more_button,
           visibility: true,
@@ -166,6 +174,10 @@ let defaultCustomizeSettings = {
         },
         price: {
           name: globalLabels.employee_price,
+          visibility: true,
+        },
+        rating: {
+          name: globalLabels.customize_rating,
           visibility: true,
         },
         moreBtn: {
@@ -759,6 +771,10 @@ let defaultCustomizeSettings = {
           buttonType: 'filled',
           typeOptions: ['filled', 'plain', 'text'],
         },
+        rating: {
+          name: globalLabels.customize_rating,
+          visibility: true,
+        },
         pageScroll: {
           name: globalLabels.page_scroll_visibility,
           visibility: true,
@@ -816,6 +832,10 @@ let defaultCustomizeSettings = {
         },
         serviceEmployeePrice: {
           name: globalLabels.employee_price,
+          visibility: true,
+        },
+        rating: {
+          name: globalLabels.customize_rating,
           visibility: true,
         },
         servicePackages: {
@@ -899,6 +919,10 @@ let defaultCustomizeSettings = {
         },
         packageEmployees: {
           name: globalLabels.package_employees,
+          visibility: true,
+        },
+        rating: {
+          name: globalLabels.customize_rating,
           visibility: true,
         },
         packageServices: {

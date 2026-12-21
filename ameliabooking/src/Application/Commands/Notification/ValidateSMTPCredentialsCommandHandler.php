@@ -5,8 +5,10 @@ namespace AmeliaBooking\Application\Commands\Notification;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Entities;
+use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaVendor\PHPMailer\PHPMailer\PHPMailer;
 use AmeliaVendor\PHPMailer\PHPMailer\Exception as PHPMailerException;
 use Exception;
@@ -47,6 +49,25 @@ class ValidateSMTPCredentialsCommandHandler extends CommandHandler
         $smtpSecure   = $command->getField('smtpSecure');
         $smtpUsername = $command->getField('smtpUsername');
         $smtpPassword = $command->getField('smtpPassword');
+
+        /** @var SettingsService $settingsService */
+        $settingsService = $this->container->get('domain.settings.service');
+
+        if (SecretSettings::isMask($smtpPassword)) {
+            $savedNotifications = $settingsService->getCategorySettings('notifications');
+
+            if (
+                (string)$smtpHost !== (string)($savedNotifications['smtpHost'] ?? '') ||
+                (string)$smtpPort !== (string)($savedNotifications['smtpPort'] ?? '')
+            ) {
+                $result->setResult(CommandResult::RESULT_ERROR);
+                $result->setMessage('Enter the SMTP password again to validate a changed SMTP host or port.');
+
+                return $result;
+            }
+
+            $smtpPassword = $savedNotifications['smtpPassword'] ?? '';
+        }
 
         $mail = new PHPMailer(true);
 

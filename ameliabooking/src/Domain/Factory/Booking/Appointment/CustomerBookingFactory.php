@@ -11,6 +11,8 @@ use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomerService;
 use AmeliaBooking\Domain\Entity\Booking\Appointment\CustomerBooking;
+use AmeliaBooking\Domain\Entity\User\AbstractUser;
+use AmeliaBooking\Domain\Entity\User\Customer;
 use AmeliaBooking\Domain\Factory\Bookable\Service\PackageCustomerServiceFactory;
 use AmeliaBooking\Domain\Factory\Booking\Event\CustomerBookingEventTicketFactory;
 use AmeliaBooking\Domain\Factory\Coupon\CouponFactory;
@@ -79,6 +81,14 @@ class CustomerBookingFactory
 
         if (isset($data['customer'])) {
             $customerBooking->setCustomer(UserFactory::create($data['customer']));
+        }
+
+        if (!empty($data['bookedById'])) {
+            $customerBooking->setBookedById(new Id($data['bookedById']));
+        }
+
+        if (!empty($data['bookedBy']['id'])) {
+            $customerBooking->setBookedBy(self::createBookedBy($data['bookedBy']));
         }
 
         if (isset($data['customFields'])) {
@@ -207,11 +217,53 @@ class CustomerBookingFactory
     }
 
     /**
+     * @param array<string, mixed> $data
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function createBookedBy(array $data): Customer
+    {
+        /** @var Customer $bookedBy */
+        $bookedBy = UserFactory::create(
+            [
+                'id'        => $data['id'],
+                'type'      => AbstractUser::USER_ROLE_CUSTOMER,
+                'firstName' => isset($data['firstName']) ? $data['firstName'] : '',
+                'lastName'  => isset($data['lastName']) ? $data['lastName'] : '',
+                'email'     => !empty($data['email']) ? $data['email'] : null,
+                'phone'     => !empty($data['phone']) ? $data['phone'] : null,
+            ]
+        );
+
+        return $bookedBy;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function getBookedByFromRow(array $row): ?array
+    {
+        if (empty($row['bookedBy_id'])) {
+            return null;
+        }
+
+        return [
+            'id'        => (int)$row['bookedBy_id'],
+            'firstName' => isset($row['bookedBy_firstName']) ? $row['bookedBy_firstName'] : '',
+            'lastName'  => isset($row['bookedBy_lastName']) ? $row['bookedBy_lastName'] : '',
+            'email'     => !empty($row['bookedBy_email']) ? $row['bookedBy_email'] : null,
+            'phone'     => !empty($row['bookedBy_phone']) ? $row['bookedBy_phone'] : null,
+        ];
+    }
+
+    /**
      * @param array $rows
      *
      * @return array
      */
-    public static function reformat($rows)
+    public static function reformat($rows): array
     {
         $data = [];
 
@@ -251,6 +303,8 @@ class CustomerBookingFactory
                     'qrCodes'         => isset($row['booking_qrCodes']) ? $row['booking_qrCodes'] : (isset($row['qrCodes']) ? $row['qrCodes'] : null),
                     'created'         => isset($row['booking_created']) ? $row['booking_created'] : null,
                     'ivyEntryId'      => isset($row['booking_ivyEntryId']) ? (int)$row['booking_ivyEntryId'] : null,
+                    'bookedById'      => !empty($row['booking_bookedById']) ? (int)$row['booking_bookedById'] : null,
+                    'bookedBy'        => self::getBookedByFromRow($row),
                 ];
             }
 

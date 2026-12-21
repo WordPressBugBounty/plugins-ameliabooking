@@ -11,6 +11,7 @@ class Entities
 {
     public const APPOINTMENT   = 'appointment';
     public const APPOINTMENTS  = 'appointments';
+    public const APPOINTMENT_TAGS = 'appointmentTags';
     public const BOOKABLE      = 'bookable';
     public const BOOKING       = 'booking';
     public const BOOKINGS      = 'bookings';

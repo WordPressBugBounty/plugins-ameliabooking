@@ -23,6 +23,7 @@ use AmeliaBooking\Application\Controller\Mobile\Settings\GetMobileSettingsMobile
 use AmeliaBooking\Application\Controller\Mobile\TimeSlots\GetTimeSlotsMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Users\AddCustomerMobileController;
 use AmeliaBooking\Application\Controller\Mobile\Users\GetCustomersMobileController;
+use AmeliaBooking\Application\Controller\Mobile\Users\UpdateCustomerNoteMobileController;
 use AmeliaBooking\Application\Controller\Mobile\LoginMobileController;
 use AmeliaBooking\Application\Controller\Mobile\NotificationPreferences\GetMobileNotificationPreferencesMobileController;
 use AmeliaBooking\Application\Controller\Mobile\NotificationPreferences\UpdateMobileNotificationPreferencesMobileController;
@@ -88,6 +89,8 @@ class MobileV1
         $app->get('/mobile/v1/customers', GetCustomersMobileController::class);
 
         $app->post('/mobile/v1/customers', AddCustomerMobileController::class);
+
+        $app->post('/mobile/v1/customers/{id:[0-9]+}/note', UpdateCustomerNoteMobileController::class);
 
         $app->get('/mobile/v1/slots', GetTimeSlotsMobileController::class);
 

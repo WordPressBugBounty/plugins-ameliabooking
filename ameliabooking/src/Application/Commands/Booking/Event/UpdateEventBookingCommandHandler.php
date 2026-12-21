@@ -45,7 +45,7 @@ class UpdateEventBookingCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function handle(UpdateEventBookingCommand $command)
+    public function handle(UpdateEventBookingCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -120,8 +120,11 @@ class UpdateEventBookingCommandHandler extends CommandHandler
             $customerBooking->setStatus(new BookingStatus($bookingData['status']));
         }
 
-        if (isset($bookingData['coupon'])) {
-            $customerBooking->setCoupon(CouponFactory::create($bookingData['coupon']));
+        // a request that leaves the coupon out keeps it, one that sends it empty removes it
+        if ($bookingData && array_key_exists('coupon', $bookingData)) {
+            $customerBooking->setCoupon(
+                $bookingData['coupon'] ? CouponFactory::create($bookingData['coupon']) : null
+            );
         }
 
 

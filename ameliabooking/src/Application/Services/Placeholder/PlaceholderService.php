@@ -10,6 +10,7 @@ namespace AmeliaBooking\Application\Services\Placeholder;
 use AmeliaBooking\Application\Services\Coupon\AbstractCouponApplicationService;
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Domain\Collection\Collection;
+use AmeliaBooking\Domain\Entity\Bookable\Service\PackageCustomer;
 use AmeliaBooking\Domain\Common\Exceptions\CouponInvalidException;
 use AmeliaBooking\Domain\Common\Exceptions\CouponExpiredException;
 use AmeliaBooking\Domain\Common\Exceptions\CouponUnknownException;
@@ -27,7 +28,11 @@ use AmeliaBooking\Domain\Services\Settings\SettingsService;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Domain\ValueObjects\Number\Integer\LoginType;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
+use AmeliaBooking\Domain\ValueObjects\String\Description;
+use AmeliaBooking\Domain\ValueObjects\String\Email;
+use AmeliaBooking\Domain\ValueObjects\String\Name;
 use AmeliaBooking\Domain\ValueObjects\String\PaymentStatus;
+use AmeliaBooking\Domain\ValueObjects\String\Phone;
 use AmeliaBooking\Infrastructure\Common\Container;
 use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
@@ -92,6 +97,13 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
             return strpos($key, 'invoice_custom_field') !== 0;
         }, ARRAY_FILTER_USE_KEY);
 
+        if (array_key_exists('customer_full_name', $data)) {
+            $data += [
+                'attendee_full_name' => $data['customer_full_name'],
+                'booker_full_name'   => $data['customer_full_name'],
+            ];
+        }
+
         $placeholders = array_map(
             function ($placeholder) {
                 return "%{$placeholder}%";
@@ -139,7 +151,7 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
      *
      * @throws ContainerException
      */
-    public function getPlaceholdersDummyData($type)
+    public function getPlaceholdersDummyData($type): array
     {
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
@@ -180,6 +192,8 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
             'customer_first_name' => 'John',
             'customer_last_name'  => 'Doe',
             'customer_full_name'  => 'John Doe',
+            'attendee_full_name'  => 'John Doe',
+            'booker_full_name'    => 'Jane Doe',
             'customer_phone'      => '193-951-2600',
             'customer_note'       => 'Customer Note',
             'customer_panel_url'  => $this->container->get('domain.settings.service')->getSetting('roles', 'customerCabinet')['pageUrl'],
@@ -239,6 +253,55 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
     }
 
     /**
+     * Full receipt line for %payment_receipt_url%, or an empty string when no payment carries a receipt.
+     *
+     * The latest payment with a stored receipt link wins (payments are ordered oldest first), so a
+     * later installment's receipt is shown instead of an earlier one. The link is stored data, so it
+     * is used only once it is proven to be an http(s) URL.
+     *
+     * @param array  $payments
+     * @param string|null $type
+     *
+     * @return string
+     */
+    protected function getPaymentReceiptLine(array $payments, ?string $type): string
+    {
+        $receiptUrl = '';
+
+        foreach (array_reverse($payments) as $payment) {
+            $data = !empty($payment['data']) && is_string($payment['data']) ? json_decode($payment['data'], true) : null;
+
+            $url = is_array($data) && !empty($data['receiptUrl']) && is_string($data['receiptUrl']) ? $data['receiptUrl'] : '';
+
+            if (
+                $url &&
+                filter_var($url, FILTER_VALIDATE_URL) &&
+                in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)
+            ) {
+                $receiptUrl = $url;
+
+                break;
+            }
+        }
+
+        if (!$receiptUrl) {
+            return '';
+        }
+
+        $label = BackendStrings::get('payment_receipt');
+
+        switch ($type) {
+            case 'email':
+                return '<p><br></p><p>' . esc_html($label) . ': <a href="' . esc_url($receiptUrl) . '">' .
+                    esc_html($receiptUrl) . '</a></p>';
+            case 'whatsapp':
+                return $label . ': ' . $receiptUrl;
+            default:
+                return PHP_EOL . $label . ': ' . $receiptUrl . PHP_EOL;
+        }
+    }
+
+    /**
      * @param array  $appointment
      * @param string $type
      * @param null   $bookingKey
@@ -259,6 +322,8 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
         $couponsUsed = [];
 
         $payment = null;
+
+        $paymentReceipt = '';
 
         $invoiceItem = [];
 
@@ -402,6 +467,11 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
 
             $payment = !empty($appointment['bookings'][$bookingKey]['payments'][0]) ? $appointment['bookings'][$bookingKey]['payments'][0] : null;
 
+            $paymentReceipt = $this->getPaymentReceiptLine(
+                !empty($appointment['bookings'][$bookingKey]['payments']) ? $appointment['bookings'][$bookingKey]['payments'] : [],
+                $type
+            );
+
             $invoiceItem['invoice_paid_amount'] = 0;
             $invoiceItem['invoice_method']      = '';
             foreach (!empty($appointment['bookings'][$bookingKey]['payments']) ? $appointment['bookings'][$bookingKey]['payments'] : [] as $p) {
@@ -486,6 +556,13 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
             $approveToken = $helperService->getEmployeeApproveToken((int)$approveBookingId);
         }
 
+        $approveUrl = $approveBookingId !== null && $approveToken
+            ? AMELIA_ACTION_URL . '/bookings/success/' . $approveBookingId . '&token=' . $approveToken
+            : '';
+
+        // Customer-facing alias of the approve link: empty whenever the link is an employee one.
+        $confirmUrl = $bookingKeyForEmployee === null ? $approveUrl : '';
+
         // Reject is an employee-only action, so its link never carries the customer's booking token.
         // The reject link handles appointment bookings only.
         $rejectToken = $bookingKeyForEmployee !== null && $appointment['type'] === Entities::APPOINTMENT
@@ -501,9 +578,8 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                     $bookingKey !== null && isset($appointment['bookings'][$bookingKey]['id']) ?
                         AMELIA_ACTION_URL . '/bookings/cancel/' . $appointment['bookings'][$bookingKey]['id'] .
                         ($token ? '&token=' . $token : '') . "&type={$appointment['type']}" : '',
-                'appointment_approve_url' => $approveBookingId !== null && $approveToken
-                    ? AMELIA_ACTION_URL . '/bookings/success/' . $approveBookingId . '&token=' . $approveToken
-                    : '',
+                'appointment_approve_url' => $approveUrl,
+                'appointment_confirm_url' => $confirmUrl,
                 'appointment_reject_url' => $rejectToken
                     ? AMELIA_ACTION_URL . '/bookings/reject/' . $bookingKeyForEmployee . '&token=' . $rejectToken
                     : '',
@@ -519,7 +595,7 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                    : '',
                 'payment_invoice_number'            => $payment ? $payment['invoiceNumber'] : '',
                 'payment_gateway_title'             => $payment ? $payment['gatewayTitle'] : '',
-                'payment_receipt_url'               => $this->getPaymentReceiptUrlData($payment, $type),
+                'payment_receipt_url'               => $paymentReceipt,
                 "payment_due_amount"                => $paymentDueAmount,
                 'number_of_persons'                 => $numberOfPersons,
                 'coupon_used'                       => $couponsUsed ? implode($break, $couponsUsed) : '',
@@ -527,41 +603,6 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                 'invoice_items_booking'             => [$invoiceItem]
             ]
         );
-    }
-
-    /**
-     * @param array<string, mixed>|null $payment
-     * @param string                    $type
-     *
-     * @return string
-     */
-    protected function getPaymentReceiptUrlData(?array $payment, $type): string
-    {
-        // Square's embedded card flow leaves the receipt to the integrator - the Payments API
-        // returns a link to it instead of emailing one - so it travels in the payment's data blob.
-        $paymentGatewayData = $payment && !empty($payment['data']) ? json_decode($payment['data'], true) : [];
-
-        if (
-            !is_array($paymentGatewayData) ||
-            empty($paymentGatewayData['receiptUrl']) ||
-            !is_string($paymentGatewayData['receiptUrl'])
-        ) {
-            return '';
-        }
-
-        $receiptUrl = $paymentGatewayData['receiptUrl'];
-
-        // the blob is stored data, so the link is only trusted once it is proven to be an http(s) URL
-        if (
-            !filter_var($receiptUrl, FILTER_VALIDATE_URL) ||
-            !in_array(strtolower((string)parse_url($receiptUrl, PHP_URL_SCHEME)), ['http', 'https'], true)
-        ) {
-            return '';
-        }
-
-        return $type === 'email'
-            ? '<a href="' . esc_url($receiptUrl) . '">' . esc_html($receiptUrl) . '</a>'
-            : $receiptUrl;
     }
 
     /** @noinspection MoreThanThreeArgumentsInspection */
@@ -581,7 +622,7 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
      * @throws ContainerException
      * @throws \Exception
      */
-    public function getCustomersData($appointment, $type, $bookingKey = null, $customerEntity = null)
+    public function getCustomersData($appointment, $type, $bookingKey = null, $customerEntity = null): array
     {
         /** @var UserRepository $userRepository */
         $userRepository = $this->container->get('domain.users.repository');
@@ -612,6 +653,8 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
             $bookedCustomerEmail    = '';
             $bookedCustomerPhone    = '';
 
+            $bookerFullNames = [];
+
             foreach ((array)$appointment['bookings'] as $customerBooking) {
                 /** @var AbstractUser $customer */
                 $customer = $userRepository->getById($customerBooking['customerId']);
@@ -631,6 +674,8 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                     }
 
                     $customers[] = $customer;
+
+                    $bookerFullNames[] = $this->getBookerFullName($customerBooking);
                 }
 
                 if ($customerBooking['isChangedStatus']) {
@@ -702,6 +747,13 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                     $paragraphStart . BackendStrings::get('ph_customer_email') . ': ' . $bookedCustomerEmail . $paragraphEnd :
                     '';
 
+            $customersFullNames = array_map(
+                function ($info) {
+                    return $info['firstName'] . ' ' . $info['lastName'];
+                },
+                $customerInformationData
+            );
+
             return [
                 'booked_customer'     => $paragraphStart ?
                     substr($bookedCustomer, 3, strlen($bookedCustomer) - 7) : $bookedCustomer,
@@ -733,13 +785,16 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                         $customerInformationData
                     )
                 ),
-                'customer_full_name'  => implode(
+                'customer_full_name'  => implode(', ', $customersFullNames),
+                'attendee_full_name'  => implode(', ', $customersFullNames),
+                'booker_full_name'    => implode(
                     ', ',
                     array_map(
-                        function ($info) {
-                            return $info['firstName'] . ' ' . $info['lastName'];
+                        function ($customerFullName, $bookerFullName) {
+                            return $bookerFullName !== null ? $bookerFullName : $customerFullName;
                         },
-                        $customerInformationData
+                        $customersFullNames,
+                        $bookerFullNames
                     )
                 ),
                 'customer_phone'      => substr($phones, 0, -2),
@@ -785,11 +840,17 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                 ? (int)$appointment['bookings'][$bookingKey]['customerId']
                 : null);
 
+        $customerFullName = $info ? $info->firstName . ' ' . $info->lastName : $customer->getFullName();
+
+        $bookerFullName = $this->getBookerFullName($appointment['bookings'][$bookingKey]);
+
         return [
             'customer_email'      => $customer->getEmail() ? $customer->getEmail()->getValue() : '',
             'customer_first_name' => $info ? $info->firstName : $customer->getFirstName()->getValue(),
             'customer_last_name'  => $info ? $info->lastName : $customer->getLastName()->getValue(),
-            'customer_full_name'  => $info ? $info->firstName . ' ' . $info->lastName : $customer->getFullName(),
+            'customer_full_name'  => $customerFullName,
+            'attendee_full_name'  => $customerFullName,
+            'booker_full_name'    => $bookerFullName !== null ? $bookerFullName : $customerFullName,
             'customer_phone'      => $phone,
             'customer_phone_country' => $customer->getCountryPhoneIso() ? $customer->getCountryPhoneIso()->getValue() : null,
             'customer_phone_local' => !empty($phone) ? str_replace('+', '', $phone) : '',
@@ -804,6 +865,151 @@ abstract class PlaceholderService implements PlaceholderServiceInterface
                 $resolvedCustomerId
             )
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $entity
+     * @param int|null             $bookingKey
+     *
+     * @return array<string, mixed>
+     */
+    public function getReaderPlaceholdersData(Customer $reader, array $entity, $bookingKey, string $type): array
+    {
+        /** @var HelperService $helperService */
+        $helperService = $this->container->get('application.helper.service');
+
+        $info = $bookingKey !== null && !empty($entity['bookings'][$bookingKey]['info']) ?
+            json_decode($entity['bookings'][$bookingKey]['info'], true) : null;
+
+        /** @var Description|null $readerNote */
+        $readerNote = $reader->getNote();
+
+        $contactData = self::getCustomerContactPlaceholders($reader);
+
+        return array_merge(
+            $contactData,
+            [
+                'customer_note'      => $readerNote ? $readerNote->getValue() : '',
+                'customer_panel_url' => $helperService->getCustomerCabinetUrl(
+                    $contactData['customer_email'],
+                    $type,
+                    !empty($entity['bookingStart']) ? explode(' ', $entity['bookingStart'])[0] : null,
+                    !empty($entity['bookingEnd']) ? explode(' ', $entity['bookingEnd'])[0] : null,
+                    !empty($info['locale']) ? $info['locale'] : '',
+                    false,
+                    $reader->getId()->getValue()
+                ),
+            ]
+        );
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    public static function getCustomerContactPlaceholders(Customer $customer): array
+    {
+        /** @var Email|null $customerEmail */
+        $customerEmail = $customer->getEmail();
+
+        /** @var Phone|null $customerPhone */
+        $customerPhone = $customer->getPhone();
+
+        /** @var Name|null $countryPhoneIso */
+        $countryPhoneIso = $customer->getCountryPhoneIso();
+
+        $phone = $customerPhone && $customerPhone->getValue() ? $customerPhone->getValue() : '';
+
+        return [
+            'customer_email'         => $customerEmail && $customerEmail->getValue() ? $customerEmail->getValue() : '',
+            'customer_first_name'    => $customer->getFirstName()->getValue(),
+            'customer_last_name'     => $customer->getLastName()->getValue(),
+            'customer_full_name'     => $customer->getFullName(),
+            'customer_phone'         => $phone,
+            'customer_phone_country' => $countryPhoneIso ? $countryPhoneIso->getValue() : null,
+            'customer_phone_local'   => $phone ? str_replace('+', '', $phone) : '',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $entity
+     * @param int|null             $bookingKey
+     *
+     * @throws QueryExecutionException
+     */
+    public function getEntityBookedById(array $entity, $bookingKey): ?int
+    {
+        switch ($entity['type']) {
+            case Entities::APPOINTMENT:
+            case Entities::EVENT:
+                return $bookingKey !== null && !empty($entity['bookings'][$bookingKey]['bookedById']) ?
+                    (int)$entity['bookings'][$bookingKey]['bookedById'] : null;
+
+            case Entities::PACKAGE:
+            case Entities::APPOINTMENTS:
+                foreach (!empty($entity['recurring']) ? $entity['recurring'] : [] as $item) {
+                    if (!empty($item['booking']['bookedById'])) {
+                        return (int)$item['booking']['bookedById'];
+                    }
+                }
+
+                if ($entity['type'] === Entities::PACKAGE && !empty($entity['packageCustomerId'])) {
+                    /** @var PackageCustomerRepository $packageCustomerRepository */
+                    $packageCustomerRepository = $this->container->get('domain.bookable.packageCustomer.repository');
+
+                    try {
+                        /** @var PackageCustomer $packageCustomer */
+                        $packageCustomer = $packageCustomerRepository->getById($entity['packageCustomerId']);
+                    } catch (NotFoundException $e) {
+                        return null;
+                    }
+
+                    /** @var Id|null $bookedById */
+                    $bookedById = $packageCustomer->getBookedById();
+
+                    return $bookedById ? $bookedById->getValue() : null;
+                }
+
+                return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $booking
+     *
+     * @throws QueryExecutionException
+     */
+    protected function getBookerFullName(array $booking): ?string
+    {
+        $bookedById = !empty($booking['bookedById']) ? (int)$booking['bookedById'] : null;
+
+        $customerId = !empty($booking['customerId']) ? (int)$booking['customerId'] :
+            (!empty($booking['customer']['id']) ? (int)$booking['customer']['id'] : null);
+
+        if ($bookedById === null || $bookedById === $customerId) {
+            return null;
+        }
+
+        if (
+            !empty($booking['bookedBy']['id']) &&
+            (int)$booking['bookedBy']['id'] === $bookedById &&
+            isset($booking['bookedBy']['firstName'], $booking['bookedBy']['lastName'])
+        ) {
+            return $booking['bookedBy']['firstName'] . ' ' . $booking['bookedBy']['lastName'];
+        }
+
+        /** @var UserRepository $userRepository */
+        $userRepository = $this->container->get('domain.users.repository');
+
+        try {
+            /** @var AbstractUser $booker */
+            $booker = $userRepository->getById($bookedById);
+        } catch (NotFoundException $e) {
+            return null;
+        }
+
+        return $booker->getFullName();
     }
 
     /**

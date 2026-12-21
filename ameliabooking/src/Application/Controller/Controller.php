@@ -5,18 +5,22 @@ namespace AmeliaBooking\Application\Controller;
 use AmeliaBooking\Application\Commands\Command;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\User\APIUserApplicationService;
 use AmeliaBooking\Application\Services\User\SensitiveDataService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\AuthorizationException;
 use AmeliaBooking\Domain\Common\Exceptions\CustomException;
 use AmeliaBooking\Domain\Common\Exceptions\PaymentValidationException;
 use AmeliaBooking\Domain\Entity\Entities;
+use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\Events\DomainEventBus;
 use AmeliaBooking\Domain\Services\DateTime\DateTimeService;
 use AmeliaBooking\Domain\Services\Logger\LoggerInterface;
 use AmeliaBooking\Domain\Services\Permissions\PermissionsService;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\Number\Integer\Id;
 use AmeliaBooking\Infrastructure\Common\Container;
+use AmeliaBooking\Infrastructure\WP\Http\RequestFinisher;
 use AmeliaBooking\Infrastructure\WP\SettingsService\SettingsStorage;
 use AmeliaBooking\Infrastructure\WP\Translations\FrontendStrings;
 use AmeliaVendor\Psr\Http\Message\ResponseInterface as Response;
@@ -116,6 +120,38 @@ abstract class Controller
             $data,
             !isset($params['page']) || $params['page'] !== Entities::CALENDAR
         );
+    }
+
+    /**
+     * @param array<mixed> $data
+     *
+     * @return array<mixed>
+     */
+    protected function removeBookerContactData(Command $command, array $data): array
+    {
+        /** @var AbstractUser|null $currentUser */
+        $currentUser = $command->getAuthorizedUser() ?: $this->permissionsService->getCurrentUser();
+
+        /** @var Id|null $currentUserId */
+        $currentUserId = $currentUser ? $currentUser->getId() : null;
+
+        if (
+            $command->getUserApplicationService() instanceof APIUserApplicationService ||
+            (
+                $currentUser &&
+                $currentUser->getType() !== AbstractUser::USER_ROLE_CUSTOMER
+            )
+        ) {
+            return $data;
+        }
+
+        $viewerId = $currentUser && $currentUserId ? $currentUserId->getValue() : null;
+
+        if ($viewerId !== null) {
+            $data = SensitiveDataService::filterBookedByDataFromPayload($data, $viewerId);
+        }
+
+        return SensitiveDataService::filterBookingResultForPublic($data, $viewerId);
     }
 
     /**
@@ -276,9 +312,13 @@ abstract class Controller
         }
 
         if ($commandResult->hasAttachment() === false && $commandResult->getHtml() === null) {
+            $responseData = $this->removeProviderSensitiveData($command, $commandResult->getData());
+
             $responseBody = [
                 'message' => $commandResult->getMessage(),
-                'data'    => $this->removeProviderSensitiveData($command, $commandResult->getData())
+                'data'    => is_array($responseData)
+                    ? $this->removeBookerContactData($command, $responseData)
+                    : $responseData
             ];
 
             $this->emitSuccessEvent($this->eventBus, $commandResult);
@@ -348,7 +388,7 @@ abstract class Controller
             $response->getBody()->write($file['content']);
         }
 
-        return $response;
+        return RequestFinisher::declareLengthIfDeferred($response);
     }
 
     /**

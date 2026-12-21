@@ -16,6 +16,7 @@ use AmeliaBooking\Domain\Entity\Location\Location;
 use AmeliaBooking\Domain\Entity\User\Provider;
 use AmeliaBooking\Domain\Services\Reservation\ReservationServiceInterface;
 use AmeliaBooking\Domain\Services\Settings\SettingsService;
+use AmeliaBooking\Domain\ValueObjects\Json;
 use AmeliaBooking\Domain\ValueObjects\String\BookingStatus;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
@@ -308,6 +309,19 @@ class IcsApplicationService
             'email',
             null
         ) : [];
+
+        if ($booking && $booking->getBookedById() && isset($placeholdersData['customer_panel_url'])) {
+            /** @var Json|null $bookingInfo */
+            $bookingInfo = $booking->getInfo();
+
+            $placeholdersData['customer_panel_url'] = $helperService->getCustomerCabinetUrl(
+                '',
+                'email',
+                null,
+                null,
+                $bookingInfo ? (string)$helperService->getLocaleFromBooking($bookingInfo->getValue()) : ''
+            );
+        }
 
         return [
             'name'            => $bookable->getName()->getValue(),

@@ -315,7 +315,7 @@ import {
 // * import from Vuex
 import { useStore } from 'vuex'
 // * import composable
-import { useBuildPackage } from '../../../../assets/js/public/package.js'
+import { useBuildPackage, useSelectPackageEmployee } from '../../../../assets/js/public/package.js'
 import { defaultCustomizeSettings } from '../../../../assets/js/common/defaultCustomize.js'
 import useAction from '../../../../assets/js/public/actions'
 import { useColorTransparency } from '../../../../assets/js/common/colorManipulation'
@@ -791,6 +791,7 @@ function goToPackageStep(pack) {
   store.commit('booking/setBookableType', 'package')
   store.commit('booking/setMultipleAppointments', useBuildPackage(0, pack))
   store.commit('booking/setMultipleAppointmentsIndex', 0)
+  useSelectPackageEmployee(store, pack, store.getters['booking/getEmployeeId'])
 
   let bookingCount = pack.bookable.reduce(
     (partialSum, book) => partialSum + book.maximumScheduled,

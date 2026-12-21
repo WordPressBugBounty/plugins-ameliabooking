@@ -590,7 +590,13 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
             }
         }
 
-        if (!empty($criteria['customers']) || !empty($criteria['customerId']) || !empty($criteria['customerBookingsIds'])) {
+        if (
+            !empty($criteria['customers']) ||
+            !empty($criteria['customersOrBookers']) ||
+            !empty($criteria['payers']) ||
+            !empty($criteria['customerId']) ||
+            !empty($criteria['customerBookingsIds'])
+        ) {
             $joins .= "
                 LEFT JOIN {$customerBookingsEventsPeriods} cbe ON cbe.eventPeriodId = ep.id
                 LEFT JOIN {$customerBookingsTable} cb ON cb.id = cbe.customerBookingId
@@ -615,6 +621,14 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
                 }
 
                 $where[] = 'cb.customerId IN (' . implode(', ', $queryCustomerIds) . ')';
+            }
+
+            if (!empty($criteria['customersOrBookers'])) {
+                $where[] = $this->getCustomersOrBookersWhere('cb', (array)$criteria['customersOrBookers'], $params);
+            }
+
+            if (!empty($criteria['payers'])) {
+                $where[] = $this->getPayersWhere('cb', (array)$criteria['payers'], $params);
             }
 
             if (!empty($criteria['customerBookingsIds'])) {
@@ -732,7 +746,7 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getById($id, $criteria = [])
+    public function getById($id, $criteria = []): Event
     {
         $eventsPeriodsTable = EventsPeriodsTable::getTableName();
         $eventsTagsTable    = EventsTagsTable::getTableName();
@@ -752,6 +766,7 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
                 LEFT JOIN {$customerBookingsEventsPeriods} cbe ON cbe.eventPeriodId = ep.id
                 LEFT JOIN {$customerBookingsTable} cb ON cb.id = cbe.customerBookingId
                 LEFT JOIN {$usersTable} cu ON cu.id = cb.customerId
+                LEFT JOIN {$usersTable} bu ON bu.id = cb.bookedById
                 LEFT JOIN {$eventsProvidersTable} epr ON epr.eventId = e.id
                 LEFT JOIN {$usersTable} pu ON pu.id = epr.userId
                 LEFT JOIN {$paymentsTable} p ON p.customerBookingId = cb.id
@@ -839,6 +854,7 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
                     cb.token AS booking_token,
                     cb.utcOffset AS booking_utcOffset,
                     cb.couponId AS booking_couponId,
+                    cb.bookedById AS booking_bookedById,
                     
                     cu.id AS customer_id,
                     cu.firstName AS customer_firstName,
@@ -849,6 +865,12 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
                     cu.countryPhoneIso AS customer_countryPhoneIso,
                     cu.gender AS customer_gender,
                     cu.birthday AS customer_birthday,
+
+                    bu.id AS bookedBy_id,
+                    bu.firstName AS bookedBy_firstName,
+                    bu.lastName AS bookedBy_lastName,
+                    bu.email AS bookedBy_email,
+                    bu.phone AS bookedBy_phone,
                     
                     p.id AS payment_id,
                     p.amount AS payment_amount,
@@ -1432,7 +1454,7 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getBookingsByCriteria($criteria = [])
+    public function getBookingsByCriteria($criteria = []): Collection
     {
         $params = [];
 
@@ -1526,10 +1548,16 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
                 cu.gender AS customer_gender,
                 cu.birthday AS customer_birthday,
                 cu.customFields AS customer_customFields,
+                bu.id AS bookedBy_id,
+                bu.firstName AS bookedBy_firstName,
+                bu.lastName AS bookedBy_lastName,
+                bu.email AS bookedBy_email,
+                bu.phone AS bookedBy_phone,
             ';
 
             $joins .= "
                 INNER JOIN {$usersTable} cu ON cu.id = cb.customerId
+                LEFT JOIN {$usersTable} bu ON bu.id = cb.bookedById
             ";
         }
 
@@ -1565,7 +1593,8 @@ class EventRepository extends AbstractRepository implements EventRepositoryInter
             cb.aggregatedPrice AS booking_aggregatedPrice,
             cb.tax AS booking_tax,
             cb.qrCodes AS booking_qrCodes,
-            cb.ivyEntryId AS booking_ivyEntryId
+            cb.ivyEntryId AS booking_ivyEntryId,
+            cb.bookedById AS booking_bookedById
         ';
 
         if (!empty($criteria['ids'])) {

@@ -442,7 +442,8 @@ class SettingsStorage implements SettingsStorageInterface
                     'liveApiClientId' => $this->getSetting('payments', 'payPal')['liveApiClientId'],
                 ],
                 'stripe'                     => [
-                    'enabled'            => $this->getSetting('payments', 'stripe')['enabled'],
+                    'enabled'            => $this->getSetting('payments', 'stripe')['enabled'] &&
+                        $this->isStripeConfigured(),
                     'testMode'           => $this->getSetting('payments', 'stripe')['testMode'],
                     'livePublishableKey' => $this->getStripeFrontendPublishableKey(false),
                     'testPublishableKey' => $this->getStripeFrontendPublishableKey(true),
@@ -1016,6 +1017,11 @@ class SettingsStorage implements SettingsStorageInterface
             'ivy'          => [
                 'installed' => PluginInstaller::isPluginInstalled('ivyforms'),
                 'active'    => PluginInstaller::isPluginActive('ivyforms'),
+            ],
+            'mcp'          => [
+                'endpointUrl' => function_exists('rest_url') ? rest_url('mcp/amelia-mcp-server') : '',
+                'restRoot'    => function_exists('rest_url') ? rest_url() : '',
+                'restNonce'   => function_exists('wp_create_nonce') ? wp_create_nonce('wp_rest') : '',
             ],
         ];
     }

@@ -68,6 +68,42 @@ class EmailNotificationService extends AbstractNotificationService
         $invoice = [],
         $icsFiles = []
     ): void {
+        $booker = $this->getBooker($notification, $appointmentArray, $bookingKey);
+
+        if ($booker === null) {
+            $this->sendEmails($appointmentArray, $notification, $logNotification, $bookingKey, $allBookings, $invoice, $icsFiles, null);
+
+            return;
+        }
+
+        $this->sendEmails($appointmentArray, $notification, $logNotification, $bookingKey, $allBookings, [], $icsFiles, null);
+
+        $this->sendEmails($appointmentArray, $notification, $logNotification, $bookingKey, $allBookings, $invoice, $icsFiles, $booker);
+    }
+
+    /**
+     * @param array<string, mixed>      $appointmentArray
+     * @param Notification              $notification
+     * @param bool                      $logNotification
+     * @param int|null                  $bookingKey
+     * @param array<int, mixed>|null    $allBookings
+     * @param array<string, mixed>|null $invoice
+     * @param array<string, mixed>      $icsFiles
+     *
+     * @throws \AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException
+     * @throws QueryExecutionException
+     * @throws Exception
+     */
+    private function sendEmails(
+        $appointmentArray,
+        $notification,
+        $logNotification,
+        $bookingKey,
+        $allBookings,
+        $invoice,
+        $icsFiles,
+        ?Customer $reader
+    ): void {
         /** @var NotificationLogRepository $notificationLogRepo */
         $notificationLogRepo = $this->container->get('domain.notificationLog.repository');
 
@@ -99,17 +135,17 @@ class EmailNotificationService extends AbstractNotificationService
         $isBackend         = isset($appointmentArray['isBackend']) && $appointmentArray['isBackend'];
 
         /** @var AbstractUser $customer */
-        $customer = (
+        $customer = $reader ?: ((
             $appointmentArray['type'] !== Entities::PACKAGE &&
             $appointmentArray['type'] !== Entities::APPOINTMENTS &&
             $bookingKey !== null
-        ) ? $userRepository->getById($appointmentArray['bookings'][$bookingKey]['customerId']) : null;
+        ) ? $userRepository->getById($appointmentArray['bookings'][$bookingKey]['customerId']) : null);
 
         if ($appointmentArray['type'] === Entities::PACKAGE || $appointmentArray['type'] === Entities::APPOINTMENTS) {
             $info = $isCustomerPackage || $appointmentArray['type'] === Entities::APPOINTMENTS
                 ? json_encode($appointmentArray['customer']) : null;
 
-            $userLanguage = null;
+            $userLanguage = $reader ? $reader->getTranslations() : null;
         } else {
             $info = $bookingKey !== null ? $appointmentArray['bookings'][$bookingKey]['info'] : null;
 
@@ -167,6 +203,13 @@ class EmailNotificationService extends AbstractNotificationService
             $notificationContent
         );
 
+        if ($reader) {
+            $data = array_merge(
+                $data,
+                $placeholderService->getReaderPlaceholdersData($reader, $appointmentArray, $bookingKey, 'email')
+            );
+        }
+
         $sendIcs        = $settingsService->getSetting('ics', 'sendIcsAttachment');
         $sendIcsPending = $settingsService->getSetting('ics', 'sendIcsAttachmentPending');
 
@@ -190,9 +233,12 @@ class EmailNotificationService extends AbstractNotificationService
 
         $subject = $placeholderService->applyPlaceholders($notificationSubject, $data);
 
-        $body = $placeholderService->applyPlaceholders($notificationContent, $data);
+        $body = $placeholderService->applyPlaceholders(
+            $this->withPaymentReceipt($notificationContent, $notification, $data),
+            $data
+        );
 
-        $users = $this->getUsersInfo(
+        $users = $reader ? $this->getReaderUsersInfo($reader) : $this->getUsersInfo(
             $notification->getSendTo()->getValue(),
             $appointmentArray,
             $bookingKey,
@@ -928,5 +974,43 @@ class EmailNotificationService extends AbstractNotificationService
                 }
             }
         }
+    }
+
+    /**
+     * Makes sure the customer's booking confirmation carries the payment receipt.
+     *
+     * Square's embedded card flow does not email a receipt of its own, it only returns a link. Stored
+     * templates (and their translations) are left untouched, so for the customer's approved and
+     * pending notifications (and the cart purchase) the receipt line is appended when the template does not place
+     * %payment_receipt_url% itself. The placeholder renders nothing when no payment carries a receipt,
+     * so every other gateway keeps exactly the email it had.
+     *
+     * @param string       $content
+     * @param Notification $notification
+     * @param array        $data
+     *
+     * @return string
+     */
+    private function withPaymentReceipt(string $content, Notification $notification, array $data): string
+    {
+        if (
+            empty($data['payment_receipt_url']) ||
+            strpos($content, '%payment_receipt_url%') !== false ||
+            $notification->getSendTo()->getValue() !== 'customer' ||
+            !in_array(
+                $notification->getName()->getValue(),
+                [
+                    'customer_appointment_approved',
+                    'customer_appointment_pending',
+                    'customer_event_approved',
+                    'customer_cart',
+                ],
+                true
+            )
+        ) {
+            return $content;
+        }
+
+        return $content . '%payment_receipt_url%';
     }
 }

@@ -26,17 +26,7 @@ function useCustomFields(store) {
       serviceCustomFields[customField.id] = {
         label: customField.label,
         type: customField.type,
-      }
-
-      switch (customField.type) {
-        case 'checkbox':
-        case 'file':
-          serviceCustomFields[customField.id].value = []
-
-          break
-
-        default:
-          serviceCustomFields[customField.id].value = ''
+        value: useEmptyCustomFieldValue(customField.type),
       }
 
       if (store.getters['booking/getAvailableCustomFields'][customField.id]) {
@@ -49,4 +39,8 @@ function useCustomFields(store) {
   store.commit('booking/setAvailableCustomFields', serviceCustomFields)
 }
 
-export { useCustomFields }
+function useEmptyCustomFieldValue(type) {
+  return type === 'checkbox' || type === 'file' ? [] : ''
+}
+
+export { useCustomFields, useEmptyCustomFieldValue }

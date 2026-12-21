@@ -35,10 +35,10 @@ class CustomerBookingRepository extends AbstractRepository
     /**
      * @param CustomerBooking $entity
      *
-     * @return mixed
+     * @return int
      * @throws QueryExecutionException
      */
-    public function add($entity)
+    public function add($entity): int
     {
         $data = $entity->toArray();
 
@@ -68,6 +68,7 @@ class CustomerBookingRepository extends AbstractRepository
                 DateTimeService::getCustomDateTimeInUtc($data['created']) : DateTimeService::getNowDateTimeInUtc(),
             ':actionsCompleted' => $data['actionsCompleted'] ? 1 : 0,
             ':qrCodes'         => $data['qrCodes'] && json_decode($data['qrCodes']) !== false ? $data['qrCodes'] : null,
+            ':bookedById'      => !empty($data['bookedById']) ? $data['bookedById'] : null,
         ];
 
         try {
@@ -90,7 +91,8 @@ class CustomerBookingRepository extends AbstractRepository
                 `duration`,
                 `created`,
                 `actionsCompleted`,
-                `qrCodes`
+                `qrCodes`,
+                `bookedById`
                 )
                 VALUES (
                 :appointmentId, 
@@ -109,7 +111,8 @@ class CustomerBookingRepository extends AbstractRepository
                 :duration,
                 :created,
                 :actionsCompleted,
-                :qrCodes
+                :qrCodes,
+                :bookedById
                 )"
             );
 
@@ -350,11 +353,11 @@ class CustomerBookingRepository extends AbstractRepository
     /**
      * @param int $id
      *
-     * @return mixed
+     * @return CustomerBooking|null
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getById($id)
+    public function getById($id): ?CustomerBooking
     {
         $params = [
             ':id' => $id,
@@ -383,6 +386,7 @@ class CustomerBookingRepository extends AbstractRepository
                     cb.duration AS booking_duration,
                     cb.created AS booking_created,
                     cb.token AS booking_token,
+                    cb.bookedById AS booking_bookedById,
                     
                     cb.qrCodes AS booking_qrCodes,
                     cu.id AS customer_id,
@@ -394,6 +398,12 @@ class CustomerBookingRepository extends AbstractRepository
                     cu.countryPhoneIso AS customer_countryPhoneIso,
                     cu.gender AS customer_gender,
                     cu.birthday AS customer_birthday,
+
+                    bu.id AS bookedBy_id,
+                    bu.firstName AS bookedBy_firstName,
+                    bu.lastName AS bookedBy_lastName,
+                    bu.email AS bookedBy_email,
+                    bu.phone AS bookedBy_phone,
        
                     p.id AS payment_id,
                     p.amount AS payment_amount,
@@ -416,6 +426,7 @@ class CustomerBookingRepository extends AbstractRepository
                     c.status AS coupon_status
                 FROM {$this->table} cb
                 INNER JOIN {$usersTable} cu ON cu.id = cb.customerId
+                LEFT JOIN {$usersTable} bu ON bu.id = cb.bookedById
                 LEFT JOIN {$couponsTable} c ON c.id = cb.couponId
                 LEFT JOIN {$paymentsTable} p ON p.customerBookingId = cb.id
                 WHERE cb.id = :id"
@@ -528,7 +539,7 @@ class CustomerBookingRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getByCriteria($criteria)
+    public function getByCriteria($criteria): Collection
     {
         try {
             $params = [];
@@ -567,7 +578,8 @@ class CustomerBookingRepository extends AbstractRepository
                     cb.duration AS duration,
                     cb.created AS created,
                     cb.qrCodes AS qrCodes,
-                    cb.tax AS tax
+                    cb.tax AS tax,
+                    cb.bookedById AS bookedById
                 FROM {$this->table} cb
                 {$where}"
             );
@@ -627,6 +639,9 @@ class CustomerBookingRepository extends AbstractRepository
             $where[] = '(cb.customerId IN (' . implode(', ', $queryIds) . '))';
         }
 
+        if (!empty($criteria['customersOrBookers'])) {
+            $where[] = $this->getCustomersOrBookersWhere('cb', $criteria['customersOrBookers'], $params);
+        }
 
         if (!empty($criteria['dates'])) {
             if (isset($criteria['dates'][0], $criteria['dates'][1])) {
@@ -648,10 +663,14 @@ class CustomerBookingRepository extends AbstractRepository
                         e.name LIKE {$param}
                         OR SUBSTR(cb.token, 1, 5) LIKE {$param}
                         OR CONCAT(cu.firstName, ' ', cu.lastName) LIKE {$param}
+                        OR CONCAT(bu.firstName, ' ', bu.lastName) LIKE {$param}
+                        OR bu.email LIKE {$param}
                     )";
 
                 $termIndex++;
             }
+
+            $joins[] = "LEFT JOIN {$customersTable} bu ON bu.id = cb.bookedById";
         }
 
         if (!empty($criteria['providers'])) {
@@ -811,7 +830,7 @@ class CustomerBookingRepository extends AbstractRepository
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getEventBookingsByIds($ids, $criteria)
+    public function getEventBookingsByIds($ids, $criteria): array
     {
         $eventsPeriodsTable            = EventsPeriodsTable::getTableName();
         $customerBookingsEventsPeriods = CustomerBookingsToEventsPeriodsTable::getTableName();
@@ -946,10 +965,16 @@ class CustomerBookingRepository extends AbstractRepository
                 cu.countryPhoneIso AS customer_countryPhoneIso,
                 cu.gender AS customer_gender,
                 cu.birthday AS customer_birthday,
+                bu.id AS bookedBy_id,
+                bu.firstName AS bookedBy_firstName,
+                bu.lastName AS bookedBy_lastName,
+                bu.email AS bookedBy_email,
+                bu.phone AS bookedBy_phone,
             ';
 
             $joins .= "
                 INNER JOIN {$usersTable} cu ON cu.id = cb.customerId
+                LEFT JOIN {$usersTable} bu ON bu.id = cb.bookedById
             ";
         }
 
@@ -988,6 +1013,7 @@ class CustomerBookingRepository extends AbstractRepository
             cb.qrCodes AS booking_qrCodes,
             cb.created AS booking_created,
             cb.ivyEntryId AS booking_ivyEntryId,
+            cb.bookedById AS booking_bookedById,
             
             cbt.id AS booking_ticket_id,
             cbt.eventTicketId AS booking_ticket_eventTicketId,

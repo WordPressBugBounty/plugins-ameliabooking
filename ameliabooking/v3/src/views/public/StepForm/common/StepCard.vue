@@ -39,6 +39,15 @@
       </div>
       <!-- Heading -->
 
+      <!-- Rating -->
+      <AmRatingSummary
+        v-if="props.rating"
+        class="am-fs__init-item__rating"
+        :rating="props.rating"
+        :labels="props.labels"
+      />
+      <!-- /Rating -->
+
       <!-- Info items -->
       <div v-if="props.infoItems.length" class="am-fs__init-item__info">
         <div
@@ -105,6 +114,7 @@ import { useResponsiveClass } from '../../../../assets/js/common/responsive'
 
 // * Components
 import IconComponent from '../../../_components/icons/IconComponent.vue'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 
 const props = defineProps({
   item: {
@@ -162,6 +172,10 @@ const props = defineProps({
   keyboardSelectionDisabled: {
     type: Boolean,
     default: false,
+  },
+  rating: {
+    type: Object,
+    default: null,
   },
   labels: {
     type: Object,
@@ -378,6 +392,11 @@ function triggerPackagesPopup(item) {
         border-radius: 24px;
         color: var(--am-c-primary);
         background-color: var(--am-c-primary-op05);
+      }
+
+      // Card rating
+      &__rating {
+        align-self: flex-start;
       }
 
       // Card info

@@ -31,20 +31,14 @@ use Throwable;
  */
 class AppointmentAddedActionSubscriber extends AbstractActionSubscriber
 {
+    private const STAGE_BEFORE_NOTIFY = 'beforeNotify';
+
     /**
      * @return string
      */
     protected static function hook(): string
     {
         return 'amelia_process_appointment_added';
-    }
-
-    /**
-     * @return string
-     */
-    protected static function runner(): string
-    {
-        return 'amelia_run_appointment_added';
     }
 
     /**
@@ -157,14 +151,24 @@ class AppointmentAddedActionSubscriber extends AbstractActionSubscriber
     /**
      * @param CommandResult $result
      * @param Container     $container
+     * @param string[]      $completedStages
+     * @param callable      $stageDone
      *
      * @return void
      */
-    protected static function execute(CommandResult $result, Container $container): void
-    {
-        do_action('AmeliaAppointmentAddedBeforeNotify', $result->getData(), $container);
+    protected static function execute(
+        CommandResult $result,
+        Container $container,
+        array $completedStages,
+        callable $stageDone
+    ): void {
+        if (!in_array(self::STAGE_BEFORE_NOTIFY, $completedStages, true)) {
+            do_action('AmeliaAppointmentAddedBeforeNotify', $result->getData(), $container);
 
-        AppointmentAddedEventHandler::handle($result, $container);
+            $stageDone(self::STAGE_BEFORE_NOTIFY);
+        }
+
+        AppointmentAddedEventHandler::handle($result, $container, $completedStages, $stageDone);
     }
 
     /**

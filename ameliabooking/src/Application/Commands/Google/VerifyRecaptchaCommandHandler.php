@@ -5,7 +5,9 @@ namespace AmeliaBooking\Application\Commands\Google;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Domain\Entity\Entities;
+use AmeliaBooking\Domain\Services\Settings\SettingsService;
 
 /**
  * Class VerifyRecaptchaCommandHandler
@@ -20,7 +22,7 @@ class VerifyRecaptchaCommandHandler extends CommandHandler
      * @return CommandResult
      * @throws AccessDeniedException
      */
-    public function handle(VerifyRecaptchaCommand $command)
+    public function handle(VerifyRecaptchaCommand $command): CommandResult
     {
         $result = new CommandResult();
 
@@ -29,7 +31,13 @@ class VerifyRecaptchaCommandHandler extends CommandHandler
         }
 
         $fields = $command->getFields();
-        $secret = isset($fields['secret']) ? $fields['secret'] : '';
+        /** @var SettingsService $settingsService */
+        $settingsService = $this->getContainer()->get('domain.settings.service');
+
+        $secret = SecretSettings::resolve(
+            isset($fields['secret']) ? $fields['secret'] : '',
+            $settingsService->getSetting('general', 'googleRecaptcha')['secret'] ?? ''
+        );
         $token  = isset($fields['token']) ? $fields['token'] : null;
 
         /** @var \AmeliaBooking\Infrastructure\Services\Recaptcha\AbstractRecaptchaService $recaptchaService */

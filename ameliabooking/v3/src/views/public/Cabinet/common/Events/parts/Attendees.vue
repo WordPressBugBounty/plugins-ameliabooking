@@ -172,6 +172,13 @@
                     </div>
                     <!-- /Customer Email -->
                   </div>
+
+                  <div v-if="item.bookedBy" class="am-capei-customer__data">
+                    <span class="am-icon-user"></span>
+                    <span class="am-capei-customer__booked-by">
+                      {{ useBookedByText(amLabels, item.bookedBy) }}
+                    </span>
+                  </div>
                 </div>
 
                 <AmSelect
@@ -337,6 +344,13 @@
                     </div>
                     <!-- /Customer Email -->
                   </div>
+
+                  <div v-if="item.bookedBy" class="am-capei-customer__data">
+                    <span class="am-icon-user"></span>
+                    <span class="am-capei-customer__booked-by">
+                      {{ useBookedByText(amLabels, item.bookedBy) }}
+                    </span>
+                  </div>
                 </div>
 
                 <AmSelect
@@ -466,6 +480,7 @@ import {
   useFrontAttendee,
   useInitAttendee,
 } from '../../../../../../assets/js/common/attendees'
+import { useBookedByText } from '../../../../../../assets/js/public/bookingForAnotherPerson'
 
 // * Components
 import AmButton from '../../../../../_components/button/AmButton.vue'
@@ -784,7 +799,10 @@ function getBookings(statuses, page = 1) {
                 ),
                 // useInitAttendee() lists every ticket of a custom pricing event, even for a booking
                 // made without tickets, so keep whether the booking has ticket rows of its own
-                { hasOwnTickets: Object.keys(current.ticketsData || {}).length > 0 },
+                {
+                  hasOwnTickets: Object.keys(current.ticketsData || {}).length > 0,
+                  bookedBy: current.bookedBy || null,
+                },
               ),
             )
 
@@ -799,7 +817,9 @@ function getBookings(statuses, page = 1) {
         waitingBookingsList.value = response.data.data.bookings
           .filter((i) => i.status === 'waiting')
           .reduce((actual, current) => {
-            actual.push(useFrontAttendee(current))
+            actual.push(
+              Object.assign(useFrontAttendee(current), { bookedBy: current.bookedBy || null }),
+            )
 
             return actual
           }, [])
@@ -1103,6 +1123,13 @@ export default {
       .am-capei-customer {
         &__data-wrapper {
           flex-wrap: wrap;
+        }
+
+        &__booked-by {
+          font-size: 14px;
+          font-weight: 400;
+          line-height: 1.42857;
+          color: var(--am-c-cust-link);
         }
       }
     }

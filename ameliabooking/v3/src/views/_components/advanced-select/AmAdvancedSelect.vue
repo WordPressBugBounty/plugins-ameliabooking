@@ -90,6 +90,12 @@
           <span class="am-adv-select__item-label">
             {{ data[props.propsData.label] }}
           </span>
+          <AmRatingSummary
+            v-if="props.ratings[data.id]"
+            class="am-adv-select__item-rating"
+            :rating="props.ratings[data.id]"
+            :labels="props.ratingLabels"
+          />
           <span
             v-if="
               data.price > 0 ||
@@ -118,8 +124,25 @@
       <template v-if="$slots.footer" #footer>
         <slot name="footer" />
       </template>
-      <template v-if="$slots['suggestion-item']" #suggestion-item="slotProps">
-        <slot name="suggestion-item" v-bind="slotProps" />
+      <template v-if="$slots['suggestion-item'] || hasRatings" #suggestion-item="slotProps">
+        <slot name="suggestion-item" v-bind="slotProps">
+          <span class="am-adv-select__suggestion">
+            <span class="am-adv-select__suggestion-label">
+              {{ slotProps.item.text }}
+            </span>
+            <AmRatingSummary
+              v-if="slotProps.item.isLeaf && props.ratings[slotProps.item.data.id]"
+              class="am-adv-select__suggestion-rating"
+              :rating="props.ratings[slotProps.item.data.id]"
+              :labels="props.ratingLabels"
+            />
+          </span>
+          <span
+            v-if="slotProps.item.checked"
+            class="am-icon-check am-adv-select__suggestion-check"
+            aria-hidden="true"
+          ></span>
+        </slot>
       </template>
     </el-cascader>
 
@@ -150,6 +173,7 @@ import { computed, inject, nextTick, ref, toRefs } from 'vue'
 import { useColorTransparency } from '../../../assets/js/common/colorManipulation'
 import { useFormattedPrice } from '../../../assets/js/common/formatting'
 import { useElementSize } from '@vueuse/core'
+import AmRatingSummary from '../rating/AmRatingSummary.vue'
 
 /**
  * Component Props
@@ -414,6 +438,15 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // Rating summaries of the leaf items, keyed by item id
+  ratings: {
+    type: Object,
+    default: () => ({}),
+  },
+  ratingLabels: {
+    type: Object,
+    default: () => ({}),
+  },
 })
 
 /**
@@ -432,6 +465,8 @@ const emits = defineEmits([
 ])
 
 // * Component model
+let hasRatings = computed(() => Object.keys(props.ratings).length > 0)
+
 let { modelValue } = toRefs(props)
 let model = computed({
   get: () => modelValue.value,
@@ -970,6 +1005,10 @@ let cssTeleport = computed(() => {
       &:hover {
         background-color: var(--am-c-advs-item-bgr-op10);
       }
+
+      .am-adv-select__suggestion-check {
+        flex: none;
+      }
     }
   }
 
@@ -1005,6 +1044,11 @@ let cssTeleport = computed(() => {
         color: var(--am-c-advs-item-label-op40);
       }
 
+      &-rating {
+        margin-right: 8px;
+        color: var(--am-c-advs-item-label);
+      }
+
       &-price {
         font-size: 14px;
         font-weight: 400;
@@ -1021,6 +1065,18 @@ let cssTeleport = computed(() => {
         background-color: var(--am-c-advs-item-price-op10);
         border-radius: 10px;
         padding: 3px 8px;
+      }
+    }
+
+    &__suggestion {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+
+      &-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
   }

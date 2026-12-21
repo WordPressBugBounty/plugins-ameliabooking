@@ -7,12 +7,9 @@
 
 namespace AmeliaBooking\Infrastructure\Routes\Notification;
 
-use AmeliaBooking\Application\Controller\Notification\AddNotificationController;
-use AmeliaBooking\Application\Controller\Notification\DeleteNotificationController;
 use AmeliaBooking\Application\Controller\Notification\GetNotificationsController;
 use AmeliaBooking\Application\Controller\Notification\GetSMSNotificationsHistoryController;
 use AmeliaBooking\Application\Controller\Notification\SendAmeliaSmsApiRequestController;
-use AmeliaBooking\Application\Controller\Notification\SendScheduledNotificationsController;
 use AmeliaBooking\Application\Controller\Notification\SendTestEmailController;
 use AmeliaBooking\Application\Controller\Notification\SendUndeliveredNotificationsController;
 use AmeliaBooking\Application\Controller\Notification\UpdateNotificationController;
@@ -36,7 +33,6 @@ class Notification
     {
         $app->get('/notifications', GetNotificationsController::class);
 
-        $app->post('/notifications', AddNotificationController::class);
 
         $app->post('/notifications/{id:[0-9]+}', UpdateNotificationController::class);
 
@@ -46,7 +42,6 @@ class Notification
 
         $app->post('/notifications/smtp/validate', ValidateSMTPCredentialsController::class);
 
-        $app->get('/notifications/scheduled/send', SendScheduledNotificationsController::class);
 
         $app->get('/notifications/undelivered/send', SendUndeliveredNotificationsController::class);
 
@@ -56,7 +51,6 @@ class Notification
 
         $app->get('/notifications/sms/history', GetSMSNotificationsHistoryController::class);
 
-        $app->post('/notifications/delete/{id:[0-9]+}', DeleteNotificationController::class);
 
         $app->post('/notifications/sms/history/direct/{id:[0-9]+}', UpdateSMSNotificationHistoryDirectlyController::class);
     }

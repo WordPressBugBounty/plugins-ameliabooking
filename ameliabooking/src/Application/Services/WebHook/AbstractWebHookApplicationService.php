@@ -48,5 +48,5 @@ abstract class AbstractWebHookApplicationService
      * @throws QueryExecutionException
      * @throws Exception
      */
-    abstract public function process($action, $reservation, $bookings);
+    abstract public function process($action, $reservation, $bookings): void;
 }

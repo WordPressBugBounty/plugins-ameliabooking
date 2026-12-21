@@ -3321,7 +3321,7 @@ namespace AmeliaVendor {
     'extends' => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaStayCollector',
     'implements' => 
     array (
-      0 => 'Melograno\\UsageTracker\\Collectors\\ConsentNoticeCollectorInterface',
+      0 => 'Melograno\\UsageTracker\\Collectors\\ReappliesDefaultConsentInterface',
     ),
   ),
   'Melograno\\UsageTracker\\Collectors\\Plugin\\AmeliaStayFeatureTelemetry' => 
@@ -3344,7 +3344,7 @@ namespace AmeliaVendor {
     'extends' => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsCollector',
     'implements' => 
     array (
-      0 => 'Melograno\\UsageTracker\\Collectors\\ConsentNoticeCollectorInterface',
+      0 => 'Melograno\\UsageTracker\\Collectors\\ReappliesDefaultConsentInterface',
     ),
   ),
   'Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsFeatureTelemetry' => 
@@ -3354,6 +3354,17 @@ namespace AmeliaVendor {
     'isabstract' => false,
     'namespace' => 'Melograno\\UsageTracker\\Collectors\\Plugin',
     'extends' => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsFeatureTelemetry',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsPaymentTelemetry' => 
+  array (
+    'type' => 'class',
+    'classname' => 'IvyFormsPaymentTelemetry',
+    'isabstract' => false,
+    'namespace' => 'Melograno\\UsageTracker\\Collectors\\Plugin',
+    'extends' => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\Plugin\\IvyFormsPaymentTelemetry',
     'implements' => 
     array (
     ),
@@ -20748,6 +20759,16 @@ namespace AmeliaVendor {
     'extends' => 
     array (
       0 => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\PluginCollectorInterface',
+    ),
+  ),
+  'Melograno\\UsageTracker\\Collectors\\ReappliesDefaultConsentInterface' => 
+  array (
+    'type' => 'interface',
+    'interfacename' => 'ReappliesDefaultConsentInterface',
+    'namespace' => 'Melograno\\UsageTracker\\Collectors',
+    'extends' => 
+    array (
+      0 => 'AmeliaVendor\\Melograno\\UsageTracker\\Collectors\\ReappliesDefaultConsentInterface',
     ),
   ),
   'Monolog\\Formatter\\FormatterInterface' => 

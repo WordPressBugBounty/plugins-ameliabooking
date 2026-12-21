@@ -12,6 +12,7 @@ use AmeliaBooking\Application\Services\CustomField\AbstractCustomFieldApplicatio
 use AmeliaBooking\Application\Services\Entity\EntityApplicationService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\Reservation\AppointmentReservationService;
+use AmeliaBooking\Application\Services\Tag\TagApplicationService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
@@ -113,7 +114,25 @@ class UpdateAppointmentCommandHandler extends CommandHandler
             throw new AccessDeniedException('You are not allowed to update appointments for this provider');
         }
 
+        $appointmentTagIds = $command->getField('appointmentTagIds');
+
+        // a missing appointmentTagIds keeps the tag, a value that isn't a list is rejected
+        if ($appointmentTagIds !== null && !is_array($appointmentTagIds) && $settingsDS->isFeatureEnabled('appointmentTags')) {
+            $result->setResult(CommandResult::RESULT_ERROR);
+            $result->setMessage('appointmentTagIds must be a list of tag ids.');
+
+            return $result;
+        }
+
         $appointmentData = $command->getFields();
+
+        if (!empty($appointmentData['bookings']) && is_array($appointmentData['bookings'])) {
+            foreach ($appointmentData['bookings'] as $index => $bookingData) {
+                if (is_array($bookingData)) {
+                    unset($appointmentData['bookings'][$index]['bookedById'], $appointmentData['bookings'][$index]['bookedBy']);
+                }
+            }
+        }
 
         /** @var EntityApplicationService $entityService */
         $entityService = $this->container->get('application.entity.service');
@@ -212,6 +231,10 @@ class UpdateAppointmentCommandHandler extends CommandHandler
                     if ($oldBooking->getInfo()) {
                         $newBooking->setInfo($oldBooking->getInfo());
                     }
+
+                    $newBooking->setBookedById($oldBooking->getBookedById());
+
+                    $newBooking->setBookedBy($oldBooking->getBookedBy());
 
                     if ($oldBooking->getStatus()->getValue() === $newBooking->getStatus()->getValue()) {
                         $newBooking->setUpdated(
@@ -328,6 +351,18 @@ class UpdateAppointmentCommandHandler extends CommandHandler
                 $service,
                 $paymentData
             );
+
+            // with the feature off the form can't show tags, so the ids it sends back may be stale
+            if (is_array($appointmentTagIds) && $settingsDS->isFeatureEnabled('appointmentTags')) {
+                /** @var TagApplicationService $tagAS */
+                $tagAS = $this->container->get('application.tag.service');
+
+                $tagAS->setForEntity(
+                    $appointment->getId()->getValue(),
+                    Entities::APPOINTMENT,
+                    $tagAS->resolveTagId($appointmentTagIds, Entities::APPOINTMENT)
+                );
+            }
         } catch (Throwable $e) {
             $appointmentRepo->rollback();
             throw $e;

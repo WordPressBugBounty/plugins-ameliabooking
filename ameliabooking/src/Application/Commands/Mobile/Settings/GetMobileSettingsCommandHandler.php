@@ -82,6 +82,7 @@ class GetMobileSettingsCommandHandler extends CommandHandler
                 'permissions' => [
                     'createAppointment' => $mobilePermissionService->canCreateAppointment($user),
                     'createCustomer'    => $mobilePermissionService->canCreateCustomer($user),
+                    'editCustomerNote'  => $mobilePermissionService->canEditCustomerNote($user),
                 ],
                 'general'     => [
                     'timeSlotLength' => is_numeric($timeSlotLength) && (int) $timeSlotLength > 0

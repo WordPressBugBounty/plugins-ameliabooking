@@ -89,7 +89,7 @@ class PackageCustomerServiceRepository extends AbstractRepository
      * @throws InvalidArgumentException
      * @throws QueryExecutionException
      */
-    public function getByCriteria($criteria, $empty = false)
+    public function getByCriteria($criteria, $empty = false): Collection
     {
         $bookingsTable = CustomerBookingsTable::getTableName();
         $packagesTable = PackagesTable::getTableName();
@@ -156,6 +156,10 @@ class PackageCustomerServiceRepository extends AbstractRepository
             }
 
             $where[] = 'cu.id IN (' . implode(', ', $queryCustomers) . ')';
+        }
+
+        if (!empty($criteria['customersOrBookers'])) {
+            $where[] = $this->getCustomersOrBookersWhere('pc', $criteria['customersOrBookers'], $params);
         }
 
         if (!empty($criteria['status'])) {
@@ -237,6 +241,7 @@ class PackageCustomerServiceRepository extends AbstractRepository
                     pc.bookingsCount AS package_customer_bookingsCount,
                     pc.couponId AS package_customer_couponId,
                     pc.ivyEntryId AS package_customer_ivyEntryId,
+                    pc.bookedById AS package_customer_bookedById,
                     
                     pa.name as package_name,
                     
@@ -265,11 +270,18 @@ class PackageCustomerServiceRepository extends AbstractRepository
                     cu.email AS customer_email,
                     cu.phone AS customer_phone,
                     cu.countryPhoneIso AS customer_countryPhoneIso,
-                    cu.status AS customer_status
+                    cu.status AS customer_status,
+
+                    bu.id AS bookedBy_id,
+                    bu.firstName AS bookedBy_firstName,
+                    bu.lastName AS bookedBy_lastName,
+                    bu.email AS bookedBy_email,
+                    bu.phone AS bookedBy_phone
                 FROM {$this->table} pcs
                 INNER JOIN {$this->packagesCustomersTable} pc ON pcs.packageCustomerId = pc.id
                 INNER JOIN {$packagesTable} pa ON pa.id = pc.packageId
                 INNER JOIN {$usersTable} cu ON cu.id = pc.customerId
+                LEFT JOIN {$usersTable} bu ON bu.id = pc.bookedById
                 LEFT JOIN {$this->paymentsTable} p ON p.packageCustomerId = pc.id
                 {$where}"
             );

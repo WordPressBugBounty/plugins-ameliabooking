@@ -19,7 +19,7 @@ class CustomerBookingsTable extends AbstractDatabaseTable
      * @return string
      * @throws InvalidArgumentException
      */
-    public static function buildTable()
+    public static function buildTable(): string
     {
         $table = self::getTableName();
 
@@ -47,8 +47,10 @@ class CustomerBookingsTable extends AbstractDatabaseTable
                     `actionsCompleted` TINYINT(1) NULL,
                     `qrCodes` TEXT NULL,
                     `ivyEntryId` INT(11) DEFAULT NULL,
+                    `bookedById` INT(11) NULL,
                     PRIMARY KEY (`id`),
-                    KEY `appointmentId` (`appointmentId`)
+                    KEY `appointmentId` (`appointmentId`),
+                    KEY `bookedById` (`bookedById`)
                 ) {$charsetCollate};";
     }
 

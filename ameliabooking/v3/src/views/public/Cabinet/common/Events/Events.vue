@@ -514,7 +514,11 @@ function eventCustomFields(event) {
 
   // Event bookings
   event.bookings.forEach((booking) => {
-    if (currentCustomerId && (booking.customerId ?? booking.customer?.id) !== currentCustomerId) {
+    if (
+      currentCustomerId &&
+      (booking.customerId ?? booking.customer?.id) !== currentCustomerId &&
+      booking.bookedById !== currentCustomerId
+    ) {
       return
     }
 

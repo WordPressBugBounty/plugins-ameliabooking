@@ -18,16 +18,17 @@ class BasicPackageApplicationService extends AbstractPackageApplicationService
 {
     /** @noinspection MoreThanThreeArgumentsInspection */
     /**
-     * @param Package $package
-     * @param int     $customerId
-     * @param Coupon  $coupon
-     * @param bool    $save
+     * @param Package  $package
+     * @param int      $customerId
+     * @param Coupon   $coupon
+     * @param bool     $save
+     * @param int|null $bookedById
      *
      * @return PackageCustomer|null
      *
      * @throws ContainerValueNotFoundException
      */
-    public function addPackageCustomer($package, $customerId, $coupon, $save)
+    public function addPackageCustomer($package, $customerId, $coupon, $save, ?int $bookedById = null): ?PackageCustomer
     {
         return null;
     }
@@ -69,7 +70,7 @@ class BasicPackageApplicationService extends AbstractPackageApplicationService
      *
      * @return boolean
      */
-    public function isBookingAvailableForPurchasedPackage($packageCustomerServiceId, $customerId, $isCabinetBooking)
+    public function isBookingAvailableForPurchasedPackage($packageCustomerServiceId, $customerId, $isCabinetBooking): bool
     {
         return false;
     }
@@ -120,7 +121,7 @@ class BasicPackageApplicationService extends AbstractPackageApplicationService
      *
      * @return array
      */
-    public function getPackageAvailability($appointments, $params)
+    public function getPackageAvailability($appointments, $params): array
     {
         return [];
     }
@@ -168,7 +169,7 @@ class BasicPackageApplicationService extends AbstractPackageApplicationService
      *
      * @return array
      */
-    public function getPackageUnusedBookingsCount($packageCustomerServices, $appointments)
+    public function getPackageUnusedBookingsCount($packageCustomerServices, $appointments): array
     {
         return [];
     }

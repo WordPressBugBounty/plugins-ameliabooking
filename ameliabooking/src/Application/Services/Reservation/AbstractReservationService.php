@@ -13,6 +13,8 @@ use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Application\Services\Invoice\InvoiceAmountService;
 use AmeliaBooking\Application\Services\Payment\PaymentApplicationService;
 use AmeliaBooking\Application\Services\User\CustomerApplicationService;
+use AmeliaBooking\Domain\Collection\Collection;
+use AmeliaBooking\Domain\Entity\CustomField\CustomField;
 use AmeliaBooking\Domain\Common\Exceptions\BookingCancellationException;
 use AmeliaBooking\Domain\Common\Exceptions\BookingsLimitReachedException;
 use AmeliaBooking\Domain\Common\Exceptions\BookingUnavailableException;
@@ -52,10 +54,12 @@ use AmeliaBooking\Domain\ValueObjects\String\AmountType;
 use AmeliaBooking\Domain\ValueObjects\String\BookableType;
 use AmeliaBooking\Domain\ValueObjects\String\BookingType;
 use AmeliaBooking\Domain\ValueObjects\String\DepositType;
+use AmeliaBooking\Domain\ValueObjects\String\Email;
 use AmeliaBooking\Domain\ValueObjects\String\Label;
 use AmeliaBooking\Domain\ValueObjects\String\Name;
 use AmeliaBooking\Domain\ValueObjects\String\PaymentStatus;
 use AmeliaBooking\Domain\ValueObjects\String\PaymentType;
+use AmeliaBooking\Domain\ValueObjects\String\Phone;
 use AmeliaBooking\Domain\ValueObjects\String\Status;
 use AmeliaBooking\Domain\ValueObjects\String\Token;
 use AmeliaBooking\Infrastructure\Common\Container;
@@ -63,6 +67,7 @@ use AmeliaBooking\Infrastructure\Common\Exceptions\NotFoundException;
 use AmeliaBooking\Infrastructure\Common\Exceptions\QueryExecutionException;
 use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingRepository;
 use AmeliaBooking\Infrastructure\Repository\Bookable\Service\PackageCustomerRepository;
+use AmeliaBooking\Infrastructure\Repository\Bookable\Service\PackageCustomerServiceRepository;
 use AmeliaBooking\Infrastructure\Repository\Payment\PaymentRepository;
 use AmeliaBooking\Infrastructure\Repository\User\CustomerRepository;
 use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
@@ -213,9 +218,40 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             $reservation->isNewUser() &&
             $reservation->isNewUser()->getValue() &&
             $reservation->getCustomer() &&
-            $reservation->getCustomer()->getId()
+            $reservation->getCustomer()->getId() &&
+            !$reservation->getBookedBy()
         ) {
             $this->deleteUserIfNew($reservation->getCustomer()->getId()->getValue());
+        }
+
+        if ($reservation->getBookedBy()) {
+            $this->deleteNewBookerAndAttendee($reservation);
+        }
+    }
+
+    /**
+     * @throws QueryExecutionException
+     */
+    private function deleteNewBookerAndAttendee(Reservation $reservation): void
+    {
+        /** @var BooleanValueObject|null $isNewBooker */
+        $isNewBooker = $reservation->isNewUser();
+
+        /** @var Id|null $bookerId */
+        $bookerId = $reservation->getBookedBy() ? $reservation->getBookedBy()->getId() : null;
+
+        if ($isNewBooker && $isNewBooker->getValue() && $bookerId) {
+            $this->deleteUserIfNew($bookerId->getValue());
+        }
+
+        /** @var Customer|null $attendee */
+        $attendee = $reservation->getCustomer();
+
+        /** @var Id|null $attendeeId */
+        $attendeeId = $attendee ? $attendee->getId() : null;
+
+        if ($reservation->isNewAttendee() && $reservation->isNewAttendee()->getValue() && $attendeeId) {
+            $this->deleteUserIfNew($attendeeId->getValue());
         }
     }
 
@@ -374,7 +410,10 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             $settingsService->isFeatureEnabled('mailchimp') &&
             $this->isMailchimpSubscriptionRequested($data)
         ) {
-            $customerData = $reservation->getCustomer() ? $reservation->getCustomer()->toArray() : [];
+            /** @var Customer|null $subscriber */
+            $subscriber = $reservation->getPayer();
+
+            $customerData = $subscriber ? $subscriber->toArray() : [];
 
             if (empty($customerData['email']) && !empty($data['bookings'][0]['customer'])) {
                 $customerData = $data['bookings'][0]['customer'];
@@ -540,10 +579,38 @@ abstract class AbstractReservationService implements ReservationServiceInterface
      * @throws QueryExecutionException
      * @throws Exception
      */
-    public function processBooking($result, $appointmentData, $reservation, $save)
+    public function processBooking($result, $appointmentData, $reservation, $save): void
     {
         /** @var SettingsService $settingsService */
         $settingsService = $this->container->get('domain.settings.service');
+
+        $attendeeData = null;
+
+        if (!empty($appointmentData['bookings'][0]['attendee'])) {
+            if (!$settingsService->isFeatureEnabled('bookingForAnotherPerson')) {
+                $result->setResult(CommandResult::RESULT_ERROR);
+                $result->setMessage('Booking for another person is not enabled.');
+                $result->setData(['bookingForAnotherPersonDisabled' => true]);
+
+                return;
+            }
+
+            $attendeeData = $this->getAttendeeRequestData($appointmentData['bookings'][0]['attendee']);
+
+            if ($attendeeData['firstName'] === '' || $attendeeData['lastName'] === '') {
+                $result->setResult(CommandResult::RESULT_ERROR);
+                $result->setMessage('Attendee first and last name are required.');
+                $result->setData(['attendeeNameRequired' => true]);
+
+                return;
+            }
+        }
+
+        unset(
+            $appointmentData['bookings'][0]['attendee'],
+            $appointmentData['bookings'][0]['bookedById'],
+            $appointmentData['bookings'][0]['bookedBy']
+        );
 
         if (
             !$save &&
@@ -561,18 +628,8 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             }
         }
 
-        $appointmentData['bookings'][0]['info'] = !empty($appointmentData['bookings'][0]['customer']) ? json_encode(
-            [
-                'firstName' => $appointmentData['bookings'][0]['customer']['firstName'],
-                'lastName'  => $appointmentData['bookings'][0]['customer']['lastName'],
-                'phone'     => !empty($appointmentData['bookings'][0]['customer']['phone'])
-                    ? $appointmentData['bookings'][0]['customer']['phone']
-                    : null,
-                'locale'    => isset($appointmentData['locale']) ? $appointmentData['locale'] : null,
-                'timeZone'  => isset($appointmentData['timeZone']) ? $appointmentData['timeZone'] : null,
-                'urlParams' => !empty($appointmentData['urlParams']) ? $appointmentData['urlParams'] : null,
-            ]
-        ) : null;
+        $appointmentData['bookings'][0]['info'] = !empty($appointmentData['bookings'][0]['customer']) ?
+            $this->getBookingInfo($appointmentData['bookings'][0]['customer'], $appointmentData) : null;
 
         if (!empty($appointmentData['bookings'][0]['customer'])) {
             // Fix for customFields being sent as JSON string
@@ -717,10 +774,115 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             $resolvedCustomerId === null ||
             $bookingAS->canUseExistingCustomerData($resolvedCustomerId, $this->getType());
 
+        $bookerBirthday = $appointmentData['bookings'][0]['customer']['birthday'] ?? null;
+
+        $canWriteCustomerCustomFields = $canWriteCustomerProfile;
+
+        $newAttendeeId = null;
+
+        if ($attendeeData !== null && $user instanceof Customer && $this->isAttendeeTheBooker($attendeeData, $user)) {
+            $attendeeData = null;
+        }
+
+        if ($attendeeData !== null) {
+            /** @var Id|null $bookerUserId */
+            $bookerUserId = $user ? $user->getId() : null;
+
+            $bookerId = $bookerUserId ? $bookerUserId->getValue() : null;
+
+            if ($save && !$bookerId) {
+                $this->deleteUserIfNew($newUserId);
+
+                $result->setResult(CommandResult::RESULT_ERROR);
+                $result->setData(['attendeeError' => true]);
+
+                return;
+            }
+
+            /** @var CustomerApplicationService $customerAS */
+            $customerAS = $this->container->get('application.user.customer.service');
+
+            try {
+                $attendee = $customerAS->getNewOrExistingAttendee(
+                    array_merge(
+                        $attendeeData,
+                        [
+                            'translations' => json_encode(
+                                ['defaultLanguage' => isset($appointmentData['locale']) ? $appointmentData['locale'] : '']
+                            ),
+                        ]
+                    ),
+                    $bookerId,
+                    $save,
+                    $this->getType()
+                );
+            } catch (Throwable $e) {
+                $this->deleteUserIfNew($newUserId);
+
+                throw $e;
+            }
+
+            /** @var Status|null $attendeeStatus */
+            $attendeeStatus = $attendee->getStatus();
+
+            if (
+                !isset($appointmentData['isBackendOrCabinet']) &&
+                $attendeeStatus &&
+                $attendeeStatus->getValue() === Status::BLOCKED
+            ) {
+                $this->deleteUserIfNew($newUserId);
+
+                $result->setResult(CommandResult::RESULT_ERROR);
+                $result->setMessage(FrontendStrings::getCommonStrings()['customer_blocked']);
+                $result->setData(['customerBlocked' => true]);
+
+                return;
+            }
+
+            /** @var Id|null $attendeeId */
+            $attendeeId = $attendee->getId();
+
+            if ($save && !$attendeeId) {
+                try {
+                    $newAttendeeId = $userRepository->add($attendee);
+                } catch (Throwable $e) {
+                    $this->deleteUserIfNew($newUserId);
+
+                    throw $e;
+                }
+
+                if (!$newAttendeeId) {
+                    $this->deleteUserIfNew($newUserId);
+
+                    $result->setResult(CommandResult::RESULT_ERROR);
+                    $result->setData(['attendeeError' => true]);
+
+                    return;
+                }
+
+                $attendeeId = new Id($newAttendeeId);
+
+                $attendee->setId($attendeeId);
+            }
+
+            $canWriteCustomerCustomFields =
+                $newAttendeeId !== null ||
+                $attendeeId === null ||
+                $canWriteCustomerProfile;
+
+            if ($user instanceof Customer) {
+                $reservation->setBookedBy($user);
+            }
+
+            $this->setAttendeeBookingData($appointmentData, $attendee, $bookerId);
+        } elseif ($user instanceof Customer && $user->getId()) {
+            $this->setPackagePurchaseParties($appointmentData, $reservation, $user);
+        }
+
         $customerCustomFields = null;
 
         if (
-            $canWriteCustomerProfile &&
+            $canWriteCustomerCustomFields &&
             !empty($appointmentData['bookings'][0]['customer']) &&
             !empty($appointmentData['bookings'][0]['customer']['customFields'])
         ) {
@@ -748,37 +910,41 @@ abstract class AbstractReservationService implements ReservationServiceInterface
         // the caught exceptions below clean the new customer up through manageException instead
         $reservation->setIsNewUser(new BooleanValueObject($newUserId !== null));
 
+        $reservation->setIsNewAttendee(new BooleanValueObject($newAttendeeId !== null));
+
+        $newUserIds = array_values(array_filter([$newUserId, $newAttendeeId]));
+
         try {
             $this->book($appointmentData, $reservation, $save);
         } catch (CustomerBookedException $e) {
-            $this->manageException($result, $newUserId, $e->getMessage(), ['customerAlreadyBooked' => true]);
+            $this->manageException($result, $newUserIds, $e->getMessage(), ['customerAlreadyBooked' => true]);
             return;
         } catch (BookingUnavailableException $e) {
-            $this->manageException($result, $newUserId, $e->getMessage(), ['timeSlotUnavailable' => true]);
+            $this->manageException($result, $newUserIds, $e->getMessage(), ['timeSlotUnavailable' => true]);
             return;
         } catch (PackageBookingUnavailableException $e) {
-            $this->manageException($result, $newUserId, $e->getMessage(), ['packageBookingUnavailable' => true]);
+            $this->manageException($result, $newUserIds, $e->getMessage(), ['packageBookingUnavailable' => true]);
             return;
         } catch (BookingsLimitReachedException $e) {
-            $this->manageException($result, $newUserId, $e->getMessage(), ['bookingsLimitReached' => true]);
+            $this->manageException($result, $newUserIds, $e->getMessage(), ['bookingsLimitReached' => true]);
             return;
         } catch (EventBookingUnavailableException $e) {
-            $this->manageException($result, $newUserId, $e->getMessage(), ['eventBookingUnavailable' => true]);
+            $this->manageException($result, $newUserIds, $e->getMessage(), ['eventBookingUnavailable' => true]);
             return;
         } catch (CouponUnknownException $e) {
-            $this->manageException($result, $newUserId, $e->getMessage(), ['couponUnknown' => true]);
+            $this->manageException($result, $newUserIds, $e->getMessage(), ['couponUnknown' => true]);
             return;
         } catch (CouponInvalidException $e) {
-            $this->manageException($result, $newUserId, $e->getMessage(), ['couponInvalid' => true]);
+            $this->manageException($result, $newUserIds, $e->getMessage(), ['couponInvalid' => true]);
             return;
         } catch (CouponExpiredException $e) {
-            $this->manageException($result, $newUserId, $e->getMessage(), ['couponExpired' => true]);
+            $this->manageException($result, $newUserIds, $e->getMessage(), ['couponExpired' => true]);
             return;
         }
 
         if (
             $save &&
-            $canWriteCustomerProfile &&
+            $canWriteCustomerCustomFields &&
             $customerCustomFields !== null &&
             isset($appointmentData['bookings'][0]['customer']['id'])
         ) {
@@ -789,13 +955,10 @@ abstract class AbstractReservationService implements ReservationServiceInterface
             );
         }
 
-        $customerId = $appointmentData['bookings'][0]['customer']['id'] ?? null;
-        $birthday   = $this->normalizeCustomerBirthday(
-            $appointmentData['bookings'][0]['customer']['birthday'] ?? null
-        );
+        $birthday = $this->normalizeCustomerBirthday($bookerBirthday);
 
-        if ($save && $canWriteCustomerProfile && $customerId && $birthday !== '') {
-            $userRepository->updateFieldById($customerId, $birthday, 'birthday');
+        if ($save && $canWriteCustomerProfile && $resolvedCustomerId && $birthday !== '') {
+            $userRepository->updateFieldById($resolvedCustomerId, $birthday, 'birthday');
         }
 
         $reservation->setLocale(new Label(isset($appointmentData['locale']) ? $appointmentData['locale'] : ''));
@@ -812,7 +975,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
 
         if (
             $save &&
-            $canWriteCustomerProfile &&
+            $canWriteCustomerCustomFields &&
             $customerCustomFields &&
             isset($appointmentData['bookings'][0]['customer']['id'])
         ) {
@@ -825,8 +988,293 @@ abstract class AbstractReservationService implements ReservationServiceInterface
     }
 
     /**
+     * @param mixed $attendee
+     *
+     * @return array<string, string|null>
+     */
+    private function getAttendeeRequestData($attendee): array
+    {
+        $attendee = is_array($attendee) ? $attendee : [];
+
+        return [
+            'firstName'       => !empty($attendee['firstName']) && is_string($attendee['firstName']) ?
+                trim(sanitize_text_field($attendee['firstName'])) : '',
+            'lastName'        => !empty($attendee['lastName']) && is_string($attendee['lastName']) ?
+                trim(sanitize_text_field($attendee['lastName'])) : '',
+            'email'           => !empty($attendee['email']) && is_string($attendee['email']) ?
+                sanitize_email($attendee['email']) : '',
+            'phone'           => !empty($attendee['phone']) && is_string($attendee['phone']) ?
+                trim(sanitize_text_field($attendee['phone'])) : '',
+            'countryPhoneIso' => !empty($attendee['countryPhoneIso']) && is_string($attendee['countryPhoneIso']) ?
+                sanitize_text_field($attendee['countryPhoneIso']) : null,
+        ];
+    }
+
+    /**
+     * @param array<string, string|null> $attendeeData
+     */
+    private function isAttendeeTheBooker(array $attendeeData, Customer $booker): bool
+    {
+        /** @var Email|null $bookerEmail */
+        $bookerEmail = $booker->getEmail();
+
+        /** @var Phone|null $bookerPhone */
+        $bookerPhone = $booker->getPhone();
+
+        $email = strtolower(trim((string)$attendeeData['email']));
+
+        $phone = (string)preg_replace('/\D/', '', (string)$attendeeData['phone']);
+
+        return strtolower(trim((string)$attendeeData['firstName'])) ===
+            strtolower(trim((string)$booker->getFirstName()->getValue())) &&
+            strtolower(trim((string)$attendeeData['lastName'])) ===
+            strtolower(trim((string)$booker->getLastName()->getValue())) &&
+            ($email === '' || $email === strtolower(trim((string)($bookerEmail ? $bookerEmail->getValue() : '')))) &&
+            ($phone === '' || $phone === preg_replace('/\D/', '', (string)($bookerPhone ? $bookerPhone->getValue() : '')));
+    }
+
+    /**
+     * @param array<string, mixed> $postedCustomerData
+     *
+     * @return array<string, mixed>
+     */
+    private function getAttendeeCustomerData(Customer $attendee, array $postedCustomerData): array
+    {
+        $attendeeData = $attendee->toArray();
+
+        return [
+            'id'              => $attendeeData['id'],
+            'type'            => AbstractUser::USER_ROLE_CUSTOMER,
+            'firstName'       => $attendeeData['firstName'],
+            'lastName'        => $attendeeData['lastName'],
+            'email'           => $attendeeData['email'],
+            'phone'           => $attendeeData['phone'],
+            'countryPhoneIso' => $attendeeData['countryPhoneIso'],
+            'externalId'      => $attendeeData['externalId'],
+            'status'          => $attendeeData['status'],
+            'translations'    => $attendeeData['translations'],
+            'customFields'    => $this->getAttendeeCustomFields(
+                $attendeeData['customFields'],
+                $postedCustomerData['customFields'] ?? null,
+                !empty($attendeeData['customFields']) ? $this->getFirstChoiceCustomFieldIds() : []
+            ),
+        ];
+    }
+
+    /**
+     * @param mixed $storedCustomFields
+     * @param mixed $enteredCustomFields
+     * @param int[] $firstChoiceIds
+     */
+    private function getAttendeeCustomFields($storedCustomFields, $enteredCustomFields, array $firstChoiceIds = []): ?string
+    {
+        $stored = is_string($storedCustomFields) ? json_decode($storedCustomFields, true) : null;
+
+        $entered = is_string($enteredCustomFields) ? json_decode($enteredCustomFields, true) : null;
+
+        $customFields = is_array($stored) ? $stored : [];
+
+        foreach (is_array($entered) ? $entered : [] as $id => $customField) {
+            $storedFilled = isset($customFields[$id]) && !$this->isEmptyCustomFieldValue($customFields[$id]);
+
+            if ($storedFilled && in_array((int)$id, $firstChoiceIds, true)) {
+                continue;
+            }
+
+            if (!$this->isEmptyCustomFieldValue($customField) || !array_key_exists($id, $customFields)) {
+                $customFields[$id] = $customField;
+            }
+        }
+
+        return $customFields ? (string)json_encode($customFields) : null;
+    }
+
+    /**
+     * @param mixed $customField
+     */
+    private function isEmptyCustomFieldValue($customField): bool
+    {
+        $value = is_array($customField) && array_key_exists('value', $customField) ? $customField['value'] : null;
+
+        return $value === null || $value === '' || $value === [];
+    }
+
+    /**
+     * @return int[]
+     *
+     * @throws QueryExecutionException
+     */
+    private function getFirstChoiceCustomFieldIds(): array
+    {
+        /** @var AbstractCustomFieldApplicationService $customFieldService */
+        $customFieldService = $this->container->get('application.customField.service');
+
+        $ids = [];
+
+        /** @var CustomField $customField */
+        foreach ($customFieldService->getAll()->getItems() as $customField) {
+            /** @var BooleanValueObject|null $saveFirstChoice */
+            $saveFirstChoice = $customField->getSaveFirstChoice();
+
+            if ($saveFirstChoice && $saveFirstChoice->getValue()) {
+                $ids[] = $customField->getId()->getValue();
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @param array<string, mixed> $appointmentData
+     */
+    private function setAttendeeBookingData(array &$appointmentData, Customer $attendee, ?int $bookerId): void
+    {
+        /** @var Id|null $attendeeId */
+        $attendeeId = $attendee->getId();
+
+        $appointmentData['bookings'][0]['bookedById'] = $bookerId;
+
+        $appointmentData['bookings'][0]['customerId'] = $attendeeId ? $attendeeId->getValue() : null;
+
+        $appointmentData['bookings'][0]['customer'] = $this->getAttendeeCustomerData(
+            $attendee,
+            $appointmentData['bookings'][0]['customer']
+        );
+
+        $appointmentData['bookings'][0]['info'] = $this->getBookingInfo(
+            $appointmentData['bookings'][0]['customer'],
+            $appointmentData
+        );
+    }
+
+    /**
+     * @param int|string|null $customerId
+     */
+    protected function getReservationPayerId(Reservation $reservation, $customerId): ?int
+    {
+        /** @var Customer|null $booker */
+        $booker = $reservation->getBookedBy();
+
+        if (!$booker) {
+            return $customerId ? (int)$customerId : null;
+        }
+
+        /** @var Id|null $bookerId */
+        $bookerId = $booker->getId();
+
+        return $bookerId ? $bookerId->getValue() : null;
+    }
+
+    /**
+     * @param array<string, mixed> $appointmentData
+     *
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    private function setPackagePurchaseParties(array &$appointmentData, Reservation $reservation, Customer $user): void
+    {
+        /** @var PackageCustomer|null $packageCustomer */
+        $packageCustomer = $this->getRequestedPackageCustomer($appointmentData['bookings'][0]);
+
+        /** @var Id|null $bookerId */
+        $bookerId = $packageCustomer ? $packageCustomer->getBookedById() : null;
+
+        if (!$packageCustomer || !$bookerId) {
+            return;
+        }
+
+        /** @var UserRepository $userRepository */
+        $userRepository = $this->container->get('domain.users.repository');
+
+        $userId = $user->getId()->getValue();
+
+        $attendeeId = $packageCustomer->getCustomerId()->getValue();
+
+        try {
+            if ($userId === $bookerId->getValue()) {
+                /** @var Customer $attendee */
+                $attendee = $userRepository->getById($attendeeId);
+
+                $this->setAttendeeBookingData($appointmentData, $attendee, $userId);
+
+                $reservation->setBookedBy($user);
+            } elseif ($userId === $attendeeId) {
+                /** @var Customer $booker */
+                $booker = $userRepository->getById($bookerId->getValue());
+
+                $appointmentData['bookings'][0]['bookedById'] = $bookerId->getValue();
+
+                $reservation->setBookedBy($booker);
+            }
+        } catch (NotFoundException $e) {
+            return;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $booking
+     *
+     * @throws InvalidArgumentException
+     * @throws QueryExecutionException
+     */
+    private function getRequestedPackageCustomer(array $booking): ?PackageCustomer
+    {
+        if (!empty($booking['packageCustomerService']['id'])) {
+            /** @var PackageCustomerServiceRepository $packageCustomerServiceRepository */
+            $packageCustomerServiceRepository = $this->container->get('domain.bookable.packageCustomerService.repository');
+
+            /** @var Collection $packageCustomerServices */
+            $packageCustomerServices = $packageCustomerServiceRepository->getByCriteria(
+                ['ids' => [(int)$booking['packageCustomerService']['id']]]
+            );
+
+            /** @var PackageCustomerService $packageCustomerService */
+            foreach ($packageCustomerServices->getItems() as $packageCustomerService) {
+                return $packageCustomerService->getPackageCustomer();
+            }
+
+            return null;
+        }
+
+        if (!empty($booking['packageCustomerService']['packageCustomer']['id'])) {
+            /** @var PackageCustomerRepository $packageCustomerRepository */
+            $packageCustomerRepository = $this->container->get('domain.bookable.packageCustomer.repository');
+
+            try {
+                return $packageCustomerRepository->getById(
+                    (int)$booking['packageCustomerService']['packageCustomer']['id']
+                );
+            } catch (NotFoundException $e) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $customer
+     * @param array<string, mixed> $appointmentData
+     */
+    private function getBookingInfo(array $customer, array $appointmentData): ?string
+    {
+        $info = json_encode(
+            [
+                'firstName' => $customer['firstName'],
+                'lastName'  => $customer['lastName'],
+                'phone'     => !empty($customer['phone']) ? $customer['phone'] : null,
+                'locale'    => isset($appointmentData['locale']) ? $appointmentData['locale'] : null,
+                'timeZone'  => isset($appointmentData['timeZone']) ? $appointmentData['timeZone'] : null,
+                'urlParams' => !empty($appointmentData['urlParams']) ? $appointmentData['urlParams'] : null,
+            ]
+        );
+
+        return $info !== false ? $info : null;
+    }
+
+    /**
      * @param CommandResult $result
-     * @param int|null      $newUserId
+     * @param int[]         $newUserIds
      * @param string        $message
      * @param array         $data
      *
@@ -834,9 +1282,11 @@ abstract class AbstractReservationService implements ReservationServiceInterface
      *
      * @throws QueryExecutionException
      */
-    private function manageException($result, $newUserId, $message, $data)
+    private function manageException($result, array $newUserIds, $message, $data): void
     {
-        $this->deleteUserIfNew($newUserId);
+        foreach ($newUserIds as $newUserId) {
+            $this->deleteUserIfNew($newUserId);
+        }
 
         $result->setResult(CommandResult::RESULT_ERROR);
         $result->setMessage($message);
@@ -852,7 +1302,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
      * @throws ForbiddenFileUploadException
      * @throws InvalidArgumentException
      */
-    public function finalize($result, $reservation, $bookingType, $isCart)
+    public function finalize($result, $reservation, $bookingType, $isCart): void
     {
         /** @var CustomerApplicationService $customerApplicationService */
         $customerApplicationService = $this->container->get('application.user.customer.service');
@@ -864,7 +1314,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
 
         if (!$isAdmin) {
             $customerApplicationService->setWPUserForCustomer(
-                $reservation->getCustomer(),
+                $reservation->getPayer(),
                 $reservation->isNewUser()->getValue()
             );
         }
@@ -926,6 +1376,7 @@ abstract class AbstractReservationService implements ReservationServiceInterface
                     'payment'                  => $payment->toArray(),
                     'packageCustomerToken'     => $reservation->getPackageCustomer() && $reservation->getPackageCustomer()->getToken()
                         ? $reservation->getPackageCustomer()->getToken()->getValue() : null,
+                    'bookedBy'                 => $this->getBookedByResultData($reservation),
                 ]
             );
 
@@ -1015,9 +1466,24 @@ abstract class AbstractReservationService implements ReservationServiceInterface
                     'isNewUser' => $isNewUserFlag,
                     'packageCustomerToken' => $reservation->getPackageCustomer() && $reservation->getPackageCustomer()->getToken()
                         ? $reservation->getPackageCustomer()->getToken()->getValue() : null,
+                    'bookedBy'  => $this->getBookedByResultData($reservation),
                 ]
             )
         );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function getBookedByResultData(Reservation $reservation): ?array
+    {
+        return $reservation->getBookedBy() ? array_merge(
+            $reservation->getBookedBy()->toArray(),
+            [
+                'locale'   => $reservation->getLocale()->getValue(),
+                'timeZone' => $reservation->getTimeZone()->getValue(),
+            ]
+        ) : null;
     }
 
     /**

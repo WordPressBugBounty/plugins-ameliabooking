@@ -87,6 +87,12 @@ class GetCustomersCommandHandler extends CommandHandler
                     $allowedCustomerIds
                 );
 
+            // The repository treats an empty customer filter as "no filter", which would list every
+            // customer. Restrict to a non-existent id so a provider with no allowed customers gets none.
+            if (empty($params['customers'])) {
+                $params['customers'] = [0];
+            }
+
             $countParams['customers'] = $params['customers'];
         }
 

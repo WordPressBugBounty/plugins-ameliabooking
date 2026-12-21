@@ -3,7 +3,7 @@
 Plugin Name: Amelia
 Plugin URI: https://wpamelia.com/
 Description: Amelia is a simple yet powerful automated booking specialist, working 24/7 to make sure your customers can make appointments and events even while you sleep!
-Version: 2.4.16
+Version: 2.4.17
 Author: Melograno Ventures
 Author URI: https://melograno.io/
 Text Domain: ameliabooking
@@ -130,7 +130,7 @@ if (!defined('AMELIA_LOGIN_URL')) {
 
 // Const for Amelia version
 if (!defined('AMELIA_VERSION')) {
-    define('AMELIA_VERSION', '2.4.16');
+    define('AMELIA_VERSION', '2.4.17');
 }
 
 // Const for site URL
@@ -1288,6 +1288,25 @@ class Plugin
         if (!file_exists($mcpServerPath)) {
             return;
         }
+
+        // Only Amelia users (admins, managers, employees, customers) can have Amelia tools. Skipping
+        // everyone else avoids the native-bridge probe below, which builds the Amelia container and
+        // runs ability permission checks, on every wp-admin page load.
+        if (!current_user_can('amelia_read_menu')) {
+            return;
+        }
+
+        // Ensure window.wpApiSettings ({ root, nonce }) is populated on every WP admin screen.
+        wp_enqueue_script('wp-api-request');
+        wp_add_inline_script(
+            'wp-api-request',
+            'window.wpAmeliaAngieConfig = ' . wp_json_encode(
+                array(
+                    'hasNativeWpAbilities' => \AmeliaBooking\Infrastructure\WP\MCP\AmeliaMcpBootstrap::isNativeAngieBridgeReady(),
+                )
+            ) . ';',
+            'after'
+        );
 
         wp_enqueue_script_module(
             'amelia-angie-mcp',

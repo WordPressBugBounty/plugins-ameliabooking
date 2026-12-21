@@ -7,6 +7,8 @@
 
 namespace AmeliaBooking\Infrastructure\WP\Http;
 
+use AmeliaVendor\Psr\Http\Message\ResponseInterface;
+
 /**
  * Class RequestFinisher
  *
@@ -21,6 +23,18 @@ namespace AmeliaBooking\Infrastructure\WP\Http;
  */
 class RequestFinisher
 {
+    /** @var bool */
+    private static $hasDeferredWork = false;
+
+    /**
+     * False where no client is waiting for a response (WP-CLI, cron), or where the shutdown action
+     * the work would be queued on is already running.
+     */
+    public static function canDeferUntilAfterResponse(): bool
+    {
+        return PHP_SAPI !== 'cli' && !wp_doing_cron() && !did_action('shutdown');
+    }
+
     /**
      * Run $work after the response has been sent to the client.
      *
@@ -31,8 +45,10 @@ class RequestFinisher
      *
      * @return void
      */
-    public static function deferUntilAfterResponse(callable $work)
+    public static function deferUntilAfterResponse(callable $work): void
     {
+        self::$hasDeferredWork = true;
+
         add_action(
             'shutdown',
             function () use ($work) {
@@ -53,11 +69,53 @@ class RequestFinisher
     }
 
     /**
+     * Only php-fpm and LiteSpeed can close the connection before the deferred work runs. Elsewhere the client
+     * takes the response as complete once it has the declared length, and "Connection: close" keeps it from
+     * sending its next request down a connection that is still busy with that work.
+     */
+    public static function declareLengthIfDeferred(ResponseInterface $response): ResponseInterface
+    {
+        $bodySize = $response->getBody()->getSize();
+
+        if (
+            !self::$hasDeferredWork ||
+            $bodySize === null ||
+            $response->hasHeader('Content-Length') ||
+            headers_sent() ||
+            ob_get_length()
+        ) {
+            return $response;
+        }
+
+        // a compressed body has another length, so this one response goes out uncompressed
+        if (
+            self::isOn(ini_get('zlib.output_compression')) &&
+            @ini_set('zlib.output_compression', '0') === false
+        ) {
+            return $response;
+        }
+
+        return $response
+            ->withHeader('Content-Length', (string)$bodySize)
+            ->withHeader('Connection', 'close');
+    }
+
+    /**
+     * @param string|false $iniValue
+     */
+    private static function isOn($iniValue): bool
+    {
+        $value = strtolower((string)$iniValue);
+
+        return $value === 'on' || (int)$value > 0;
+    }
+
+    /**
      * Send everything buffered so far and let the client go.
      *
      * @return void
      */
-    public static function finishRequest()
+    public static function finishRequest(): void
     {
         // The client is gone once the response is flushed, so the remaining work must not be killed with it.
         ignore_user_abort(true);
@@ -70,10 +128,12 @@ class RequestFinisher
 
         @flush();
 
-        // Only php-fpm can actually close the connection early. Elsewhere the Content-Length header set by the
-        // webhook controller is what tells the provider the response is complete.
+        // Only php-fpm and LiteSpeed can actually close the connection early. Elsewhere the Content-Length
+        // header set by the webhook controller is what tells the provider the response is complete.
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
         }
     }
 }

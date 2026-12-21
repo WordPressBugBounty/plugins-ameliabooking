@@ -1527,7 +1527,7 @@ class EventApplicationService
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function getEventsByCriteria($params, $criteria, $limit)
+    public function getEventsByCriteria($params, $criteria, $limit): Collection
     {
         /** @var EventRepository $eventRepository */
         $eventRepository = $this->container->get('domain.booking.event.repository');
@@ -1699,6 +1699,10 @@ class EventApplicationService
                 /** @var CustomerBooking $customerBooking */
                 foreach ($eventBookings->getItems() as $customerBooking) {
                     $customerIds[] = $customerBooking->getCustomerId()->getValue();
+
+                    if ($customerBooking->getBookedById()) {
+                        $customerIds[] = $customerBooking->getBookedById()->getValue();
+                    }
                 }
             }
 
@@ -1712,6 +1716,13 @@ class EventApplicationService
                     $customer = $customers->getItem($customerBooking->getCustomerId()->getValue());
 
                     $customerBooking->setCustomer($customer);
+
+                    if (
+                        $customerBooking->getBookedById() &&
+                        $customers->keyExists($customerBooking->getBookedById()->getValue())
+                    ) {
+                        $customerBooking->setBookedBy($customers->getItem($customerBooking->getBookedById()->getValue()));
+                    }
                 }
             }
         }

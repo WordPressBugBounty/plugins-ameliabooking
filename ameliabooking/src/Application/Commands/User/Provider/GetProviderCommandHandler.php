@@ -5,6 +5,7 @@ namespace AmeliaBooking\Application\Commands\User\Provider;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Entities;
@@ -38,7 +39,7 @@ class GetProviderCommandHandler extends CommandHandler
      * @throws QueryExecutionException
      * @throws InvalidArgumentException
      */
-    public function handle(GetProviderCommand $command)
+    public function handle(GetProviderCommand $command): CommandResult
     {
         /** @var int $providerId */
         $providerId = (int)$command->getField('id');
@@ -274,6 +275,8 @@ class GetProviderCommandHandler extends CommandHandler
         $providerArray = apply_filters('amelia_get_provider_filter', $providerArray);
 
         do_action('amelia_get_provider', $providerArray);
+
+        $providerArray = SecretSettings::forProviderResponse($providerArray);
 
         $result->setResult(CommandResult::RESULT_SUCCESS);
         $result->setMessage('Successfully retrieved user.');

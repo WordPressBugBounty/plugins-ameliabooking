@@ -120,7 +120,11 @@ class GetEventBookingCommandHandler extends CommandHandler
 
         $booking = array_values($bookings)[0];
 
-        if ($user && $user->getType() === Entities::CUSTOMER && $booking['customerId'] !== $user->getId()->getValue()) {
+        if (
+            $user &&
+            $user->getType() === Entities::CUSTOMER &&
+            !in_array($user->getId()->getValue(), [$booking['customerId'], $booking['bookedById'] ?? null], true)
+        ) {
             throw new AccessDeniedException('You are not allowed to read event booking');
         }
 
@@ -276,6 +280,11 @@ class GetEventBookingCommandHandler extends CommandHandler
                 'lastName' => $booking['customer']['lastName'],
                 'note' => $booking['customer']['note']
             ],
+            'bookedBy' => !empty($booking['bookedBy']) ? [
+                'id'        => $booking['bookedBy']['id'],
+                'firstName' => $booking['bookedBy']['firstName'],
+                'lastName'  => $booking['bookedBy']['lastName'],
+            ] : null,
             'code' => !empty($booking['token']) ? substr($booking['token'], 0, 5) : '',
             'event' => $eventArray,
             'payment' => [

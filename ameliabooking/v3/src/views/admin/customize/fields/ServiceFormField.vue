@@ -20,6 +20,8 @@
           : {}
       "
       :multiple-prices-label="labelsDisplay('from')"
+      :ratings="serviceRatings"
+      :rating-labels="amLabels"
       @change="changeService"
     ></AmAdvancedSelect>
   </el-form-item>
@@ -29,6 +31,10 @@
 import AmAdvancedSelect from '../../../_components/advanced-select/AmAdvancedSelect.vue'
 import { computed, inject, reactive, ref } from 'vue'
 import { useReactiveCustomize } from '../../../../assets/js/admin/useReactiveCustomize.js'
+import {
+  usePreviewRating,
+  usePreviewRatingTargets,
+} from '../../../../assets/js/admin/previewRatings.js'
 
 let langKey = inject('langKey')
 let amLabels = inject('labels')
@@ -182,6 +188,30 @@ let categoryOptions = ref([
     ],
   },
 ])
+
+// * Ratings & Reviews
+const amSettings = inject('settings')
+
+let features = inject('features', ref({}))
+
+let serviceRatings = computed(() => {
+  let ratings = {}
+
+  if (
+    !(amCustomize.value[pageRenderKey.value].initStep.options.rating?.visibility ?? true) ||
+    !usePreviewRatingTargets(features.value, amSettings).service
+  ) {
+    return ratings
+  }
+
+  categoryOptions.value.forEach((category) => {
+    category.serviceList.forEach((service) => {
+      ratings[service.id] = usePreviewRating(service.id)
+    })
+  })
+
+  return ratings
+})
 
 let multipleServicePricesOptions = computed(() => {
   let obj = {}

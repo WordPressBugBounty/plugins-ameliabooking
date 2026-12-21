@@ -715,7 +715,10 @@ function useAppointmentExtrasAmount(service, appointments) {
 }
 
 function setPreferredEntitiesData(bookings, store, serviceId, chosenEmployees) {
-  let allEmployeesIds = getAllEntitiesIds(bookings, 'e')
+  let isPackage = !!useCartItem(store).packageId
+
+  let allEmployeesIds =
+    isPackage && bookings.providerId ? [bookings.providerId] : getAllEntitiesIds(bookings, 'e')
 
   let locationsIds = getAllEntitiesIds(bookings, 'l')
 
@@ -766,12 +769,12 @@ function setPreferredEntitiesData(bookings, store, serviceId, chosenEmployees) {
       } else if (!locationsIds.length && !isSingleEmployee) {
         booking.locationId = null
 
-        for (let i = 0; i < employeesIds.length; i++) {
+        outsideLoop: for (let i = 0; i < employeesIds.length; i++) {
           for (let j = 0; j < bookings.slots[booking.date][booking.time].length; j++) {
             if (bookings.slots[booking.date][booking.time][j].e === employeesIds[i]) {
               booking.providerId = employeesIds[i]
 
-              break
+              break outsideLoop
             }
           }
         }
@@ -849,7 +852,9 @@ function setPreferredEntitiesData(bookings, store, serviceId, chosenEmployees) {
         }
       }
 
-      store.commit('booking/setMultipleAppointmentsServiceProvider', booking.providerId)
+      if (!isPackage) {
+        store.commit('booking/setMultipleAppointmentsServiceProvider', booking.providerId)
+      }
 
       let slots = store.getters['booking/getMultipleAppointmentsSlots']
 

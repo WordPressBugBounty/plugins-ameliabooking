@@ -19,7 +19,7 @@ class PackagesCustomersTable extends AbstractDatabaseTable
      * @return string
      * @throws InvalidArgumentException
      */
-    public static function buildTable()
+    public static function buildTable(): string
     {
         $table = self::getTableName();
 
@@ -41,7 +41,9 @@ class PackagesCustomersTable extends AbstractDatabaseTable
                   `couponId` INT(11) DEFAULT NULL,
                   `token` VARCHAR({$token}) NULL,
                   `ivyEntryId` INT(11) DEFAULT NULL,
-                  PRIMARY KEY (`id`)
+                  `bookedById` INT(11) NULL,
+                  PRIMARY KEY (`id`),
+                  KEY `bookedById` (`bookedById`)
                 ) {$charsetCollate};";
     }
 }

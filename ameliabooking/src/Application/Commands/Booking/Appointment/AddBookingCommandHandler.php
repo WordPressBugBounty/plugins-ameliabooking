@@ -6,7 +6,6 @@ use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Application\Services\Reservation\AbstractReservationService;
-use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Common\Exceptions\AuthorizationException;
 use AmeliaBooking\Domain\Common\Exceptions\InvalidArgumentException;
 use AmeliaBooking\Domain\Entity\Booking\Reservation;
@@ -103,19 +102,16 @@ class AddBookingCommandHandler extends CommandHandler
         // booked on the customer's behalf (admin or manager, or an API call), not by the customer
         $isBackendPackageBooking = $isPackageBooking && $command->isValidApiCall();
 
+        /** @var AbstractUser|null $packageBookingUser */
+        $packageBookingUser = null;
+
         // package appointment booking is available only for logged in users (WP dashboard or panel),
         // or for an API call, which is already authenticated by its key
         if ($isPackageBooking && !$command->isValidApiCall()) {
             if ($command->getToken()) {
-                /** @var UserApplicationService $userAS */
-                $userAS = $this->container->get('application.user.service');
-
                 try {
                     /** @var AbstractUser $user */
-                    $user = $userAS->authorization(
-                        $command->getToken(),
-                        Entities::CUSTOMER
-                    );
+                    $user = $command->authorize(Entities::CUSTOMER);
                 } catch (AuthorizationException $e) {
                     $result = new CommandResult();
 
@@ -159,6 +155,8 @@ class AddBookingCommandHandler extends CommandHandler
                 true
             );
 
+            $packageBookingUser = $user;
+
             $appointmentData['payment'] = null;
         }
 
@@ -201,8 +199,10 @@ class AddBookingCommandHandler extends CommandHandler
             /** @var HelperService $helperService */
             $helperService = $this->container->get('application.helper.service');
 
-            /** @var AbstractUser $customer */
-            $customer = $reservation->getCustomer();
+            /** @var AbstractUser|null $customer */
+            $customer = $packageBookingUser && $packageBookingUser->getType() === AbstractUser::USER_ROLE_CUSTOMER
+                ? $packageBookingUser
+                : $reservation->getPayer();
 
             if ($customer && $customer->getEmail() && $customer->getEmail()->getValue()) {
                 /** @var Id|null $customerId */

@@ -40,6 +40,11 @@
           </span>
         </div>
       </div>
+      <!-- Service Rating -->
+      <div v-if="serviceRating" class="am-fcis__header-rating">
+        <AmRatingSummary :rating="serviceRating" variant="full" :labels="amLabels" />
+      </div>
+      <!-- /Service Rating -->
       <div
         v-if="
           customizeOptions.serviceCategory.visibility ||
@@ -233,6 +238,12 @@
                       </div>
                       <div class="am-fcis__info-employee__name">
                         {{ employee.firstName }} {{ employee.lastName }}
+                        <AmRatingSummary
+                          v-if="employeeRating(employee.id)"
+                          class="am-fcis__info-employee__rating"
+                          :rating="employeeRating(employee.id)"
+                          :labels="amLabels"
+                        />
                       </div>
                     </div>
                     <div
@@ -246,7 +257,17 @@
                     </div>
                   </div>
                 </template>
-                <template #default></template>
+                <template #default>
+                  <div
+                    v-if="useDescriptionVisibility(employee.description)"
+                    class="am-fcis__info-employee__details"
+                  >
+                    <div
+                      class="am-fcis__info-employee__description"
+                      v-html="employee.description"
+                    ></div>
+                  </div>
+                </template>
               </AmCollapseItem>
             </AmCollapse>
           </div>
@@ -376,18 +397,21 @@ import Content from '../../../common/CatalogFormConstruction/Content/Content.vue
 import Header from '../../../common/CatalogFormConstruction/Header/Header.vue'
 import AmButton from '../../../_components/button/AmButton.vue'
 import AmDialog from '../../../_components/dialog/AmDialog.vue'
+import AmRatingSummary from '../../../_components/rating/AmRatingSummary.vue'
 
 // * Vue
-import { ref, inject, computed, onMounted, onBeforeUnmount, watchEffect } from 'vue'
+import { ref, inject, computed, onMounted, onBeforeUnmount, watch, watchEffect } from 'vue'
 
 // * Composables
 import { useFormattedPrice } from '../../../../assets/js/common/formatting.js'
+import { useDescriptionVisibility } from '../../../../assets/js/common/helper'
 import {
   amCardColors,
   useColorTransparency,
 } from '../../../../assets/js/common/colorManipulation.js'
 import { usePackageAmount } from '../../../../assets/js/public/package.js'
 import { useReactiveCustomize } from '../../../../assets/js/admin/useReactiveCustomize.js'
+import { useRatingTargets } from '../../../../assets/js/public/ratings.js'
 import AmCollapse from '../../../_components/collapse/AmCollapse.vue'
 import AmCollapseItem from '../../../_components/collapse/AmCollapseItem.vue'
 
@@ -536,6 +560,40 @@ let serviceEmployees = ref([
     price: 45,
   },
 ])
+
+// * Ratings
+const amSettings = inject('settings')
+
+let ratingTargets = computed(() => useRatingTargets(amSettings))
+
+// Read through amCustomize: customizeOptions keeps the same object when an option changes
+let ratingVisibility = computed(
+  () =>
+    (amCustomize.value.cbf.categoryService.options.rating?.visibility ?? true) &&
+    !!features.value.ratingsReviews,
+)
+
+const sampleEmployeeRatings = [
+  { averageRating: 4.8, reviewCount: 24 },
+  { averageRating: 4.5, reviewCount: 9 },
+  { averageRating: 5, reviewCount: 3 },
+  { averageRating: 4.2, reviewCount: 14 },
+  { averageRating: 4.9, reviewCount: 41 },
+]
+
+let serviceRating = computed(() =>
+  ratingVisibility.value && ratingTargets.value.service
+    ? { averageRating: 4.7, reviewCount: 31 }
+    : null,
+)
+
+function employeeRating(employeeId) {
+  if (!ratingVisibility.value || !ratingTargets.value.employee) {
+    return null
+  }
+
+  return sampleEmployeeRatings[(employeeId - 1) % sampleEmployeeRatings.length]
+}
 
 function employeeImage(employee) {
   if (employee.pictureFullPath) return { backgroundImage: `url(${employee.pictureFullPath})` }
@@ -844,6 +902,7 @@ let cssVars = computed(() => {
   return {
     '--am-c-fcis-success-op20': useColorTransparency(amColors.value.colorSuccess, 0.2),
     '--am-c-fcis-primary-op20': useColorTransparency(amColors.value.colorPrimary, 0.2),
+    '--am-c-primary-op05': useColorTransparency(amColors.value.colorPrimary, 0.05),
     '--am-c-fcis-text-op80': useColorTransparency(amColors.value.colorMainText, 0.8),
     '--am-c-fcis-text-op03': useColorTransparency(amColors.value.colorMainText, 0.03),
     '--am-c-fcis-btn-op50': useColorTransparency(amColors.value.colorBtnSec, 0.5),
@@ -990,6 +1049,16 @@ export default {
 
         &-bottom {
           padding: 0 0 16px;
+        }
+
+        &-rating {
+          display: flex;
+          margin: -8px 0 0;
+          padding: 0 0 16px;
+
+          .am-rating {
+            color: var(--am-c-fcis-header-text);
+          }
         }
       }
 
@@ -1303,6 +1372,12 @@ export default {
             line-height: 19px;
           }
 
+          &__rating {
+            margin: 0 0 0 8px;
+            vertical-align: middle;
+            color: var(--am-c-fcis-text);
+          }
+
           &__price {
             display: flex;
             align-items: center;
@@ -1317,6 +1392,12 @@ export default {
             padding: 0 8px;
             border-radius: 12px;
             margin: 0 0 0 12px;
+          }
+
+          &__details {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
           }
 
           &__description {

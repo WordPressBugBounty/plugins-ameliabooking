@@ -28,9 +28,16 @@
               <div v-else :id="getPackageDateId(pack[0])" class="am-sc__date">
                 {{ `${amLabels.package_book_expiration} ${amLabels.package_book_unlimited}` }}
               </div>
+              <div v-if="packageBookingPartyText(pack[1])" class="am-sc__date">
+                {{ packageBookingPartyText(pack[1]) }}
+              </div>
             </div>
             <el-popover
-              v-if="!licence.isStarter && amSettings.featuresIntegrations.invoices.enabled"
+              v-if="
+                !licence.isStarter &&
+                amSettings.featuresIntegrations.invoices.enabled &&
+                !packagePaidByAnotherPerson(pack[1])
+              "
               ref="editRef"
               :visible="editPopVisible[index]"
               :persistent="false"
@@ -155,6 +162,10 @@ import { getFrontedFormattedDate } from '../../../../../../assets/js/common/date
 import { useColorTransparency } from '../../../../../../assets/js/common/colorManipulation'
 import httpClient from '../../../../../../plugins/axios'
 import { createFileUrlFromResponse } from '../../../../../../assets/js/common/helper'
+import {
+  useBookedByText,
+  useBookedForText,
+} from '../../../../../../assets/js/public/bookingForAnotherPerson'
 import { useStore } from 'vuex'
 import AmButton from '@/views/_components/button/AmButton.vue'
 
@@ -277,6 +288,26 @@ function syncEditPopVisible() {
     ? props.packages
     : Object.entries(props.packages || {})
   editPopVisible.value = packages.map((_, index) => editPopVisible.value[index] || false)
+}
+
+let profileId = computed(() => Number(store.getters['auth/getProfile']?.id))
+
+function packagePaidByAnotherPerson(pack) {
+  return !!pack.packageData.bookedById && Number(pack.packageData.bookedById) !== profileId.value
+}
+
+function packageBookingPartyText(pack) {
+  if (packagePaidByAnotherPerson(pack)) {
+    return useBookedByText(amLabels.value, pack.packageData.bookedBy)
+  }
+
+  let customer = pack.packageData.customer
+
+  if (!customer || Number(customer.id) === profileId.value) {
+    return ''
+  }
+
+  return useBookedForText(amLabels.value, customer)
 }
 
 function getPackageBaseId(id) {

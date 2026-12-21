@@ -43,7 +43,11 @@
       :labels="amLabels"
       :parent-width="componentWidth"
       :keyboard-selection-disabled="keyboardSelectionDisabled"
-      :info-btn-visibility="!!employee.description && customizeOptions.moreBtn.visibility"
+      :rating="employeeRating(employee.id)"
+      :info-btn-visibility="
+        (!!employee.description || !!employeeRating(employee.id)) &&
+        customizeOptions.moreBtn.visibility
+      "
       @select-item="selectEmployee(employee)"
       @trigger-info-popup="
         () => {
@@ -63,6 +67,7 @@
     :item="selectedEmployee"
     :item-name="`${selectedEmployee.firstName} ${selectedEmployee.lastName}`"
     :is-person="true"
+    :rating="employeeRating(selectedEmployee.id)"
   />
   <!-- /More Info -->
 </template>
@@ -86,6 +91,7 @@ import useAction from '../../../../assets/js/public/actions'
 import { useResponsiveClass } from '../../../../assets/js/common/responsive'
 import { useElementSize } from '@vueuse/core'
 import { defaultCustomizeSettings } from '../../../../assets/js/common/defaultCustomize'
+import { useEntityRating, useRatingTargets } from '../../../../assets/js/public/ratings'
 
 // * Store
 const store = useStore()
@@ -174,6 +180,16 @@ const { footerBtnDisabledUpdater } = inject('changingStepsFunctions', {
 let customizeOptions = computed(
   () => amCustomize.employeeStep?.options || defaultCustomizeSettings.sbsNew.employeeStep.options,
 )
+
+// * Ratings & Reviews
+let ratingVisibility = computed(
+  () =>
+    (customizeOptions.value.rating?.visibility ?? true) && useRatingTargets(amSettings).employee,
+)
+
+function employeeRating(employeeId) {
+  return ratingVisibility.value ? useEntityRating('employee', employeeId) : null
+}
 
 // * Any Employee
 let anyEmployee = computed(() => !store.getters['booking/getEmployeeId'])

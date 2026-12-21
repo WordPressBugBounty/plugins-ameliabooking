@@ -86,4 +86,49 @@ PEM
     ): string {
         return implode("\n", ['amelia-oauth-handoff-v2', $call, $adminAjaxUrl, $handoff, $accessToken]);
     }
+
+    /**
+     * Verifies a Square webhook forwarded by the Amelia middleware. The signature binds the payload to
+     * this site's admin-ajax URL, the target route, the Square merchant, the event ID and a timestamp.
+     */
+    public static function verifyMiddlewareSquareWebhook(
+        string $call,
+        string $adminAjaxUrl,
+        string $merchantId,
+        string $eventId,
+        int $timestamp,
+        string $dataJson,
+        string $signature
+    ): bool {
+        return self::verifySignature(
+            self::middlewareSquareWebhookPayload($call, $adminAjaxUrl, $merchantId, $eventId, $timestamp, $dataJson),
+            'middleware',
+            $signature
+        );
+    }
+
+    /**
+     * The exact string the middleware signs (SquareService::signedWebhookPayload there).
+     */
+    public static function middlewareSquareWebhookPayload(
+        string $call,
+        string $adminAjaxUrl,
+        string $merchantId,
+        string $eventId,
+        int $timestamp,
+        string $dataJson
+    ): string {
+        return implode(
+            "\n",
+            [
+                'amelia-square-webhook-v1',
+                $call,
+                $adminAjaxUrl,
+                $merchantId,
+                $eventId,
+                (string)$timestamp,
+                hash('sha256', $dataJson),
+            ]
+        );
+    }
 }

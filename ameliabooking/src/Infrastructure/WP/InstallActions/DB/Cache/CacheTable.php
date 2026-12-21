@@ -33,7 +33,7 @@ class CacheTable extends AbstractDatabaseTable
                    `id` int(11) NOT NULL AUTO_INCREMENT,
                    `name` VARCHAR(255) NOT NULL,
                    `paymentId` INT(11) DEFAULT NULL,
-                   `data` TEXT NULL DEFAULT NULL,
+                   `data` MEDIUMTEXT NULL DEFAULT NULL,
                     PRIMARY KEY (`id`)
                 ) {$charsetCollate};";
     }

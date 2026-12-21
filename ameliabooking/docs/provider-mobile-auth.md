@@ -98,7 +98,7 @@ context is forced by the route.
 
 | Operation                | Method & path                                | Body         | Scoping |
 | ------------------------ | -------------------------------------------- | ------------ | ------- |
-| List appointments        | `GET /mobile/v1/appointments`                | —            | server forces the token provider; client `providerId` / `providers` are stripped |
+| List appointments        | `GET /mobile/v1/appointments`                | —            | server forces the token provider; client `providerId` / `providers` are stripped; each appointment has `appointmentTags` (`[{ id, name, color, entityType }]`; empty when the `appointmentTags` feature is off) |
 | Appointment detail       | `GET /mobile/v1/appointments/{id}`           | —            | provider-checked |
 | Update appt. status       | `POST /mobile/v1/appointments/status/{id}`   | `{ status }` | provider-checked; returns new status in `data.status` |
 | Edit appointment         | `POST /mobile/v1/appointments/{id}`          | the appointment as the web panel sends it: `{ bookings, removedBookings, bookingStart, timeZone?, serviceId, providerId, locationId, notifyParticipants, … }` | same handler as the web update; provider-checked (own appointments, `allowWriteAppointments`); a booking without `status` gets the service default |
@@ -106,6 +106,7 @@ context is forced by the route.
 | Event detail             | `GET /mobile/v1/events/{id}`                 | —            | provider-scoped |
 | Filter entities          | `GET /mobile/v1/entities`                    | —            | mobile-provider; `types` e.g. `categories,employees,locations,packages` |
 | Filter customers         | `GET /mobile/v1/customers`                   | —            | provider-scoped; `page`, `limit`, `search`, `skipCount` |
+| Customer note            | `POST /mobile/v1/customers/{id}/note`        | `{ note }`   | same command as the web route; admin/manager, or employee with `allowWriteCustomers` (and, without `allowReadAllCustomers`, only their own customers); `""` clears it; the app shows it when `/mobile/v1/settings` has `permissions.editCustomerNote` |
 
 ### Pagination (for infinite scroll / load-on-scroll)
 

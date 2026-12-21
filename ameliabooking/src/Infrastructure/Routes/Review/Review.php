@@ -3,6 +3,7 @@
 namespace AmeliaBooking\Infrastructure\Routes\Review;
 
 use AmeliaBooking\Application\Controller\Review\DeleteReviewController;
+use AmeliaBooking\Application\Controller\Review\GetPublicRatingsController;
 use AmeliaBooking\Application\Controller\Review\GetPublicReviewController;
 use AmeliaBooking\Application\Controller\Review\GetReviewAggregatesController;
 use AmeliaBooking\Application\Controller\Review\GetReviewStatsController;
@@ -36,5 +37,7 @@ class Review
         $app->get('/reviews/public/{token}', GetPublicReviewController::class);
 
         $app->post('/reviews/public/{token}', SubmitPublicReviewController::class);
+
+        $app->get('/reviews/ratings', GetPublicRatingsController::class);
     }
 }

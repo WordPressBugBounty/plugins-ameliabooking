@@ -572,6 +572,49 @@ class AbstractRepository
     }
 
     /**
+     * @param array<int|string, int|string> $customerIds
+     * @param array<string, mixed>          $params
+     */
+    protected function getCustomersOrBookersWhere(
+        string $alias,
+        array $customerIds,
+        array &$params,
+        string $prefix = ':customerOrBooker'
+    ): string {
+        $ids = $this->bindIds($prefix, $customerIds, $params);
+
+        return "({$alias}.customerId IN ({$ids}) OR {$alias}.bookedById IN ({$ids}))";
+    }
+
+    /**
+     * @param array<int|string, int|string> $payerIds
+     * @param array<string, mixed>          $params
+     */
+    protected function getPayersWhere(string $alias, array $payerIds, array &$params): string
+    {
+        $ids = $this->bindIds(':payer', $payerIds, $params);
+
+        return "({$alias}.bookedById IN ({$ids}) OR ({$alias}.bookedById IS NULL AND {$alias}.customerId IN ({$ids})))";
+    }
+
+    /**
+     * @param array<int|string, int|string> $values
+     * @param array<string, mixed>          $params
+     */
+    private function bindIds(string $prefix, array $values, array &$params): string
+    {
+        $placeholders = [];
+
+        foreach (array_values($values) as $index => $value) {
+            $placeholders[] = $prefix . $index;
+
+            $params[$prefix . $index] = (int)$value;
+        }
+
+        return implode(', ', $placeholders);
+    }
+
+    /**
      * @param String $primaryTable
      * @param String $primaryColumn
      * @param String $corruptedTable

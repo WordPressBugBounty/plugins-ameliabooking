@@ -141,12 +141,12 @@ class SquareService extends AbstractPaymentService implements PaymentServiceInte
         return $apiResponse->isSuccess() ? $apiResponse->getResult()->getLocation() : null;
     }
 
-    public function preparePaymentRequest($data, $amount, $reservation, $additionalInformation)
+    public function preparePaymentRequest($data, $amount, $reservation, $additionalInformation): ?ApiResponse
     {
         $bookingId = $reservation->getBooking() && $reservation->getBooking()->getId() ?
             $reservation->getBooking()->getId()->getValue() : '';
 
-        $customer = $reservation->getCustomer();
+        $customer = $reservation->getPayer();
         $customerEmail = '';
         if ($customer && $customer->getEmail() && $customer->getEmail()->getValue()) {
             $customerEmail = $customer->getEmail()->getValue();

@@ -71,6 +71,15 @@
           </AmCheckBox>
         </el-form-item>
 
+        <BookingForAnotherPerson
+          v-if="bookingForAnotherPersonEnabled"
+          store-module="booking"
+          :labels="amLabels"
+          :email-visible="amCustomize.infoStep.options.email.visibility"
+          :phone-visible="amCustomize.infoStep.options.phone.visibility"
+          :phone-error="attendeePhoneError"
+        />
+
         <!-- Custom Fields TODO - validation for custom fields isn't set-->
         <template v-if="availableCustomFields && allCustomFields">
           <el-form-item
@@ -265,6 +274,7 @@ import AmAddressInput from '../../../_components/address-input/AmAddressInput.vu
 import PaymentOnSite from '../../Parts/Payment/PaymentOnSite.vue'
 import PaymentWc from '../../Parts/Payment/PaymentWc.vue'
 import BookingSkeleton from '../../Parts/BookingSkeleton.vue'
+import BookingForAnotherPerson from '../../Parts/BookingForAnotherPerson.vue'
 import moment from 'moment'
 import {
   ref,
@@ -293,6 +303,13 @@ import { useFacebookAuthorizationCode } from '../../../../assets/js/public/faceb
 import { mapAddressComponentsForXML } from '../../../../assets/js/common/helper'
 import { useIvyMapping } from '../../../../assets/js/public/ivy'
 import { getInternationalPhoneValue } from '../../../../assets/js/common/phone'
+import {
+  useBookingForAnotherPersonEnabled,
+  useBookingForAnotherPersonActive,
+  useCustomerCustomFieldModel,
+  useAttendeeFormData,
+  useAttendeeFormRules,
+} from '../../../../assets/js/public/bookingForAnotherPerson'
 
 let props = defineProps({
   globalClass: {
@@ -557,6 +574,19 @@ let rules = ref({
   ],
 })
 
+let bookingForAnotherPersonEnabled = useBookingForAnotherPersonEnabled()
+
+let { rules: attendeeRules, phoneError: attendeePhoneError } = useAttendeeFormRules(
+  store,
+  'booking',
+  amLabels.value,
+)
+
+if (bookingForAnotherPersonEnabled) {
+  Object.assign(infoFormData.value, useAttendeeFormData(store, 'booking'))
+  Object.assign(rules.value, attendeeRules)
+}
+
 let refOnSiteBooking = ref(null)
 
 let refWcBooking = ref(null)
@@ -765,6 +795,10 @@ watchEffect(() => {
 let visibilityFlags = ref({})
 
 function checkCustomerCustomFieldVisibility(cf) {
+  if (cf.saveType === 'customer' && useBookingForAnotherPersonActive(store, 'booking')) {
+    return true
+  }
+
   if (
     cf.saveType === 'customer' &&
     loggedInUser.value &&
@@ -855,12 +889,25 @@ onMounted(() => {
   }
 
   Object.keys(availableCustomFields.value).forEach((id) => {
-    infoFormData.value['cf' + id] = computed({
+    let bookingCustomFieldModel = {
       get: () => store.state.booking.appointment.bookings[0].customFields[id].value,
       set: (val) => {
         store.state.booking.appointment.bookings[0].customFields[id].value = val
       },
-    })
+    }
+
+    let customField = allCustomFields.value.find((cf) => String(cf.id) === String(id))
+
+    infoFormData.value['cf' + id] =
+      customField && customField.saveType === 'customer'
+        ? useCustomerCustomFieldModel(
+            store,
+            'booking',
+            id,
+            customField.type,
+            bookingCustomFieldModel,
+          )
+        : computed(bookingCustomFieldModel)
 
     // * Placeholder implementation for custom input and textarea
     if (

@@ -12,7 +12,9 @@ use AmeliaBooking\Application\Services\CustomField\AbstractCustomFieldApplicatio
 use AmeliaBooking\Application\Services\Helper\HelperService;
 use AmeliaBooking\Application\Services\Location\AbstractLocationApplicationService;
 use AmeliaBooking\Application\Services\Resource\AbstractResourceApplicationService;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Application\Services\Tax\TaxApplicationService;
+use AmeliaBooking\Application\Services\TimeSlot\TimeSlotService as ApplicationTimeSlotService;
 use AmeliaBooking\Application\Services\User\ProviderApplicationService;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Collection\Collection;
@@ -43,6 +45,7 @@ use AmeliaBooking\Infrastructure\Repository\Booking\Appointment\CustomerBookingR
 use AmeliaBooking\Infrastructure\Repository\Booking\Event\EventRepository;
 use AmeliaBooking\Infrastructure\Repository\Booking\Event\EventTagsRepository;
 use AmeliaBooking\Infrastructure\Repository\Coupon\CouponRepository;
+use AmeliaBooking\Infrastructure\Repository\Tag\TagRepository;
 use AmeliaBooking\Infrastructure\Repository\User\ProviderRepository;
 use AmeliaBooking\Infrastructure\Repository\User\UserRepository;
 use AmeliaBooking\Infrastructure\Services\LessonSpace\AbstractLessonSpaceService;
@@ -136,6 +139,18 @@ class GetEntitiesCommandHandler extends CommandHandler
             );
 
             $resultData['tags'] = $eventsTags->toArray();
+        }
+
+        /** Appointment Custom Tags (staff only, this endpoint also serves the public booking forms) */
+        if (
+            in_array(Entities::APPOINTMENT_TAGS, $params['types'], true) &&
+            $settingsDS->isFeatureEnabled('appointmentTags') &&
+            !$userAS->isCustomer($currentUser)
+        ) {
+            /** @var TagRepository $tagRepository */
+            $tagRepository = $this->container->get('domain.tag.repository');
+
+            $resultData['appointmentTags'] = $tagRepository->getByEntityType(Entities::APPOINTMENT)->toArray();
         }
 
         if (
@@ -259,10 +274,28 @@ class GetEntitiesCommandHandler extends CommandHandler
             /** @var ProviderRepository $providerRepository */
             $providerRepository = $this->container->get('domain.users.providers.repository');
 
+            /** @var ApplicationTimeSlotService $applicationTimeSlotService */
+            $applicationTimeSlotService = $this->container->get('application.timeSlot.service');
+
+            $hasAdminPage = array_key_exists('page', $params) &&
+                in_array($params['page'], [Entities::CALENDAR, Entities::APPOINTMENTS]);
+
+            $isAdminPanelRequest = $currentUser &&
+                in_array($currentUser->getType(), [AbstractUser::USER_ROLE_ADMIN, AbstractUser::USER_ROLE_MANAGER], true) &&
+                (!array_key_exists('page', $params) || $params['page'] !== Entities::BOOKING);
+
+            $currentSpecialDaysFrom = DateTimeService::getNowDateTimeObject()->modify('-1 days');
+
+            $includePastSpecialDays = $isAdminPanelRequest && empty($params['dates']);
+
+            $specialDaysFrom = $includePastSpecialDays
+                ? $applicationTimeSlotService->getMinimumDateTimeForBooking('', false, '0')->modify('-1 days')
+                : $currentSpecialDaysFrom;
+
             $providers = $providerRepository->getWithSchedule(
                 [
                     'dates' => !empty($params['dates']) ? $params['dates'] : [
-                        DateTimeService::getNowDateTimeObject()->modify('-1 days')->format('Y-m-d H:i:s')
+                        $specialDaysFrom->format('Y-m-d H:i:s')
                     ],
                     'fetchCalendars' => $currentUser && $currentUser->getType() === AbstractUser::USER_ROLE_ADMIN,
                 ]
@@ -273,11 +306,13 @@ class GetEntitiesCommandHandler extends CommandHandler
                 $providerService->setProviderServices($provider, $services, true);
             }
 
-            if (
-                array_key_exists('page', $params) &&
-                in_array($params['page'], [Entities::CALENDAR, Entities::APPOINTMENTS]) &&
-                $userAS->isAdminAndAllowedToBookAtAnyTime()
-            ) {
+            $employees = null;
+
+            if (($hasAdminPage || $isAdminPanelRequest) && $userAS->isAdminAndAllowedToBookAtAnyTime()) {
+                if (!$hasAdminPage) {
+                    $employees = $providers->toArray();
+                }
+
                 $providerService->setProvidersAlwaysAvailable($providers);
             }
 
@@ -285,13 +320,19 @@ class GetEntitiesCommandHandler extends CommandHandler
 
             /** @var Provider $provider */
             foreach ($providers->getItems() as $providerId => $provider) {
-                if ($data = $providerAS->getProviderServiceLocations($provider, $locations, $services)) {
+                if ($data = $providerAS->getProviderServiceLocations($provider, $locations, $services, $isAdminPanelRequest)) {
                     $resultData['entitiesRelations'][$providerId] = $data;
                 }
             }
 
+            $employees = $employees ?? $providers->toArray();
+
+            if ($includePastSpecialDays) {
+                $employees = $this->removeEndedScheduleItems($employees, $currentSpecialDaysFrom);
+            }
+
             $resultData['employees'] = $providerAS->removeAllExceptUser(
-                $providers->toArray(),
+                $employees,
                 (array_key_exists('page', $params) && $params['page'] === Entities::BOOKING) ?
                     null : $currentUser
             );
@@ -447,6 +488,10 @@ class GetEntitiesCommandHandler extends CommandHandler
 
                 $employee['outlookCalendarList'] = $calendarList;
             }
+
+            unset($employee);
+
+            $resultData['employees'] = array_map([SecretSettings::class, 'forProviderResponse'], $resultData['employees']);
         }
 
         $resultData[Entities::APPOINTMENTS] = [
@@ -893,5 +938,35 @@ class GetEntitiesCommandHandler extends CommandHandler
         }
 
         return [$token, $calendarId, $employeeCalendar];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $employees
+     * @param \DateTime                        $from
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function removeEndedScheduleItems(array $employees, \DateTime $from): array
+    {
+        $fromDate = $from->format('Y-m-d');
+
+        foreach ($employees as &$employee) {
+            foreach (['specialDayList', 'dayOffList', 'blockTimeList'] as $list) {
+                if (empty($employee[$list])) {
+                    continue;
+                }
+
+                $employee[$list] = array_values(
+                    array_filter(
+                        $employee[$list],
+                        function ($item) use ($fromDate) {
+                            return !empty($item['repeat']) || substr($item['endDate'], 0, 10) >= $fromDate;
+                        }
+                    )
+                );
+            }
+        }
+
+        return $employees;
     }
 }

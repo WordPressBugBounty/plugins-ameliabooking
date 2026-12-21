@@ -4,6 +4,7 @@ namespace AmeliaBooking\Application\Controller\Booking\Appointment;
 
 use AmeliaBooking\Application\Commands\Booking\Appointment\GetTimeSlotsCommand;
 use AmeliaBooking\Application\Controller\Controller;
+use AmeliaBooking\Application\Services\TimeSlot\SelectedExtrasParser;
 use AmeliaVendor\Psr\Http\Message\ServerRequestInterface as Request;
 use RuntimeException;
 
@@ -60,21 +61,7 @@ class GetTimeSlotsController extends Controller
         $params = (array)$request->getQueryParams();
 
         // WordPress adds slashes to the request params, so JSON values must be unslashed before decoding
-        if (!empty($params['extras']) && is_string($params['extras'])) {
-            if (($arrayExtras = json_decode(stripslashes($params['extras']), true)) !== null) {
-                $params['extras'] = $arrayExtras;
-            } else {
-                $arrayExtras = [];
-
-                foreach (explode(',', $params['extras']) as $item) {
-                    $extrasData = explode('-', $item);
-
-                    $arrayExtras[] = ['id' => $extrasData[0], 'quantity' => $extrasData[1]];
-                }
-
-                $params['extras'] = $arrayExtras;
-            }
-        }
+        $params['extras'] = SelectedExtrasParser::parse($params['extras'] ?? null);
 
         if (!empty($params['prebooked']) && is_string($params['prebooked'])) {
             $params['prebooked'] = json_decode(stripslashes($params['prebooked']), true) ?: [];
@@ -93,7 +80,7 @@ class GetTimeSlotsController extends Controller
             'providerIds',
             !empty($params['providerIds']) ? array_values(array_map('intval', (array)$params['providerIds'])) : []
         );
-        $command->setField('extras', !empty($params['extras']) ? $params['extras'] : []);
+        $command->setField('extras', $params['extras']);
         $command->setField('prebooked', !empty($params['prebooked']) ? $params['prebooked'] : []);
         $command->setField('excludeAppointmentId', (int)self::getParam($request, 'excludeAppointmentId', []));
         $command->setField('persons', (int)self::getParam($request, 'persons', 1));

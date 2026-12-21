@@ -110,6 +110,19 @@ class SMSNotificationService extends AbstractNotificationService
             $data
         );
 
+        $booker = $this->getPhoneFallbackBooker($notification, $appointmentArray, $bookingKey, $users);
+
+        if ($booker !== null) {
+            $data = array_merge(
+                $data,
+                $placeholderService->getReaderPlaceholdersData($booker, $appointmentArray, $bookingKey, 'sms')
+            );
+
+            $text = $placeholderService->applyPlaceholders($notificationContent, $data);
+
+            $users = $this->getReaderUsersInfo($booker);
+        }
+
         foreach ($users as $user) {
             if (!empty($user['phone_country'])) {
                 $allowedCountries = apply_filters('amelia_whitelists_sms_countries', []);

@@ -1154,6 +1154,75 @@ class PaymentRepository extends AbstractRepository
     }
 
     /**
+     * Promotes the given payments from $currentStatus to $status and writes their data, in one statement.
+     *
+     * Every payment in $dataById gets its data written; only the ones that still have $currentStatus
+     * also get $status, so a deposit that is already partiallyPaid keeps its status but still receives
+     * the data (for example the receipt of the charge that covered it).
+     *
+     * @param array<int, string> $dataById      Encoded data blob, keyed by payment id
+     * @param string             $status
+     * @param string             $gateway       Only payments made with this gateway are updated
+     * @param string             $currentStatus Only payments with this status are promoted
+     *
+     * @return bool
+     *
+     * @throws QueryExecutionException
+     */
+    public function updateStatusAndDataByIds(array $dataById, string $status, string $gateway, string $currentStatus): bool
+    {
+        if (empty($dataById)) {
+            return false;
+        }
+
+        $params = [
+            ':status'        => $status,
+            ':gateway'       => $gateway,
+            ':currentStatus' => $currentStatus,
+        ];
+
+        $idParams = [];
+
+        $dataCases = [];
+
+        $index = 0;
+
+        foreach ($dataById as $paymentId => $data) {
+            $idParam   = ':paymentId' . $index;
+            $dataParam = ':paymentData' . $index;
+
+            $idParams[] = $idParam;
+
+            $dataCases[] = "WHEN {$idParam} THEN {$dataParam}";
+
+            $params[$idParam]   = (int)$paymentId;
+            $params[$dataParam] = $data;
+
+            $index++;
+        }
+
+        $ids = implode(', ', $idParams);
+
+        $cases = implode(' ', $dataCases);
+
+        try {
+            $statement = $this->connection->prepare(
+                "UPDATE {$this->table}
+                SET
+                    `data` = CASE `id` {$cases} ELSE `data` END,
+                    `status` = CASE WHEN `status` = :currentStatus THEN :status ELSE `status` END
+                WHERE `id` IN ({$ids}) AND `gateway` = :gateway"
+            );
+
+            $statement->execute($params);
+        } catch (\Exception $e) {
+            throw new QueryExecutionException('Unable to update data in ' . __CLASS__ . '. ' . $e->getMessage(), $e->getCode(), $e);
+        }
+
+        return true;
+    }
+
+    /**
      * Takes the right to run a booking's post-booking actions, for one caller only.
      *
      * Notifications, integrations and webhooks must fire exactly once per payment, and for a
@@ -1269,6 +1338,30 @@ class PaymentRepository extends AbstractRepository
         } catch (\Exception $e) {
             throw new QueryExecutionException(
                 'Unable to delete payment by transaction ID in ' . __CLASS__ . '. ' . $e->getMessage(),
+                $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    /**
+     * Whether any payment of the gateway already holds the gateway transaction ID.
+     *
+     * @throws QueryExecutionException
+     */
+    public function existsByTransactionId(string $transactionId, string $gateway): bool
+    {
+        try {
+            $statement = $this->connection->prepare(
+                "SELECT id FROM {$this->table} WHERE `transactionId` = :transactionId AND `gateway` = :gateway LIMIT 1"
+            );
+
+            $statement->execute([':transactionId' => $transactionId, ':gateway' => $gateway]);
+
+            return (bool)$statement->fetch();
+        } catch (\Exception $e) {
+            throw new QueryExecutionException(
+                'Unable to find payment by transaction ID in ' . __CLASS__ . '. ' . $e->getMessage(),
                 $e->getCode(),
                 $e
             );

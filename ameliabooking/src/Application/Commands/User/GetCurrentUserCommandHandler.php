@@ -8,6 +8,7 @@ use AmeliaBooking\Domain\Entity\Entities;
 use AmeliaBooking\Application\Commands\CommandResult;
 use AmeliaBooking\Application\Commands\CommandHandler;
 use AmeliaBooking\Application\Common\Exceptions\AccessDeniedException;
+use AmeliaBooking\Application\Services\Settings\SecretSettings;
 use AmeliaBooking\Application\Services\User\UserApplicationService;
 use AmeliaBooking\Domain\Entity\User\AbstractUser;
 use AmeliaBooking\Domain\ValueObjects\String\Email;
@@ -98,6 +99,8 @@ class GetCurrentUserCommandHandler extends CommandHandler
         if ($staffFields && is_array($userArray)) {
             $userArray = array_diff_key($userArray, $staffFields);
         }
+
+        $userArray = SecretSettings::forProviderResponse($userArray);
 
         $result->setResult(CommandResult::RESULT_SUCCESS);
         $result->setMessage('Successfully retrieved current user');
